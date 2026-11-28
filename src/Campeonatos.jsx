@@ -445,7 +445,14 @@ export default function Campeonatos({ esAdmin }) {
     const nombreCamp = String(campeonatoSeleccionado.nombre || 'CAMPEONATO').toUpperCase();
     const tituloPrincipal = `PUNTOS — ${nombreCamp}`;
     const columnasFechas = fechasCampeonato.map((f, i) => Number(f.numero_fecha) || i + 1);
-    const logoSrc = `${window.location.origin}${LOGO_EQUIPO_URL}`;
+    const origenValido =
+      typeof window !== 'undefined' &&
+      window.location &&
+      window.location.origin &&
+      window.location.origin.startsWith('http')
+        ? window.location.origin
+        : '';
+    const logoSrc = `${origenValido}${LOGO_EQUIPO_URL}`;
 
     const construirFilasPuntos = (listaPilotos) => {
       const liderPts = listaPilotos.length > 0 ? listaPilotos[0].total : 0;
@@ -539,19 +546,29 @@ export default function Campeonatos({ esAdmin }) {
         <title>${escaparHtml(tituloPrincipal)}</title>
         <style>
           * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          body {
-            font-family: 'Segoe UI', Arial, sans-serif;
+          html, body {
+            background: #e5e7eb !important;
             color: #0f172a;
-            margin: 18px 22px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 14px 18px;
             font-size: 11px;
-            background: #ffffff;
+          }
+          .sheet {
+            background: #f3f4f6;
+            border: 1px solid #9ca3af;
+            border-radius: 10px;
+            padding: 14px 16px;
           }
           .top-bar {
+            background: #1f2937;
+            color: #ffffff;
+            border: 2px solid #38bdf8;
+            border-radius: 10px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            border-bottom: 3px solid #0284c7;
-            padding-bottom: 10px;
+            padding: 10px 14px;
             margin-bottom: 16px;
             gap: 12px;
           }
@@ -561,28 +578,37 @@ export default function Campeonatos({ esAdmin }) {
             gap: 12px;
           }
           .logo-box {
-            background: #090d16;
-            border: 1.5px solid #38bdf8;
-            border-radius: 10px;
+            background: #111827;
+            border: 1.5px solid #4b5563;
+            border-radius: 8px;
             padding: 6px 10px;
             display: flex;
             align-items: center;
             justify-content: center;
-            min-width: 64px;
+            min-width: 76px;
             height: 54px;
+            position: relative;
           }
           .logo-img {
             max-height: 40px;
-            max-width: 96px;
+            max-width: 104px;
             width: auto;
             height: auto;
             object-fit: contain;
+            display: block;
+          }
+          .logo-fallback {
+            display: none;
+            font-size: 11px;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: #38bdf8;
           }
           .org-tag {
             font-size: 10px;
             font-weight: 800;
             letter-spacing: 0.8px;
-            color: #0284c7;
+            color: #38bdf8;
             text-transform: uppercase;
           }
           .main-title {
@@ -590,30 +616,31 @@ export default function Campeonatos({ esAdmin }) {
             font-size: 18px;
             font-weight: 900;
             text-transform: uppercase;
-            color: #0f172a;
+            color: #ffffff;
           }
           .top-right {
             text-align: right;
             font-size: 10px;
-            color: #475569;
+            color: #d1d5db;
           }
           .section {
             margin-bottom: 18px;
             page-break-inside: avoid;
           }
           .cat-banner {
-            background: #090d16;
+            background: #1f2937;
             color: #ffffff;
             font-weight: 800;
             font-size: 11px;
             letter-spacing: 0.5px;
-            padding: 5px 10px;
+            padding: 6px 10px;
             border-left: 4px solid #38bdf8;
             text-transform: uppercase;
           }
           table {
             width: 100%;
             border-collapse: collapse;
+            background: #ffffff;
           }
           th, td {
             border: 1px solid #cbd5e1;
@@ -673,6 +700,7 @@ export default function Campeonatos({ esAdmin }) {
             color: #ffffff;
           }
           .sin-sanciones {
+            background: #ffffff;
             border: 1px solid #cbd5e1;
             padding: 10px;
             margin: 0;
@@ -680,55 +708,65 @@ export default function Campeonatos({ esAdmin }) {
             font-style: italic;
           }
           @media print {
-            body { margin: 10px 14px; }
+            html, body { padding: 8px 10px; background: #e5e7eb !important; }
+            .sheet { border: none; padding: 8px; }
           }
         </style>
       </head>
       <body>
-        <div class="top-bar">
-          <div class="brand-left">
-            <div class="logo-box">
-              <img src="${escaparHtml(logoSrc)}" alt="Logo" class="logo-img" onerror="this.parentElement.style.display='none'" />
+        <div class="sheet">
+          <div class="top-bar">
+            <div class="brand-left">
+              <div class="logo-box">
+                <img
+                  src="${escaparHtml(logoSrc)}"
+                  alt="Logo"
+                  class="logo-img"
+                  onload="this.style.display='block'; this.nextElementSibling.style.display='none';"
+                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
+                />
+                <span class="logo-fallback">ESPÍNDOLA</span>
+              </div>
+              <div>
+                <div class="org-tag">ESPÍNDOLA COMPETICIÓN • TABLA OFICIAL DE PUNTOS</div>
+                <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
+              </div>
             </div>
-            <div>
-              <div class="org-tag">ESPÍNDOLA COMPETICIÓN • TABLA OFICIAL DE PUNTOS</div>
-              <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
+            <div class="top-right">
+              <div>Fechas: <strong>${columnasFechas.length}</strong></div>
+              <div>Emitido: ${new Date().toLocaleString()}</div>
             </div>
           </div>
-          <div class="top-right">
-            <div>Fechas: <strong>${columnasFechas.length}</strong></div>
-            <div>Emitido: ${new Date().toLocaleString()}</div>
+
+          <div class="section">
+            <div class="cat-banner">PUNTOS — CLASIFICACIÓN GENERAL</div>
+            <table>
+              <thead>
+                <tr>
+                  <th class="pos">POS</th>
+                  <th class="nac">NAC</th>
+                  <th>PILOTO</th>
+                  <th class="center">CLASE</th>
+                  ${headersFechasHtml}
+                  <th class="center">TOTAL</th>
+                  <th class="right">DIF</th>
+                </tr>
+              </thead>
+              <tbody>${construirFilasPuntos(datosPdfCampeonato.generalOrdenada)}</tbody>
+            </table>
           </div>
-        </div>
 
-        <div class="section">
-          <div class="cat-banner">PUNTOS — CLASIFICACIÓN GENERAL</div>
-          <table>
-            <thead>
-              <tr>
-                <th class="pos">POS</th>
-                <th class="nac">NAC</th>
-                <th>PILOTO</th>
-                <th class="center">CLASE</th>
-                ${headersFechasHtml}
-                <th class="center">TOTAL</th>
-                <th class="right">DIF</th>
-              </tr>
-            </thead>
-            <tbody>${construirFilasPuntos(datosPdfCampeonato.generalOrdenada)}</tbody>
-          </table>
-        </div>
+          ${bloquesCategoriasHtml}
 
-        ${bloquesCategoriasHtml}
-
-        <div class="sanc-section">
-          <div class="sanc-banner">SANCIONES Y MOTIVOS</div>
-          ${bloqueSancionesHtml}
+          <div class="sanc-section">
+            <div class="sanc-banner">SANCIONES Y MOTIVOS</div>
+            ${bloqueSancionesHtml}
+          </div>
         </div>
 
         <script>
           window.onload = function() {
-            setTimeout(function() { window.print(); }, 300);
+            setTimeout(function() { window.print(); }, 350);
           };
         </script>
       </body>
