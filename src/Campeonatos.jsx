@@ -593,39 +593,33 @@ export default function Campeonatos({ esAdmin }) {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 10px 14px;
+            padding: 12px 18px;
             margin-bottom: 16px;
-            gap: 12px;
+            gap: 16px;
           }
           .brand-left {
             display: flex;
             align-items: center;
-            gap: 12px;
-          }
-          .logo-box {
-            background: #111827;
-            border: 1.5px solid #4b5563;
-            border-radius: 8px;
-            padding: 6px 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 76px;
-            height: 54px;
+            gap: 18px;
           }
           .logo-img {
-            max-height: 40px;
-            max-width: 104px;
+            height: 62px;
+            max-width: 170px;
             width: auto;
-            height: auto;
             object-fit: contain;
             display: block;
+            flex-shrink: 0;
           }
           .logo-fallback {
-            font-size: 11px;
+            font-size: 14px;
             font-weight: 900;
-            letter-spacing: 0.8px;
+            letter-spacing: 1px;
             color: #38bdf8;
+            flex-shrink: 0;
+          }
+          .brand-text {
+            display: flex;
+            flex-direction: column;
           }
           .org-tag {
             font-size: 10px;
@@ -636,7 +630,7 @@ export default function Campeonatos({ esAdmin }) {
           }
           .main-title {
             margin: 2px 0 0 0;
-            font-size: 18px;
+            font-size: 19px;
             font-weight: 900;
             text-transform: uppercase;
             color: #ffffff;
@@ -645,6 +639,7 @@ export default function Campeonatos({ esAdmin }) {
             text-align: right;
             font-size: 10px;
             color: #d1d5db;
+            flex-shrink: 0;
           }
           .section {
             margin-bottom: 18px;
@@ -740,10 +735,8 @@ export default function Campeonatos({ esAdmin }) {
         <div class="sheet">
           <div class="top-bar">
             <div class="brand-left">
-              <div class="logo-box">
-                ${contenidoLogoHtml}
-              </div>
-              <div>
+              ${contenidoLogoHtml}
+              <div class="brand-text">
                 <div class="org-tag">ESPÍNDOLA COMPETICIÓN • TABLA OFICIAL DE PUNTOS</div>
                 <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
               </div>
