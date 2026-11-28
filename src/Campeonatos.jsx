@@ -162,6 +162,19 @@ export default function Campeonatos({ esAdmin }) {
     setTodosResultadosCamp(acumulado);
   }
 
+  async function handleRefrescarTodo() {
+    if (!campeonatoSeleccionado) {
+      await cargarCampeonatos(true);
+      return;
+    }
+    delete cacheFechasCamp.current[campeonatoSeleccionado.id];
+    delete cacheTodosResultadosCamp.current[campeonatoSeleccionado.id];
+    if (fechaSeleccionadaId) {
+      delete cacheResultadosFecha.current[fechaSeleccionadaId];
+    }
+    await seleccionarCampeonato(campeonatoSeleccionado, true);
+  }
+
   function parsearEscalaPuntos(str) {
     return str
       .split(',')
@@ -180,7 +193,6 @@ export default function Campeonatos({ esAdmin }) {
     return ['GENERAL', ...Array.from(setCats)];
   }, [todosResultadosCamp, resultadosFecha]);
 
-  // Sumatoria de todas las fechas (F1 + F2 + ...) con soporte para categoría específica o general
   const filasAcumuladas = useMemo(() => {
     const mapaFechas = new Map();
     fechasCampeonato.forEach((f, idx) => {
@@ -219,7 +231,6 @@ export default function Campeonatos({ esAdmin }) {
     return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
   }, [todosResultadosCamp, fechasCampeonato, filtroCategoria]);
 
-  // Filas de una fecha concreta filtradas por categoría
   const filasPorFecha = useMemo(() => {
     const normalizadas = resultadosFecha.map((r, idx) => ({
       id: r.id,
@@ -438,22 +449,32 @@ export default function Campeonatos({ esAdmin }) {
   return (
     <div className="space-y-4 max-w-6xl mx-auto font-wrc text-white uppercase">
 
-      {/* Barra superior: Título + Botón desplegable Admin */}
+      {/* Barra superior: Título + Actualizar + Botón desplegable Admin */}
       <div className="flex flex-wrap justify-between items-center gap-3 bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 shadow-xl">
         <h2 className="text-2xl md:text-3xl text-[#38bdf8] tracking-wide">
           CAMPEONATOS OFICIALES
         </h2>
 
-        {esAdmin && (
+        <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setMostrarHerramientasAdmin(!mostrarHerramientasAdmin)}
-            className="bg-neutral-950 hover:bg-neutral-900 text-[#38bdf8] border border-[#38bdf8]/60 text-xs font-black px-4 py-2 rounded-xl flex items-center gap-2 cursor-pointer transition"
+            onClick={handleRefrescarTodo}
+            className="bg-neutral-950 hover:bg-neutral-900 text-neutral-200 border border-white/15 text-xs font-black px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition"
           >
-            <span>⚙️ HERRAMIENTAS ADMIN</span>
-            <span>{mostrarHerramientasAdmin ? '▲' : '▼'}</span>
+            <span>🔄 ACTUALIZAR</span>
           </button>
-        )}
+
+          {esAdmin && (
+            <button
+              type="button"
+              onClick={() => setMostrarHerramientasAdmin(!mostrarHerramientasAdmin)}
+              className="bg-neutral-950 hover:bg-neutral-900 text-[#38bdf8] border border-[#38bdf8]/60 text-xs font-black px-4 py-2 rounded-xl flex items-center gap-2 cursor-pointer transition"
+            >
+              <span>⚙️ HERRAMIENTAS ADMIN</span>
+              <span>{mostrarHerramientasAdmin ? '▲' : '▼'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Herramientas Admin desplegables */}
@@ -687,7 +708,6 @@ export default function Campeonatos({ esAdmin }) {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 
-          {/* Columna izquierda: Historial de campeonatos activos y sus fechas */}
           <div className="lg:col-span-4 bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3">
             <h3 className="text-xs font-black text-[#38bdf8] border-b border-white/10 pb-2 tracking-wider">
               HISTORIAL DE CAMPEONATOS ACTIVOS
@@ -760,7 +780,6 @@ export default function Campeonatos({ esAdmin }) {
             </div>
           </div>
 
-          {/* Columna derecha: Selector de categoría + Tabla POSICION / NOMBRE / CATEGORIA / PUNTOS */}
           <div className="lg:col-span-8 bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-4 shadow-2xl space-y-3">
             <div className="flex flex-wrap justify-between items-center gap-2 border-b border-white/10 pb-3">
               <div>

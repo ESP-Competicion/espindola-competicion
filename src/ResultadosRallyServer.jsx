@@ -4,6 +4,8 @@ import { api } from './api';
 const API_BASE_ST = "https://br.assettohosting.com:10314/api/v1";
 const TOKEN_ST = import.meta.env.VITE_ASSETTO_API_TOKEN || "ahsm_0a5fdc7e3c9fa77fdba10849c6f9855212f3c4c4d403577";
 
+const ESCALA_PUNTOS_DEFAULT = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+
 const extraerTexto = (valor, porDefecto = '---') => {
   if (valor === null || valor === undefined || valor === '') return porDefecto;
   if (typeof valor === 'string' || typeof valor === 'number') return String(valor);
@@ -86,6 +88,7 @@ export default function ResultadosRallyServer({
   esAdmin,
   eventoId = null,
   campeonatoId = null,
+  numeroFecha = null,
   tituloEvento = ''
 }) {
   const [vistaPrincipal, setVistaPrincipal] = useState('rally');
@@ -96,6 +99,7 @@ export default function ResultadosRallyServer({
   const [sesionActivaId, setSesionActivaId] = useState(null);
   const [guardandoManual, setGuardandoManual] = useState(false);
   const [guardandoTiempoManual, setGuardandoTiempoManual] = useState(false);
+  const [enviandoPuntosCamp, setEnviandoPuntosCamp] = useState(false);
   const [borrando, setBorrando] = useState(false);
 
   const [mostrarFormManual, setMostrarFormManual] = useState(false);
@@ -142,6 +146,160 @@ export default function ResultadosRallyServer({
   }
 
   const sesionesCronologicas = useMemo(() => [...sesionesServidor].reverse(), [sesionesServidor]);
+
+  async function handleEnviarPuntosAlCampeonato() {
+    if (!esAdmin || !campeonatoId) return;
+
+    if (sesionesCronologicas.length === 0) {
+      alert('No hay tiempos guardados en este evento para calcular puntos.');
+      return;
+    }
+
+    try {
+      setEnviandoPuntosCamp(true);
+
+      const { data: campData, error: errCamp } = await api
+        .from('campeonatos')
+        .eq('id', campeonatoId)
+        .single()
+        .select();
+
+      if (errCamp || !campData) {
+        alert('No se encontró el campeonato vinculado.');
+        return;
+      }
+
+      const escala =
+        Array.isArray(campData.puntos_final1) && campData.puntos_final1.length > 0
+          ? campData.puntos_final1.map((n) => Number(n) || 0)
+          : ESCALA_PUNTOS_DEFAULT;
+
+      const { data: fechasData, error: errFechas } = await api
+        .from('campeonato_fechas')
+        .select({
+          eq_campeonato_id: campeonatoId,
+          order: 'numero_fecha.asc'
+        });
+
+      const listaFechas = Array.isArray(fechasData) ? fechasData : [];
+      if (errFechas || listaFechas.length === 0) {
+        alert('Este campeonato no tiene fechas creadas.');
+        return;
+      }
+
+      const numFechaObjetivo = Number(numeroFecha) || 1;
+      const fechaObj =
+        listaFechas.find((f) => Number(f.numero_fecha) === numFechaObjetivo) ||
+        listaFechas[0];
+
+      const acumulados = {};
+      sesionesCronologicas.forEach((ses) => {
+        if (ses && Array.isArray(ses.datos_json)) {
+          ses.datos_json.forEach((j) => {
+            const nombre = String(j.nombre || j.driver || j.name || '').trim().toUpperCase();
+            if (!nombre || nombre === 'PILOTO') return;
+
+            const auto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
+            const cat = detectarCategoria(j, auto);
+            const ms = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
+
+            if (!acumulados[nombre]) {
+              acumulados[nombre] = {
+                piloto: nombre,
+                categoria: cat,
+                totalMs: 0,
+                tramosConTiempo: 0
+              };
+            }
+            if (ms > 0) {
+              acumulados[nombre].totalMs += ms;
+              acumulados[nombre].tramosConTiempo += 1;
+            }
+          });
+        }
+      });
+
+      const pilotosValidos = Object.values(acumulados).filter((p) => p.tramosConTiempo > 0);
+      if (pilotosValidos.length === 0) {
+        alert('No hay tiempos válidos (> 0) para calcular posiciones.');
+        return;
+      }
+
+      const porCategoria = new Map();
+      pilotosValidos.forEach((p) => {
+        const cat = p.categoria || 'GENERAL';
+        if (!porCategoria.has(cat)) porCategoria.set(cat, []);
+        porCategoria.get(cat).push(p);
+      });
+
+      const { data: existentesFecha } = await api
+        .from('campeonato_resultados_fecha')
+        .select({ eq_fecha_id: fechaObj.id });
+      const listaExistentes = Array.isArray(existentesFecha) ? existentesFecha : [];
+
+      const resumenGuardado = [];
+
+      for (const [cat, pilotosCat] of porCategoria.entries()) {
+        const ordenados = [...pilotosCat].sort((a, b) => a.totalMs - b.totalMs);
+
+        for (let i = 0; i < ordenados.length; i++) {
+          const item = ordenados[i];
+          const posicion = i + 1;
+          const pts = i < escala.length ? escala[i] : 0;
+
+          const payloadResultado = {
+            categoria: cat,
+            posicion_final: posicion,
+            puntos_qualy: 0,
+            puntos_final1: pts,
+            puntos_final2: 0,
+            puntos_tramo1: 0,
+            puntos_tramo2: 0,
+            puntos_tramo3: 0,
+            puntos_tramo4: 0,
+            puntos_total: pts,
+            sancion_aplicada: ''
+          };
+
+          const existente = listaExistentes.find(
+            (r) => String(r.piloto_nombre || '').trim().toUpperCase() === item.piloto
+          );
+
+          if (existente?.id) {
+            await api
+              .from('campeonato_resultados_fecha')
+              .eq('id', existente.id)
+              .update(payloadResultado);
+          } else {
+            await api.from('campeonato_resultados_fecha').insert([
+              {
+                fecha_id: fechaObj.id,
+                piloto_nombre: item.piloto,
+                ...payloadResultado
+              }
+            ]);
+          }
+
+          resumenGuardado.push(`• [${cat}] #${posicion} ${item.piloto}: ${pts} PTS`);
+        }
+      }
+
+      await api
+        .from('campeonato_fechas')
+        .eq('id', fechaObj.id)
+        .update({ estado: 'finalizada' });
+
+      alert(
+        `¡Puntos calculados y enviados a ${campData.nombre} (${fechaObj.titulo_fecha || `FECHA ${numFechaObjetivo}`})!\n\n` +
+        resumenGuardado.join('\n')
+      );
+    } catch (err) {
+      console.error('Error al calcular y enviar puntos:', err);
+      alert('Ocurrió un error al enviar los puntos al campeonato.');
+    } finally {
+      setEnviandoPuntosCamp(false);
+    }
+  }
 
   async function handleGuardarTiempoManual(e) {
     e.preventDefault();
@@ -561,6 +719,19 @@ export default function ResultadosRallyServer({
 
         {esAdmin && (
           <div className="flex flex-wrap items-center gap-2">
+            {campeonatoId && (
+              <button
+                type="button"
+                onClick={handleEnviarPuntosAlCampeonato}
+                disabled={enviandoPuntosCamp || sesionesCronologicas.length === 0}
+                className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl transition shadow-lg shadow-emerald-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-40"
+              >
+                {enviandoPuntosCamp
+                  ? 'CALCULANDO PUNTOS...'
+                  : `🏆 ENVIAR PUNTOS AL CAMPEONATO${numeroFecha ? ` (F${numeroFecha})` : ''}`}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => setMostrarFormManual((prev) => !prev)}

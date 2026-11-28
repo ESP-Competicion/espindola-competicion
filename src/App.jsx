@@ -2104,6 +2104,7 @@ export default function App() {
               esAdmin={esAdminEfectivo}
               eventoId={eventoHistorialModal.id}
               campeonatoId={eventoHistorialModal.campeonato_id}
+              numeroFecha={eventoHistorialModal.numero_fecha}
               tituloEvento={eventoHistorialModal.titulo}
             />
           </div>
