@@ -366,7 +366,6 @@ export default function Campeonatos({ esAdmin }) {
     });
   }, [resultadosFecha, filtroCategoria]);
 
-  // Datos para exportar PDF del campeonato (General + por Categorías + Sanciones al final)
   const datosPdfCampeonato = useMemo(() => {
     const mapaFechas = new Map();
     fechasCampeonato.forEach((f, idx) => {
@@ -446,6 +445,7 @@ export default function Campeonatos({ esAdmin }) {
     const nombreCamp = String(campeonatoSeleccionado.nombre || 'CAMPEONATO').toUpperCase();
     const tituloPrincipal = `PUNTOS — ${nombreCamp}`;
     const columnasFechas = fechasCampeonato.map((f, i) => Number(f.numero_fecha) || i + 1);
+    const logoSrc = `${window.location.origin}${LOGO_EQUIPO_URL}`;
 
     const construirFilasPuntos = (listaPilotos) => {
       const liderPts = listaPilotos.length > 0 ? listaPilotos[0].total : 0;
@@ -538,12 +538,13 @@ export default function Campeonatos({ esAdmin }) {
         <meta charset="UTF-8" />
         <title>${escaparHtml(tituloPrincipal)}</title>
         <style>
-          * { box-sizing: border-box; }
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           body {
             font-family: 'Segoe UI', Arial, sans-serif;
             color: #0f172a;
             margin: 18px 22px;
             font-size: 11px;
+            background: #ffffff;
           }
           .top-bar {
             display: flex;
@@ -559,9 +560,22 @@ export default function Campeonatos({ esAdmin }) {
             align-items: center;
             gap: 12px;
           }
+          .logo-box {
+            background: #090d16;
+            border: 1.5px solid #38bdf8;
+            border-radius: 10px;
+            padding: 6px 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 64px;
+            height: 54px;
+          }
           .logo-img {
-            height: 48px;
+            max-height: 40px;
+            max-width: 96px;
             width: auto;
+            height: auto;
             object-fit: contain;
           }
           .org-tag {
@@ -588,13 +602,13 @@ export default function Campeonatos({ esAdmin }) {
             page-break-inside: avoid;
           }
           .cat-banner {
-            background: #0f172a;
+            background: #090d16;
             color: #ffffff;
             font-weight: 800;
             font-size: 11px;
             letter-spacing: 0.5px;
             padding: 5px 10px;
-            border-left: 4px solid #0284c7;
+            border-left: 4px solid #38bdf8;
             text-transform: uppercase;
           }
           table {
@@ -673,7 +687,9 @@ export default function Campeonatos({ esAdmin }) {
       <body>
         <div class="top-bar">
           <div class="brand-left">
-            <img src="${escaparHtml(LOGO_EQUIPO_URL)}" alt="Logo" class="logo-img" onerror="this.style.display='none'" />
+            <div class="logo-box">
+              <img src="${escaparHtml(logoSrc)}" alt="Logo" class="logo-img" onerror="this.parentElement.style.display='none'" />
+            </div>
             <div>
               <div class="org-tag">ESPÍNDOLA COMPETICIÓN • TABLA OFICIAL DE PUNTOS</div>
               <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
@@ -712,7 +728,7 @@ export default function Campeonatos({ esAdmin }) {
 
         <script>
           window.onload = function() {
-            setTimeout(function() { window.print(); }, 250);
+            setTimeout(function() { window.print(); }, 300);
           };
         </script>
       </body>
