@@ -7,7 +7,7 @@ const TOKEN_ST = import.meta.env.VITE_ASSETTO_API_TOKEN || "ahsm_0a5fdc7e3c9fa77
 const ESCALA_PUNTOS_DEFAULT = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
 // Ruta del logo en /public (si no existe, el HTML del PDF oculta la imagen automáticamente)
-const LOGO_EQUIPO_URL = "/logo-espindola.png";
+const LOGO_EQUIPO_URL = "/Logo.SVG";
 
 // Mapa opcional por piloto: 'AR', 'PE', 'BR', 'UY', 'PY', 'CL', 'BO', 'ES', 'IT', 'US'
 const BANDERAS_POR_PILOTO = {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { api } from './api';
 
-const LOGO_EQUIPO_URL = "/logo-espindola.png";
+const LOGO_EQUIPO_URL = "/Logo.SVG";
 
 const BANDERAS_POR_PILOTO = {
   "LUCAS HUTTER": "AR",
