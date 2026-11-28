@@ -1427,7 +1427,7 @@ export default function App() {
                           )}
                         </div>
                         <h3 className="font-wrc text-base md:text-lg text-white leading-tight">{ev.titulo}</h3>
-                        <p className="text-neutral-300 text-[10px] font-wrc uppercase">CATEGORÍAS: {ev.categorias || 'GENERAL'} | AUTOS: {ev.modelos_autos || 'LIBRE'}</p>
+                        <p className="text-neutral-300 text-[10px] font-wrc uppercase">CATEGORÍAS: {ev.categorias || 'GENERAL'}</p>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
