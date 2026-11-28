@@ -471,7 +471,7 @@ export default function Campeonatos({ esAdmin }) {
     }
 
     const nombreCamp = String(campeonatoSeleccionado.nombre || 'CAMPEONATO').toUpperCase();
-    const tituloPrincipal = `PUNTOS — ${nombreCamp}`;
+    const tituloPrincipal = `PUNTOS CAMPEONATO OFICIAL — ${nombreCamp}`;
     const columnasFechas = fechasCampeonato.map((f, i) => Number(f.numero_fecha) || i + 1);
     const logoDataUrl = await obtenerLogoDataUrl();
 
@@ -590,17 +590,12 @@ export default function Campeonatos({ esAdmin }) {
             color: #ffffff;
             border: 2px solid #38bdf8;
             border-radius: 10px;
-            display: flex;
-            justify-content: space-between;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
             align-items: center;
             padding: 12px 18px;
             margin-bottom: 16px;
             gap: 16px;
-          }
-          .brand-left {
-            display: flex;
-            align-items: center;
-            gap: 18px;
           }
           .logo-img {
             height: 62px;
@@ -608,30 +603,19 @@ export default function Campeonatos({ esAdmin }) {
             width: auto;
             object-fit: contain;
             display: block;
-            flex-shrink: 0;
           }
           .logo-fallback {
             font-size: 14px;
             font-weight: 900;
             letter-spacing: 1px;
             color: #38bdf8;
-            flex-shrink: 0;
-          }
-          .brand-text {
-            display: flex;
-            flex-direction: column;
-          }
-          .org-tag {
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 0.8px;
-            color: #38bdf8;
-            text-transform: uppercase;
           }
           .main-title {
-            margin: 2px 0 0 0;
+            margin: 0;
+            text-align: center;
             font-size: 19px;
             font-weight: 900;
+            letter-spacing: 0.4px;
             text-transform: uppercase;
             color: #ffffff;
           }
@@ -639,7 +623,7 @@ export default function Campeonatos({ esAdmin }) {
             text-align: right;
             font-size: 10px;
             color: #d1d5db;
-            flex-shrink: 0;
+            white-space: nowrap;
           }
           .section {
             margin-bottom: 18px;
@@ -734,13 +718,8 @@ export default function Campeonatos({ esAdmin }) {
       <body>
         <div class="sheet">
           <div class="top-bar">
-            <div class="brand-left">
-              ${contenidoLogoHtml}
-              <div class="brand-text">
-                <div class="org-tag">ESPÍNDOLA COMPETICIÓN • TABLA OFICIAL DE PUNTOS</div>
-                <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
-              </div>
-            </div>
+            <div>${contenidoLogoHtml}</div>
+            <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
             <div class="top-right">
               <div>Fechas: <strong>${columnasFechas.length}</strong></div>
               <div>Emitido: ${new Date().toLocaleString()}</div>

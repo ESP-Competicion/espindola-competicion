@@ -6,7 +6,7 @@ const TOKEN_ST = import.meta.env.VITE_ASSETTO_API_TOKEN || "ahsm_0a5fdc7e3c9fa77
 
 const ESCALA_PUNTOS_DEFAULT = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
 
-// Ruta del logo en /public (si no existe, el HTML del PDF oculta la imagen automáticamente)
+// Ruta del logo en /public
 const LOGO_EQUIPO_URL = "/Logo.SVG";
 
 // Mapa opcional por piloto: 'AR', 'PE', 'BR', 'UY', 'PY', 'CL', 'BO', 'ES', 'IT', 'US'
@@ -324,14 +324,43 @@ export default function ResultadosRallyServer({
     return lista;
   }, [sesionesCronologicas]);
 
-  function handleDescargarPDF() {
+  async function obtenerLogoDataUrl() {
+    const rutasCandidatas = [
+      LOGO_EQUIPO_URL,
+      '/Logo.SVG',
+      '/logo.svg',
+      '/Logo.svg'
+    ];
+    const unicas = Array.from(new Set(rutasCandidatas));
+
+    for (const ruta of unicas) {
+      try {
+        const resp = await fetch(ruta, { cache: 'no-store' });
+        if (!resp.ok) continue;
+        const textoSvg = await resp.text();
+        if (!textoSvg || !textoSvg.includes('<svg')) continue;
+
+        const svgLimpio = textoSvg.replace(/^\uFEFF/, '').trim();
+        const encoded = encodeURIComponent(svgLimpio)
+          .replace(/'/g, '%27')
+          .replace(/"/g, '%22');
+        return `data:image/svg+xml;charset=utf-8,${encoded}`;
+      } catch {
+        // Probar siguiente ruta candidata
+      }
+    }
+    return '';
+  }
+
+  async function handleDescargarPDF() {
     if (rankingConTramos.length === 0) {
       alert('No hay resultados cargados para exportar a PDF.');
       return;
     }
 
     const nombreRally = (tituloEvento || (numeroFecha ? `FECHA ${numeroFecha}` : 'RALLY OFICIAL')).toUpperCase();
-    const tituloPrincipal = `RESULTADO — ${nombreRally}`;
+    const tituloPrincipal = `RESULTADO RALLY OFICIAL — ${nombreRally}`;
+    const logoDataUrl = await obtenerLogoDataUrl();
 
     const construirFilasTabla = (listaPilotos) => {
       const liderSeg = listaPilotos.length > 0 ? convertirMsASegundos(listaPilotos[0].totalMs) : 0;
@@ -431,6 +460,10 @@ export default function ResultadosRallyServer({
           </table>
         `;
 
+    const contenidoLogoHtml = logoDataUrl
+      ? `<img src="${logoDataUrl}" alt="Logo" class="logo-img" />`
+      : `<span class="logo-fallback">ESPÍNDOLA</span>`;
+
     const htmlReporte = `
       <!DOCTYPE html>
       <html lang="es">
@@ -438,68 +471,79 @@ export default function ResultadosRallyServer({
         <meta charset="UTF-8" />
         <title>${escaparHtml(tituloPrincipal)}</title>
         <style>
-          * { box-sizing: border-box; }
-          body {
-            font-family: 'Segoe UI', Arial, sans-serif;
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          html, body {
+            background: #e5e7eb !important;
             color: #0f172a;
-            margin: 18px 22px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            margin: 0;
+            padding: 14px 18px;
             font-size: 11px;
           }
-          .top-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 3px solid #0284c7;
-            padding-bottom: 10px;
-            margin-bottom: 16px;
-            gap: 12px;
+          .sheet {
+            background: #f3f4f6;
+            border: 1px solid #9ca3af;
+            border-radius: 10px;
+            padding: 14px 16px;
           }
-          .brand-left {
-            display: flex;
+          .top-bar {
+            background: #1f2937;
+            color: #ffffff;
+            border: 2px solid #38bdf8;
+            border-radius: 10px;
+            display: grid;
+            grid-template-columns: auto 1fr auto;
             align-items: center;
-            gap: 12px;
+            padding: 12px 18px;
+            margin-bottom: 16px;
+            gap: 16px;
           }
           .logo-img {
-            height: 48px;
+            height: 62px;
+            max-width: 170px;
             width: auto;
             object-fit: contain;
+            display: block;
           }
-          .org-tag {
-            font-size: 10px;
-            font-weight: 800;
-            letter-spacing: 0.8px;
-            color: #0284c7;
-            text-transform: uppercase;
+          .logo-fallback {
+            font-size: 14px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            color: #38bdf8;
           }
           .main-title {
-            margin: 2px 0 0 0;
-            font-size: 18px;
+            margin: 0;
+            text-align: center;
+            font-size: 19px;
             font-weight: 900;
+            letter-spacing: 0.4px;
             text-transform: uppercase;
-            color: #0f172a;
+            color: #ffffff;
           }
           .top-right {
             text-align: right;
             font-size: 10px;
-            color: #475569;
+            color: #d1d5db;
+            white-space: nowrap;
           }
           .section {
             margin-bottom: 18px;
             page-break-inside: avoid;
           }
           .cat-banner {
-            background: #0f172a;
+            background: #1f2937;
             color: #ffffff;
             font-weight: 800;
             font-size: 11px;
             letter-spacing: 0.5px;
-            padding: 5px 10px;
-            border-left: 4px solid #0284c7;
+            padding: 6px 10px;
+            border-left: 4px solid #38bdf8;
             text-transform: uppercase;
           }
           table {
             width: 100%;
             border-collapse: collapse;
+            background: #ffffff;
           }
           th, td {
             border: 1px solid #cbd5e1;
@@ -562,6 +606,7 @@ export default function ResultadosRallyServer({
             background: #fef2f2 !important;
           }
           .sin-sanciones {
+            background: #ffffff;
             border: 1px solid #cbd5e1;
             padding: 10px;
             margin: 0;
@@ -569,56 +614,54 @@ export default function ResultadosRallyServer({
             font-style: italic;
           }
           @media print {
-            body { margin: 10px 14px; }
+            html, body { padding: 8px 10px; background: #e5e7eb !important; }
+            .sheet { border: none; padding: 8px; }
           }
         </style>
       </head>
       <body>
-        <div class="top-bar">
-          <div class="brand-left">
-            <img src="${escaparHtml(LOGO_EQUIPO_URL)}" alt="Logo" class="logo-img" onerror="this.style.display='none'" />
-            <div>
-              <div class="org-tag">ESPÍNDOLA COMPETICIÓN • CLASIFICACIÓN OFICIAL</div>
-              <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
+        <div class="sheet">
+          <div class="top-bar">
+            <div>${contenidoLogoHtml}</div>
+            <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
+            <div class="top-right">
+              <div>Tramos computados: <strong>${Math.min(4, sesionesCronologicas.length)}</strong></div>
+              <div>Emitido: ${new Date().toLocaleString()}</div>
             </div>
           </div>
-          <div class="top-right">
-            <div>Tramos computados: <strong>${Math.min(4, sesionesCronologicas.length)}</strong></div>
-            <div>Emitido: ${new Date().toLocaleString()}</div>
+
+          <div class="section">
+            <div class="cat-banner">CLASIFICACIÓN GENERAL</div>
+            <table>
+              <thead>
+                <tr>
+                  <th class="pos">POS</th>
+                  <th class="nac">NAC</th>
+                  <th>PILOTO</th>
+                  <th>AUTO</th>
+                  <th class="center">TRAMO 1</th>
+                  <th class="center">TRAMO 2</th>
+                  <th class="center">TRAMO 3</th>
+                  <th class="center">TRAMO 4</th>
+                  <th class="center">TOTAL</th>
+                  <th class="right">DIF 1º</th>
+                </tr>
+              </thead>
+              <tbody>${construirFilasTabla(rankingConTramos)}</tbody>
+            </table>
           </div>
-        </div>
 
-        <div class="section">
-          <div class="cat-banner">CLASIFICACIÓN GENERAL</div>
-          <table>
-            <thead>
-              <tr>
-                <th class="pos">POS</th>
-                <th class="nac">NAC</th>
-                <th>PILOTO</th>
-                <th>AUTO</th>
-                <th class="center">TRAMO 1</th>
-                <th class="center">TRAMO 2</th>
-                <th class="center">TRAMO 3</th>
-                <th class="center">TRAMO 4</th>
-                <th class="center">TOTAL</th>
-                <th class="right">DIF 1º</th>
-              </tr>
-            </thead>
-            <tbody>${construirFilasTabla(rankingConTramos)}</tbody>
-          </table>
-        </div>
+          ${bloquesCategoriaHtml}
 
-        ${bloquesCategoriaHtml}
-
-        <div class="sanc-section">
-          <div class="sanc-banner">SANCIONES APLICADAS Y MOTIVOS</div>
-          ${bloqueSancionesHtml}
+          <div class="sanc-section">
+            <div class="sanc-banner">SANCIONES APLICADAS Y MOTIVOS</div>
+            ${bloqueSancionesHtml}
+          </div>
         </div>
 
         <script>
           window.onload = function() {
-            setTimeout(function() { window.print(); }, 250);
+            setTimeout(function() { window.print(); }, 350);
           };
         </script>
       </body>
