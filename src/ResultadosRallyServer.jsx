@@ -192,6 +192,7 @@ export default function ResultadosRallyServer({
         listaFechas.find((f) => Number(f.numero_fecha) === numFechaObjetivo) ||
         listaFechas[0];
 
+      // 1. Acumular tiempo total por piloto en todos los tramos (sin filtrar categoría)
       const acumulados = {};
       sesionesCronologicas.forEach((ses) => {
         if (ses && Array.isArray(ses.datos_json)) {
@@ -225,12 +226,34 @@ export default function ResultadosRallyServer({
         return;
       }
 
+      // 2. Clasificación GENERAL por tiempo total acumulado (todas las categorías)
+      const ordenGeneral = [...pilotosValidos].sort((a, b) => a.totalMs - b.totalMs);
+      const mapaGeneral = new Map();
+      ordenGeneral.forEach((p, i) => {
+        mapaGeneral.set(p.piloto, {
+          posicionGeneral: i + 1,
+          puntosGeneral: i < escala.length ? escala[i] : 0
+        });
+      });
+
+      // 3. Clasificación POR CATEGORÍA por tiempo total acumulado dentro de cada categoría
       const porCategoria = new Map();
       pilotosValidos.forEach((p) => {
         const cat = p.categoria || 'GENERAL';
         if (!porCategoria.has(cat)) porCategoria.set(cat, []);
         porCategoria.get(cat).push(p);
       });
+
+      const mapaCategoria = new Map();
+      for (const [, pilotosCat] of porCategoria.entries()) {
+        const ordenCat = [...pilotosCat].sort((a, b) => a.totalMs - b.totalMs);
+        ordenCat.forEach((p, i) => {
+          mapaCategoria.set(p.piloto, {
+            posicionCategoria: i + 1,
+            puntosCategoria: i < escala.length ? escala[i] : 0
+          });
+        });
+      }
 
       const { data: existentesFecha } = await api
         .from('campeonato_resultados_fecha')
@@ -239,49 +262,49 @@ export default function ResultadosRallyServer({
 
       const resumenGuardado = [];
 
-      for (const [cat, pilotosCat] of porCategoria.entries()) {
-        const ordenados = [...pilotosCat].sort((a, b) => a.totalMs - b.totalMs);
+      for (const item of ordenGeneral) {
+        const genInfo = mapaGeneral.get(item.piloto) || { posicionGeneral: 0, puntosGeneral: 0 };
+        const catInfo = mapaCategoria.get(item.piloto) || { posicionCategoria: 0, puntosCategoria: 0 };
 
-        for (let i = 0; i < ordenados.length; i++) {
-          const item = ordenados[i];
-          const posicion = i + 1;
-          const pts = i < escala.length ? escala[i] : 0;
+        // puntos_total = puntos de la clasificación GENERAL por tiempo acumulado
+        // puntos_final1 = puntos obtenidos en su CATEGORÍA
+        const payloadResultado = {
+          categoria: item.categoria,
+          posicion_final: genInfo.posicionGeneral,
+          posicion_categoria: catInfo.posicionCategoria,
+          puntos_qualy: 0,
+          puntos_final1: catInfo.puntosCategoria,
+          puntos_final2: 0,
+          puntos_tramo1: 0,
+          puntos_tramo2: 0,
+          puntos_tramo3: 0,
+          puntos_tramo4: 0,
+          puntos_total: genInfo.puntosGeneral,
+          sancion_aplicada: ''
+        };
 
-          const payloadResultado = {
-            categoria: cat,
-            posicion_final: posicion,
-            puntos_qualy: 0,
-            puntos_final1: pts,
-            puntos_final2: 0,
-            puntos_tramo1: 0,
-            puntos_tramo2: 0,
-            puntos_tramo3: 0,
-            puntos_tramo4: 0,
-            puntos_total: pts,
-            sancion_aplicada: ''
-          };
+        const existente = listaExistentes.find(
+          (r) => String(r.piloto_nombre || '').trim().toUpperCase() === item.piloto
+        );
 
-          const existente = listaExistentes.find(
-            (r) => String(r.piloto_nombre || '').trim().toUpperCase() === item.piloto
-          );
-
-          if (existente?.id) {
-            await api
-              .from('campeonato_resultados_fecha')
-              .eq('id', existente.id)
-              .update(payloadResultado);
-          } else {
-            await api.from('campeonato_resultados_fecha').insert([
-              {
-                fecha_id: fechaObj.id,
-                piloto_nombre: item.piloto,
-                ...payloadResultado
-              }
-            ]);
-          }
-
-          resumenGuardado.push(`• [${cat}] #${posicion} ${item.piloto}: ${pts} PTS`);
+        if (existente?.id) {
+          await api
+            .from('campeonato_resultados_fecha')
+            .eq('id', existente.id)
+            .update(payloadResultado);
+        } else {
+          await api.from('campeonato_resultados_fecha').insert([
+            {
+              fecha_id: fechaObj.id,
+              piloto_nombre: item.piloto,
+              ...payloadResultado
+            }
+          ]);
         }
+
+        resumenGuardado.push(
+          `• #${genInfo.posicionGeneral} GEN ${item.piloto} [${item.categoria}]: ${genInfo.puntosGeneral} PTS GEN (${catInfo.puntosCategoria} PTS cat)`
+        );
       }
 
       await api

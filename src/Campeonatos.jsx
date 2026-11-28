@@ -44,6 +44,16 @@ export default function Campeonatos({ esAdmin }) {
     sancion: ''
   });
 
+  // Edición manual de puntos/posición por fila (denuncias, sanciones, ajustes)
+  const [editandoFilaId, setEditandoFilaId] = useState(null);
+  const [formEditarFila, setFormEditarFila] = useState({
+    puntos_total: 0,
+    puntos_final1: 0,
+    posicion_final: 1,
+    sancion_aplicada: ''
+  });
+  const [guardandoEdicionFila, setGuardandoEdicionFila] = useState(false);
+
   useEffect(() => {
     cargarCampeonatos();
   }, []);
@@ -80,6 +90,7 @@ export default function Campeonatos({ esAdmin }) {
   async function seleccionarCampeonato(camp, forzarRefresco = false) {
     setCampeonatoSeleccionado(camp);
     setFiltroCategoria('GENERAL');
+    setEditandoFilaId(null);
 
     if (camp.puntos_final1 && Array.isArray(camp.puntos_final1) && camp.puntos_final1.length > 0) {
       setStrPuntosF1(camp.puntos_final1.join(', '));
@@ -182,6 +193,20 @@ export default function Campeonatos({ esAdmin }) {
       .filter(n => !Number.isNaN(n));
   }
 
+  function obtenerPuntosFilaPorFiltro(filaRaw, filtroCat) {
+    const ptsGeneral = Number(filaRaw.puntos_total) || 0;
+    const ptsCategoria = Number(filaRaw.puntos_final1) || 0;
+
+    if (filtroCat === 'GENERAL') {
+      return ptsGeneral;
+    }
+    // Si tiene puntos específicos de categoría guardados, se usan esos; si no, cae a puntos_total
+    if (ptsCategoria > 0 || (filaRaw.puntos_final1 !== undefined && filaRaw.puntos_final1 !== null && Number(filaRaw.posicion_categoria) > 0)) {
+      return ptsCategoria;
+    }
+    return ptsGeneral;
+  }
+
   const categoriasDisponibles = useMemo(() => {
     const setCats = new Set();
     [...todosResultadosCamp, ...resultadosFecha].forEach((r) => {
@@ -206,7 +231,7 @@ export default function Campeonatos({ esAdmin }) {
       if (!piloto) return;
       const categoria = String(r.categoria || 'GENERAL').trim().toUpperCase();
       const numFecha = mapaFechas.get(String(r.fecha_id)) || 1;
-      const pts = Number(r.puntos_total) || 0;
+      const pts = obtenerPuntosFilaPorFiltro(r, filtroCategoria);
 
       if (filtroCategoria !== 'GENERAL' && categoria !== filtroCategoria) {
         return;
@@ -232,13 +257,23 @@ export default function Campeonatos({ esAdmin }) {
   }, [todosResultadosCamp, fechasCampeonato, filtroCategoria]);
 
   const filasPorFecha = useMemo(() => {
-    const normalizadas = resultadosFecha.map((r, idx) => ({
-      id: r.id,
-      nombre: String(r.piloto_nombre || '').trim().toUpperCase(),
-      categoria: String(r.categoria || 'GENERAL').trim().toUpperCase(),
-      posicion: Number(r.posicion_final) || idx + 1,
-      total: Number(r.puntos_total) || 0
-    }));
+    const normalizadas = resultadosFecha.map((r, idx) => {
+      const cat = String(r.categoria || 'GENERAL').trim().toUpperCase();
+      const pts = obtenerPuntosFilaPorFiltro(r, filtroCategoria);
+      const posMostrada =
+        filtroCategoria !== 'GENERAL' && Number(r.posicion_categoria) > 0
+          ? Number(r.posicion_categoria)
+          : (Number(r.posicion_final) || idx + 1);
+
+      return {
+        id: r.id,
+        nombre: String(r.piloto_nombre || '').trim().toUpperCase(),
+        categoria: cat,
+        posicion: posMostrada,
+        total: pts,
+        raw: r
+      };
+    });
 
     const filtradas =
       filtroCategoria === 'GENERAL'
@@ -246,8 +281,9 @@ export default function Campeonatos({ esAdmin }) {
         : normalizadas.filter((item) => item.categoria === filtroCategoria);
 
     return filtradas.sort((a, b) => {
-      if (filtroCategoria === 'GENERAL' && a.categoria !== b.categoria) {
-        return a.categoria.localeCompare(b.categoria);
+      if (filtroCategoria === 'GENERAL') {
+        if (b.total !== a.total) return b.total - a.total;
+        return a.posicion - b.posicion;
       }
       if (a.posicion !== b.posicion) return a.posicion - b.posicion;
       return b.total - a.total;
@@ -284,6 +320,7 @@ export default function Campeonatos({ esAdmin }) {
             {
               categoria: piloto.categoria,
               posicion_final: i + 1,
+              posicion_categoria: i + 1,
               puntos_qualy: 0,
               puntos_final1: pts,
               puntos_final2: 0,
@@ -368,9 +405,18 @@ export default function Campeonatos({ esAdmin }) {
     const categoriaPiloto = (formCargaPiloto.categoria || 'RC2').toUpperCase().trim();
     const posFinal = Math.max(1, parseInt(formCargaPiloto.posicion_final, 10) || 1);
 
-    let ptsQ = 0, ptsF1 = 0, ptsF2 = 0;
+    let ptsQ = 0, ptsF1 = 0, ptsF2 = 0, total = 0;
 
-    if (!esRally) {
+    if (esRally) {
+      const escala =
+        Array.isArray(campeonatoSeleccionado?.puntos_final1) && campeonatoSeleccionado.puntos_final1.length > 0
+          ? campeonatoSeleccionado.puntos_final1.map((n) => Number(n) || 0)
+          : parsearEscalaPuntos(strPuntosPruebaRally);
+
+      const ptsSegunPosicion = posFinal >= 1 && posFinal <= escala.length ? escala[posFinal - 1] : 0;
+      ptsF1 = ptsSegunPosicion;
+      total = ptsSegunPosicion;
+    } else {
       const arrQ = campeonatoSeleccionado?.puntos_qualy || parsearEscalaPuntos(strPuntosQ);
       const arrF1 = campeonatoSeleccionado?.puntos_final1 || parsearEscalaPuntos(strPuntosF1);
       const arrF2 = campeonatoSeleccionado?.puntos_final2 || parsearEscalaPuntos(strPuntosF2);
@@ -382,9 +428,8 @@ export default function Campeonatos({ esAdmin }) {
       ptsQ = pq > 0 && pq <= arrQ.length ? arrQ[pq - 1] : 0;
       ptsF1 = pf1 > 0 && pf1 <= arrF1.length ? arrF1[pf1 - 1] : 0;
       ptsF2 = pf2 > 0 && pf2 <= arrF2.length ? arrF2[pf2 - 1] : 0;
+      total = ptsQ + ptsF1 + ptsF2;
     }
-
-    const total = ptsQ + ptsF1 + ptsF2;
 
     const { data: existentes } = await api.from('campeonato_resultados_fecha').select({
       eq_fecha_id: fechaSeleccionadaId,
@@ -395,6 +440,7 @@ export default function Campeonatos({ esAdmin }) {
     const datosPayload = {
       categoria: categoriaPiloto,
       posicion_final: posFinal,
+      posicion_categoria: posFinal,
       puntos_qualy: ptsQ,
       puntos_final1: ptsF1,
       puntos_final2: ptsF2,
@@ -430,6 +476,61 @@ export default function Campeonatos({ esAdmin }) {
     delete cacheTodosResultadosCamp.current[campeonatoSeleccionado.id];
     await cargarResultadosFecha(fechaSeleccionadaId, true);
     await cargarTodosResultadosCampeonato(campeonatoSeleccionado.id, fechasCampeonato, true);
+  }
+
+  function iniciarEdicionFila(fila) {
+    const raw = fila.raw || {};
+    setEditandoFilaId(fila.id);
+    setFormEditarFila({
+      puntos_total: Number(raw.puntos_total ?? fila.total ?? 0),
+      puntos_final1: Number(raw.puntos_final1 ?? fila.total ?? 0),
+      posicion_final: Number(fila.posicion || 1),
+      sancion_aplicada: raw.sancion_aplicada || ''
+    });
+  }
+
+  async function handleGuardarEdicionFila(e, fila) {
+    e.preventDefault();
+    if (!esAdmin || !fila?.id) return;
+
+    try {
+      setGuardandoEdicionFila(true);
+      const ptsGenEdit = Number(formEditarFila.puntos_total);
+      const ptsCatEdit = Number(formEditarFila.puntos_final1);
+      const posEdit = Math.max(1, parseInt(formEditarFila.posicion_final, 10) || 1);
+
+      const nuevoPtsTotal = Number.isNaN(ptsGenEdit) ? 0 : ptsGenEdit;
+      const nuevoPtsCat = Number.isNaN(ptsCatEdit) ? nuevoPtsTotal : ptsCatEdit;
+
+      const payloadUpdate = {
+        puntos_total: nuevoPtsTotal,
+        puntos_final1: nuevoPtsCat,
+        sancion_aplicada: (formEditarFila.sancion_aplicada || '').trim().toUpperCase()
+      };
+
+      if (filtroCategoria === 'GENERAL') {
+        payloadUpdate.posicion_final = posEdit;
+      } else {
+        payloadUpdate.posicion_categoria = posEdit;
+      }
+
+      const { error } = await api
+        .from('campeonato_resultados_fecha')
+        .update(payloadUpdate, { eq_id: fila.id });
+
+      if (error) {
+        alert('Error al guardar ajuste de puntos: ' + error.message);
+        return;
+      }
+
+      setEditandoFilaId(null);
+      delete cacheResultadosFecha.current[fechaSeleccionadaId];
+      delete cacheTodosResultadosCamp.current[campeonatoSeleccionado.id];
+      await cargarResultadosFecha(fechaSeleccionadaId, true);
+      await cargarTodosResultadosCampeonato(campeonatoSeleccionado.id, fechasCampeonato, true);
+    } finally {
+      setGuardandoEdicionFila(false);
+    }
   }
 
   async function eliminarResultadoPiloto(id) {
@@ -738,7 +839,10 @@ export default function Campeonatos({ esAdmin }) {
                       <div className="px-3 pb-3 pt-1 border-t border-white/10 space-y-1.5">
                         <button
                           type="button"
-                          onClick={() => setVistaTabla('acumulado')}
+                          onClick={() => {
+                            setVistaTabla('acumulado');
+                            setEditandoFilaId(null);
+                          }}
                           className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex justify-between items-center cursor-pointer transition ${
                             vistaTabla === 'acumulado'
                               ? 'bg-[#38bdf8] text-slate-950 font-black'
@@ -759,6 +863,7 @@ export default function Campeonatos({ esAdmin }) {
                               onClick={() => {
                                 setVistaTabla('fecha');
                                 setFechaSeleccionadaId(f.id);
+                                setEditandoFilaId(null);
                                 cargarResultadosFecha(f.id);
                               }}
                               className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex justify-between items-center cursor-pointer transition ${
@@ -787,7 +892,7 @@ export default function Campeonatos({ esAdmin }) {
                   {campeonatoSeleccionado?.nombre} • {vistaTabla === 'acumulado' ? 'ACUMULADO F1 + F2...' : 'POR FECHA'}
                 </span>
                 <h3 className="text-base md:text-lg font-black text-white">
-                  {filtroCategoria === 'GENERAL' ? 'SUMATORIA GENERAL' : `CATEGORÍA: ${filtroCategoria}`}
+                  {filtroCategoria === 'GENERAL' ? 'SUMATORIA GENERAL (TIEMPO ACUMULADO)' : `CATEGORÍA: ${filtroCategoria}`}
                 </h3>
               </div>
 
@@ -795,7 +900,10 @@ export default function Campeonatos({ esAdmin }) {
                 <label className="text-[10px] text-neutral-300">CATEGORÍA:</label>
                 <select
                   value={filtroCategoria}
-                  onChange={(e) => setFiltroCategoria(e.target.value)}
+                  onChange={(e) => {
+                    setFiltroCategoria(e.target.value);
+                    setEditandoFilaId(null);
+                  }}
                   className="bg-neutral-950 border border-[#38bdf8]/60 text-[#38bdf8] text-xs font-black rounded-xl px-3 py-1.5 outline-none cursor-pointer"
                 >
                   {categoriasDisponibles.map((cat) => (
@@ -806,6 +914,94 @@ export default function Campeonatos({ esAdmin }) {
                 </select>
               </div>
             </div>
+
+            {esAdmin && vistaTabla === 'fecha' && editandoFilaId !== null && (
+              <div className="bg-neutral-950/95 border border-amber-400/50 rounded-xl p-3 space-y-2.5">
+                <div className="flex justify-between items-center border-b border-white/10 pb-1.5">
+                  <span className="text-[11px] font-black text-amber-300">
+                    ⚖️ AJUSTAR PUNTOS / SANCIÓN POR DENUNCIA
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setEditandoFilaId(null)}
+                    className="text-[10px] text-neutral-400 hover:text-white cursor-pointer"
+                  >
+                    ✕ CERRAR
+                  </button>
+                </div>
+
+                {(() => {
+                  const filaObjetivo = filasPorFecha.find((item) => item.id === editandoFilaId);
+                  if (!filaObjetivo) return null;
+                  return (
+                    <form
+                      onSubmit={(e) => handleGuardarEdicionFila(e, filaObjetivo)}
+                      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end"
+                    >
+                      <div>
+                        <label className="block text-[10px] text-neutral-400 mb-1">PILOTO</label>
+                        <div className="bg-neutral-900 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white truncate">
+                          {filaObjetivo.nombre}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] text-[#38bdf8] mb-1">
+                          {filtroCategoria === 'GENERAL' ? 'PUNTOS GENERAL' : `PUNTOS ${filtroCategoria}`}
+                        </label>
+                        <input
+                          type="number"
+                          step="1"
+                          value={filtroCategoria === 'GENERAL' ? formEditarFila.puntos_total : formEditarFila.puntos_final1}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setFormEditarFila((prev) =>
+                              filtroCategoria === 'GENERAL'
+                                ? { ...prev, puntos_total: val }
+                                : { ...prev, puntos_final1: val }
+                            );
+                          }}
+                          className="w-full bg-neutral-900 border border-[#38bdf8]/50 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] text-neutral-300 mb-1">POSICIÓN</label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="99"
+                          value={formEditarFila.posicion_final}
+                          onChange={(e) => setFormEditarFila({ ...formEditarFila, posicion_final: e.target.value })}
+                          className="w-full bg-neutral-900 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] text-amber-300 mb-1">MOTIVO / SANCIÓN</label>
+                        <input
+                          type="text"
+                          placeholder="EJ: DENUNCIA TRAMO 2 (-5 PTS)"
+                          value={formEditarFila.sancion_aplicada}
+                          onChange={(e) => setFormEditarFila({ ...formEditarFila, sancion_aplicada: e.target.value })}
+                          className="w-full bg-neutral-900 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-amber-400"
+                        />
+                      </div>
+
+                      <div className="flex gap-1.5">
+                        <button
+                          type="submit"
+                          disabled={guardandoEdicionFila}
+                          className="flex-1 bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-[11px] py-1.5 px-3 rounded-lg cursor-pointer transition disabled:opacity-50"
+                        >
+                          {guardandoEdicionFila ? 'GUARDANDO...' : 'GUARDAR'}
+                        </button>
+                      </div>
+                    </form>
+                  );
+                })()}
+              </div>
+            )}
 
             <div className="overflow-x-auto bg-neutral-950/80 border border-white/10 rounded-xl">
               <table className="w-full text-left border-collapse text-xs">
@@ -821,7 +1017,7 @@ export default function Campeonatos({ esAdmin }) {
                         </th>
                       ))}
                     <th className="py-2.5 px-3 text-right">PUNTOS</th>
-                    {esAdmin && vistaTabla === 'fecha' && <th className="py-2.5 px-3 text-center w-16">ACCION</th>}
+                    {esAdmin && vistaTabla === 'fecha' && <th className="py-2.5 px-3 text-center w-24">ACCION</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10">
@@ -835,36 +1031,57 @@ export default function Campeonatos({ esAdmin }) {
                       </td>
                     </tr>
                   ) : (
-                    filasActivas.map((fila, idx) => (
-                      <tr key={`${fila.nombre}-${fila.categoria}-${idx}`} className="hover:bg-white/5 transition">
-                        <td className="py-2.5 px-3 font-black text-[#38bdf8]">{idx + 1}º</td>
-                        <td className="py-2.5 px-3 font-bold text-white">{fila.nombre}</td>
-                        <td className="py-2.5 px-3 font-mono text-sky-200">{fila.categoria}</td>
-                        {vistaTabla === 'acumulado' &&
-                          fechasCampeonato.map((f, i) => {
-                            const numF = Number(f.numero_fecha) || i + 1;
-                            return (
-                              <td key={f.id} className="py-2.5 px-2 text-center font-mono text-neutral-300">
-                                {fila.porFecha?.[numF] || 0}
-                              </td>
-                            );
-                          })}
-                        <td className="py-2.5 px-3 text-right font-mono font-black text-[#38bdf8]">
-                          {fila.total} PTS
-                        </td>
-                        {esAdmin && vistaTabla === 'fecha' && (
-                          <td className="py-2.5 px-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => eliminarResultadoPiloto(fila.id)}
-                              className="text-red-400 hover:text-red-300 cursor-pointer"
-                            >
-                              🗑️
-                            </button>
+                    filasActivas.map((fila, idx) => {
+                      const sancionTexto = fila.raw?.sancion_aplicada;
+                      return (
+                        <tr key={`${fila.nombre}-${fila.categoria}-${idx}`} className="hover:bg-white/5 transition">
+                          <td className="py-2.5 px-3 font-black text-[#38bdf8]">{idx + 1}º</td>
+                          <td className="py-2.5 px-3 font-bold text-white">
+                            <div>{fila.nombre}</div>
+                            {sancionTexto && (
+                              <span className="text-[9px] font-mono text-amber-300 block">
+                                ⚖️ {sancionTexto}
+                              </span>
+                            )}
                           </td>
-                        )}
-                      </tr>
-                    ))
+                          <td className="py-2.5 px-3 font-mono text-sky-200">{fila.categoria}</td>
+                          {vistaTabla === 'acumulado' &&
+                            fechasCampeonato.map((f, i) => {
+                              const numF = Number(f.numero_fecha) || i + 1;
+                              return (
+                                <td key={f.id} className="py-2.5 px-2 text-center font-mono text-neutral-300">
+                                  {fila.porFecha?.[numF] || 0}
+                                </td>
+                              );
+                            })}
+                          <td className="py-2.5 px-3 text-right font-mono font-black text-[#38bdf8]">
+                            {fila.total} PTS
+                          </td>
+                          {esAdmin && vistaTabla === 'fecha' && (
+                            <td className="py-2.5 px-3 text-center">
+                              <div className="flex items-center justify-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => iniciarEdicionFila(fila)}
+                                  title="Editar puntos o aplicar sanción"
+                                  className="text-amber-300 hover:text-amber-200 cursor-pointer"
+                                >
+                                  ✏️
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => eliminarResultadoPiloto(fila.id)}
+                                  title="Eliminar fila"
+                                  className="text-red-400 hover:text-red-300 cursor-pointer"
+                                >
+                                  🗑️
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })
                   )}
                 </tbody>
               </table>
