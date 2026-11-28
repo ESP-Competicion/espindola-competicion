@@ -1,6 +1,78 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { api } from './api';
 
+const LOGO_EQUIPO_URL = "/logo-espindola.png";
+
+const BANDERAS_POR_PILOTO = {
+  "LUCAS HUTTER": "AR",
+  "LEO ESPINDOLA": "AR",
+  "PEDRO LANINHA": "BR"
+};
+
+const BANDERAS_SVG = {
+  AR: `<svg class="flag" viewBox="0 0 24 16" aria-label="ARG"><rect width="24" height="5.33" y="0" fill="#74acdf"/><rect width="24" height="5.34" y="5.33" fill="#ffffff"/><rect width="24" height="5.33" y="10.67" fill="#74acdf"/><circle cx="12" cy="8" r="2.1" fill="#f6b40e"/></svg>`,
+  PE: `<svg class="flag" viewBox="0 0 24 16" aria-label="PER"><rect width="8" height="16" x="0" fill="#d91023"/><rect width="8" height="16" x="8" fill="#ffffff"/><rect width="8" height="16" x="16" fill="#d91023"/></svg>`,
+  BR: `<svg class="flag" viewBox="0 0 24 16" aria-label="BRA"><rect width="24" height="16" fill="#009b3a"/><polygon points="12,2 22,8 12,14 2,8" fill="#ffdf00"/><circle cx="12" cy="8" r="3.4" fill="#002776"/></svg>`,
+  UY: `<svg class="flag" viewBox="0 0 24 16" aria-label="URY"><rect width="24" height="16" fill="#ffffff"/><rect width="24" height="1.8" y="2" fill="#0038a8"/><rect width="24" height="1.8" y="5.6" fill="#0038a8"/><rect width="24" height="1.8" y="9.2" fill="#0038a8"/><rect width="24" height="1.8" y="12.8" fill="#0038a8"/><rect width="10" height="8.8" fill="#ffffff"/><circle cx="5" cy="4.4" r="2.2" fill="#fcd116"/></svg>`,
+  PY: `<svg class="flag" viewBox="0 0 24 16" aria-label="PRY"><rect width="24" height="5.33" y="0" fill="#d52b1e"/><rect width="24" height="5.34" y="5.33" fill="#ffffff"/><rect width="24" height="5.33" y="10.67" fill="#0038a8"/><circle cx="12" cy="8" r="2" fill="#f9d616"/></svg>`,
+  CL: `<svg class="flag" viewBox="0 0 24 16" aria-label="CHL"><rect width="24" height="8" y="0" fill="#ffffff"/><rect width="24" height="8" y="8" fill="#d52b1e"/><rect width="9" height="8" fill="#0039a6"/><polygon points="4.5,1.8 5.2,3.6 7.1,3.6 5.6,4.7 6.2,6.5 4.5,5.4 2.8,6.5 3.4,4.7 1.9,3.6 3.8,3.6" fill="#ffffff"/></svg>`,
+  BO: `<svg class="flag" viewBox="0 0 24 16" aria-label="BOL"><rect width="24" height="5.33" y="0" fill="#d52b1e"/><rect width="24" height="5.34" y="5.33" fill="#f9e300"/><rect width="24" height="5.33" y="10.67" fill="#007934"/></svg>`,
+  ES: `<svg class="flag" viewBox="0 0 24 16" aria-label="ESP"><rect width="24" height="4" y="0" fill="#aa151b"/><rect width="24" height="8" y="4" fill="#f1bf00"/><rect width="24" height="4" y="12" fill="#aa151b"/></svg>`,
+  IT: `<svg class="flag" viewBox="0 0 24 16" aria-label="ITA"><rect width="8" height="16" x="0" fill="#009246"/><rect width="8" height="16" x="8" fill="#ffffff"/><rect width="8" height="16" x="16" fill="#ce2b37"/></svg>`,
+  US: `<svg class="flag" viewBox="0 0 24 16" aria-label="USA"><rect width="24" height="16" fill="#b22234"/><rect width="24" height="2.28" y="2.28" fill="#ffffff"/><rect width="24" height="2.28" y="6.84" fill="#ffffff"/><rect width="24" height="2.28" y="11.4" fill="#ffffff"/><rect width="10.5" height="9.12" fill="#3c3b6e"/></svg>`
+};
+
+function obtenerCodigoPais(nombrePiloto) {
+  const limpio = String(nombrePiloto || '').trim().toUpperCase();
+  if (BANDERAS_POR_PILOTO[limpio]) {
+    return BANDERAS_POR_PILOTO[limpio];
+  }
+  const codigos = [
+    { key: 'PER', code: 'PE' },
+    { key: 'BRA', code: 'BR' },
+    { key: 'URY', code: 'UY' },
+    { key: 'URU', code: 'UY' },
+    { key: 'PRY', code: 'PY' },
+    { key: 'PAR', code: 'PY' },
+    { key: 'CHL', code: 'CL' },
+    { key: 'CHI', code: 'CL' },
+    { key: 'BOL', code: 'BO' },
+    { key: 'ESP', code: 'ES' },
+    { key: 'ITA', code: 'IT' },
+    { key: 'USA', code: 'US' },
+    { key: 'ARG', code: 'AR' }
+  ];
+  for (const item of codigos) {
+    if (limpio.includes(`[${item.key}]`) || limpio.includes(`(${item.key})`) || limpio.endsWith(` ${item.key}`)) {
+      return item.code;
+    }
+  }
+  return 'AR';
+}
+
+function renderBanderaHtml(nombrePiloto) {
+  const code = obtenerCodigoPais(nombrePiloto);
+  const sigla =
+    code === 'PE' ? 'PER' :
+    code === 'BR' ? 'BRA' :
+    code === 'UY' ? 'URY' :
+    code === 'PY' ? 'PRY' :
+    code === 'CL' ? 'CHL' :
+    code === 'BO' ? 'BOL' :
+    code === 'ES' ? 'ESP' :
+    code === 'IT' ? 'ITA' :
+    code === 'US' ? 'USA' : 'ARG';
+  return `${BANDERAS_SVG[code] || BANDERAS_SVG.AR}<span class="pais-txt">${sigla}</span>`;
+}
+
+function escaparHtml(texto) {
+  return String(texto ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export default function Campeonatos({ esAdmin }) {
   const [campeonatos, setCampeonatos] = useState([]);
   const [campeonatoSeleccionado, setCampeonatoSeleccionado] = useState(null);
@@ -9,31 +81,26 @@ export default function Campeonatos({ esAdmin }) {
   const [cargando, setCargando] = useState(true);
   const [calculandoAuto, setCalculandoAuto] = useState(false);
 
-  // Panel de herramientas admin plegable
   const [mostrarHerramientasAdmin, setMostrarHerramientasAdmin] = useState(false);
 
   const cacheResultadosFecha = useRef({});
   const cacheTodosResultadosCamp = useRef({});
   const cacheFechasCamp = useRef({});
 
-  // Formulario de creación de campeonato
   const [nuevoNombre, setNuevoNombre] = useState('');
   const [modalidadTorneo, setModalidadTorneo] = useState('rally');
   const [cantidadFechas, setCantidadFechas] = useState(5);
 
-  // Escalas de puntos editables (1º, 2º, 3º... separadas por coma)
   const [strPuntosQ, setStrPuntosQ] = useState('10, 8, 6, 4, 2');
   const [strPuntosF1, setStrPuntosF1] = useState('25, 18, 15, 12, 10, 8, 6, 4, 2, 1');
   const [strPuntosF2, setStrPuntosF2] = useState('25, 18, 15, 12, 10, 8, 6, 4, 2, 1');
   const [strPuntosPruebaRally, setStrPuntosPruebaRally] = useState('25, 18, 15, 12, 10, 8, 6, 4, 2, 1');
 
-  // Fecha activa, resultados de fecha y filtro por categoría
   const [fechaSeleccionadaId, setFechaSeleccionadaId] = useState('');
   const [resultadosFecha, setResultadosFecha] = useState([]);
   const [filtroCategoria, setFiltroCategoria] = useState('GENERAL');
-  const [vistaTabla, setVistaTabla] = useState('acumulado'); // 'acumulado' (F1+F2...) o 'fecha'
+  const [vistaTabla, setVistaTabla] = useState('acumulado');
 
-  // Carga manual de piloto en la fecha
   const [formCargaPiloto, setFormCargaPiloto] = useState({
     piloto_nombre: '',
     categoria: 'RC2',
@@ -44,7 +111,6 @@ export default function Campeonatos({ esAdmin }) {
     sancion: ''
   });
 
-  // Edición manual de puntos/posición por fila (denuncias, sanciones, ajustes)
   const [editandoFilaId, setEditandoFilaId] = useState(null);
   const [formEditarFila, setFormEditarFila] = useState({
     puntos_total: 0,
@@ -200,8 +266,12 @@ export default function Campeonatos({ esAdmin }) {
     if (filtroCat === 'GENERAL') {
       return ptsGeneral;
     }
-    // Si tiene puntos específicos de categoría guardados, se usan esos; si no, cae a puntos_total
-    if (ptsCategoria > 0 || (filaRaw.puntos_final1 !== undefined && filaRaw.puntos_final1 !== null && Number(filaRaw.posicion_categoria) > 0)) {
+    if (
+      ptsCategoria > 0 ||
+      (filaRaw.puntos_final1 !== undefined &&
+        filaRaw.puntos_final1 !== null &&
+        Number(filaRaw.posicion_categoria) > 0)
+    ) {
       return ptsCategoria;
     }
     return ptsGeneral;
@@ -232,6 +302,7 @@ export default function Campeonatos({ esAdmin }) {
       const categoria = String(r.categoria || 'GENERAL').trim().toUpperCase();
       const numFecha = mapaFechas.get(String(r.fecha_id)) || 1;
       const pts = obtenerPuntosFilaPorFiltro(r, filtroCategoria);
+      const posRef = Number(r.posicion_final) || 999;
 
       if (filtroCategoria !== 'GENERAL' && categoria !== filtroCategoria) {
         return;
@@ -244,6 +315,7 @@ export default function Campeonatos({ esAdmin }) {
           nombre: piloto,
           categoria,
           total: 0,
+          mejorPos: posRef,
           porFecha: {}
         });
       }
@@ -251,9 +323,13 @@ export default function Campeonatos({ esAdmin }) {
       const item = mapa.get(clave);
       item.porFecha[numFecha] = (item.porFecha[numFecha] || 0) + pts;
       item.total += pts;
+      if (posRef < item.mejorPos) item.mejorPos = posRef;
     });
 
-    return Array.from(mapa.values()).sort((a, b) => b.total - a.total);
+    return Array.from(mapa.values()).sort((a, b) => {
+      if (b.total !== a.total) return b.total - a.total;
+      return a.mejorPos - b.mejorPos;
+    });
   }, [todosResultadosCamp, fechasCampeonato, filtroCategoria]);
 
   const filasPorFecha = useMemo(() => {
@@ -289,6 +365,369 @@ export default function Campeonatos({ esAdmin }) {
       return b.total - a.total;
     });
   }, [resultadosFecha, filtroCategoria]);
+
+  // Datos para exportar PDF del campeonato (General + por Categorías + Sanciones al final)
+  const datosPdfCampeonato = useMemo(() => {
+    const mapaFechas = new Map();
+    fechasCampeonato.forEach((f, idx) => {
+      mapaFechas.set(String(f.id), Number(f.numero_fecha) || idx + 1);
+    });
+
+    const mapaGeneral = new Map();
+    const mapaCategorias = new Map();
+    const sanciones = [];
+
+    todosResultadosCamp.forEach((r) => {
+      const piloto = String(r.piloto_nombre || '').trim().toUpperCase();
+      if (!piloto) return;
+      const categoria = String(r.categoria || 'GENERAL').trim().toUpperCase();
+      const numFecha = mapaFechas.get(String(r.fecha_id)) || 1;
+      const ptsGen = Number(r.puntos_total) || 0;
+      const ptsCat = Number(r.puntos_final1) || 0;
+      const sancionTxt = String(r.sancion_aplicada || '').trim();
+
+      if (!mapaGeneral.has(piloto)) {
+        mapaGeneral.set(piloto, {
+          nombre: piloto,
+          categoria,
+          total: 0,
+          porFecha: {}
+        });
+      }
+      const itemGen = mapaGeneral.get(piloto);
+      itemGen.porFecha[numFecha] = (itemGen.porFecha[numFecha] || 0) + ptsGen;
+      itemGen.total += ptsGen;
+
+      if (!mapaCategorias.has(categoria)) {
+        mapaCategorias.set(categoria, new Map());
+      }
+      const claseMap = mapaCategorias.get(categoria);
+      if (!claseMap.has(piloto)) {
+        claseMap.set(piloto, {
+          nombre: piloto,
+          categoria,
+          total: 0,
+          porFecha: {}
+        });
+      }
+      const itemCat = claseMap.get(piloto);
+      itemCat.porFecha[numFecha] = (itemCat.porFecha[numFecha] || 0) + ptsCat;
+      itemCat.total += ptsCat;
+
+      if (sancionTxt) {
+        sanciones.push({
+          piloto,
+          categoria,
+          fecha: `FECHA ${numFecha}`,
+          motivo: sancionTxt.toUpperCase()
+        });
+      }
+    });
+
+    const generalOrdenada = Array.from(mapaGeneral.values()).sort((a, b) => b.total - a.total);
+    const porCategoriaOrdenadas = Array.from(mapaCategorias.entries()).map(([cat, pilotosMap]) => ({
+      categoria: cat,
+      pilotos: Array.from(pilotosMap.values()).sort((a, b) => b.total - a.total)
+    }));
+
+    return {
+      generalOrdenada,
+      porCategoriaOrdenadas,
+      sanciones
+    };
+  }, [todosResultadosCamp, fechasCampeonato]);
+
+  function handleDescargarPdfCampeonato() {
+    if (!campeonatoSeleccionado || datosPdfCampeonato.generalOrdenada.length === 0) {
+      alert('No hay puntos registrados en este campeonato para exportar a PDF.');
+      return;
+    }
+
+    const nombreCamp = String(campeonatoSeleccionado.nombre || 'CAMPEONATO').toUpperCase();
+    const tituloPrincipal = `PUNTOS — ${nombreCamp}`;
+    const columnasFechas = fechasCampeonato.map((f, i) => Number(f.numero_fecha) || i + 1);
+
+    const construirFilasPuntos = (listaPilotos) => {
+      const liderPts = listaPilotos.length > 0 ? listaPilotos[0].total : 0;
+      return listaPilotos
+        .map((p, idx) => {
+          const difPts = idx === 0 ? '0' : `-${Math.max(0, liderPts - p.total)}`;
+          const celdasFechas = columnasFechas
+            .map((numF) => `<td class="mono center">${p.porFecha?.[numF] || 0}</td>`)
+            .join('');
+
+          return `
+            <tr>
+              <td class="pos">${idx + 1}</td>
+              <td class="nac">${renderBanderaHtml(p.nombre)}</td>
+              <td><strong>${escaparHtml(p.nombre)}</strong></td>
+              <td class="center"><span class="cat-pill">${escaparHtml(p.categoria)}</span></td>
+              ${celdasFechas}
+              <td class="mono center pts-cell"><strong>${p.total} PTS</strong></td>
+              <td class="mono right">${escaparHtml(difPts)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+    };
+
+    const headersFechasHtml = columnasFechas
+      .map((numF) => `<th class="center">F${numF}</th>`)
+      .join('');
+
+    const bloquesCategoriasHtml = datosPdfCampeonato.porCategoriaOrdenadas
+      .map(
+        (grupo) => `
+          <div class="section">
+            <div class="cat-banner">CLASE ${escaparHtml(grupo.categoria)} — PUNTOS</div>
+            <table>
+              <thead>
+                <tr>
+                  <th class="pos">POS</th>
+                  <th class="nac">NAC</th>
+                  <th>PILOTO</th>
+                  <th class="center">CLASE</th>
+                  ${headersFechasHtml}
+                  <th class="center">TOTAL</th>
+                  <th class="right">DIF</th>
+                </tr>
+              </thead>
+              <tbody>${construirFilasPuntos(grupo.pilotos)}</tbody>
+            </table>
+          </div>
+        `
+      )
+      .join('');
+
+    const bloqueSancionesHtml =
+      datosPdfCampeonato.sanciones.length === 0
+        ? `<p class="sin-sanciones">NO SE REGISTRARON SANCIONES / AJUSTES EN ESTE CAMPEONATO.</p>`
+        : `
+          <table class="sanc-table">
+            <thead>
+              <tr>
+                <th class="nac">NAC</th>
+                <th>PILOTO</th>
+                <th class="center">CLASE</th>
+                <th class="center">FECHA</th>
+                <th>MOTIVO / DETALLE</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${datosPdfCampeonato.sanciones
+                .map(
+                  (s) => `
+                    <tr>
+                      <td class="nac">${renderBanderaHtml(s.piloto)}</td>
+                      <td><strong>${escaparHtml(s.piloto)}</strong></td>
+                      <td class="center">${escaparHtml(s.categoria)}</td>
+                      <td class="center mono">${escaparHtml(s.fecha)}</td>
+                      <td>${escaparHtml(s.motivo)}</td>
+                    </tr>
+                  `
+                )
+                .join('')}
+            </tbody>
+          </table>
+        `;
+
+    const htmlReporte = `
+      <!DOCTYPE html>
+      <html lang="es">
+      <head>
+        <meta charset="UTF-8" />
+        <title>${escaparHtml(tituloPrincipal)}</title>
+        <style>
+          * { box-sizing: border-box; }
+          body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #0f172a;
+            margin: 18px 22px;
+            font-size: 11px;
+          }
+          .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 3px solid #0284c7;
+            padding-bottom: 10px;
+            margin-bottom: 16px;
+            gap: 12px;
+          }
+          .brand-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+          }
+          .logo-img {
+            height: 48px;
+            width: auto;
+            object-fit: contain;
+          }
+          .org-tag {
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: 0.8px;
+            color: #0284c7;
+            text-transform: uppercase;
+          }
+          .main-title {
+            margin: 2px 0 0 0;
+            font-size: 18px;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: #0f172a;
+          }
+          .top-right {
+            text-align: right;
+            font-size: 10px;
+            color: #475569;
+          }
+          .section {
+            margin-bottom: 18px;
+            page-break-inside: avoid;
+          }
+          .cat-banner {
+            background: #0f172a;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+            padding: 5px 10px;
+            border-left: 4px solid #0284c7;
+            text-transform: uppercase;
+          }
+          table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+          th, td {
+            border: 1px solid #cbd5e1;
+            padding: 5px 6px;
+            font-size: 10px;
+          }
+          th {
+            background: #0284c7;
+            color: #ffffff;
+            text-transform: uppercase;
+            font-size: 9.5px;
+            letter-spacing: 0.3px;
+          }
+          tr:nth-child(even) td { background: #f8fafc; }
+          .pos { width: 36px; text-align: center; font-weight: 800; }
+          .nac { width: 56px; text-align: center; }
+          .center { text-align: center; }
+          .right { text-align: right; }
+          .mono { font-family: Consolas, 'Courier New', monospace; }
+          .pts-cell { background: #f0f9ff !important; color: #0369a1; }
+          .cat-pill {
+            background: #e0f2fe;
+            color: #0369a1;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: 700;
+            font-size: 9px;
+          }
+          .flag {
+            width: 16px;
+            height: 11px;
+            vertical-align: middle;
+            margin-right: 3px;
+            border: 1px solid rgba(15, 23, 42, 0.2);
+          }
+          .pais-txt {
+            font-size: 8.5px;
+            font-weight: 700;
+            color: #334155;
+            vertical-align: middle;
+          }
+          .sanc-section {
+            margin-top: 22px;
+            page-break-inside: avoid;
+          }
+          .sanc-banner {
+            background: #92400e;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 11px;
+            letter-spacing: 0.5px;
+            padding: 5px 10px;
+            text-transform: uppercase;
+          }
+          .sanc-table th {
+            background: #b45309;
+            color: #ffffff;
+          }
+          .sin-sanciones {
+            border: 1px solid #cbd5e1;
+            padding: 10px;
+            margin: 0;
+            color: #475569;
+            font-style: italic;
+          }
+          @media print {
+            body { margin: 10px 14px; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="top-bar">
+          <div class="brand-left">
+            <img src="${escaparHtml(LOGO_EQUIPO_URL)}" alt="Logo" class="logo-img" onerror="this.style.display='none'" />
+            <div>
+              <div class="org-tag">ESPÍNDOLA COMPETICIÓN • TABLA OFICIAL DE PUNTOS</div>
+              <h1 class="main-title">${escaparHtml(tituloPrincipal)}</h1>
+            </div>
+          </div>
+          <div class="top-right">
+            <div>Fechas: <strong>${columnasFechas.length}</strong></div>
+            <div>Emitido: ${new Date().toLocaleString()}</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="cat-banner">PUNTOS — CLASIFICACIÓN GENERAL</div>
+          <table>
+            <thead>
+              <tr>
+                <th class="pos">POS</th>
+                <th class="nac">NAC</th>
+                <th>PILOTO</th>
+                <th class="center">CLASE</th>
+                ${headersFechasHtml}
+                <th class="center">TOTAL</th>
+                <th class="right">DIF</th>
+              </tr>
+            </thead>
+            <tbody>${construirFilasPuntos(datosPdfCampeonato.generalOrdenada)}</tbody>
+          </table>
+        </div>
+
+        ${bloquesCategoriasHtml}
+
+        <div class="sanc-section">
+          <div class="sanc-banner">SANCIONES Y MOTIVOS</div>
+          ${bloqueSancionesHtml}
+        </div>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 250);
+          };
+        </script>
+      </body>
+      </html>
+    `;
+
+    const ventanaPdf = window.open('', '_blank');
+    if (!ventanaPdf) {
+      alert('El navegador bloqueó la ventana emergente. Habilitá los pop-ups para descargar el PDF.');
+      return;
+    }
+    ventanaPdf.document.open();
+    ventanaPdf.document.write(htmlReporte);
+    ventanaPdf.document.close();
+  }
 
   async function handleFinalizarRallyPorCategoria() {
     if (!esAdmin || !campeonatoSeleccionado || !fechaSeleccionadaId || resultadosFecha.length === 0) return;
@@ -351,6 +790,41 @@ export default function Campeonatos({ esAdmin }) {
 
       await cargarResultadosFecha(fechaSeleccionadaId, true);
       await cargarTodosResultadosCampeonato(campeonatoSeleccionado.id, listaFechas, true);
+    } finally {
+      setCalculandoAuto(false);
+    }
+  }
+
+  async function handleRecalcularGeneralPorPosicion() {
+    if (!esAdmin || !campeonatoSeleccionado || !fechaSeleccionadaId || resultadosFecha.length === 0) return;
+
+    try {
+      setCalculandoAuto(true);
+      const escala =
+        Array.isArray(campeonatoSeleccionado?.puntos_final1) && campeonatoSeleccionado.puntos_final1.length > 0
+          ? campeonatoSeleccionado.puntos_final1.map((n) => Number(n) || 0)
+          : parsearEscalaPuntos(strPuntosPruebaRally);
+
+      const ordenadosGeneral = [...resultadosFecha].sort(
+        (a, b) => (Number(a.posicion_final) || 999) - (Number(b.posicion_final) || 999)
+      );
+
+      for (let i = 0; i < ordenadosGeneral.length; i++) {
+        const item = ordenadosGeneral[i];
+        const ptsGen = i < escala.length ? escala[i] : 0;
+        await api.from('campeonato_resultados_fecha').update(
+          {
+            posicion_final: i + 1,
+            puntos_total: ptsGen
+          },
+          { eq_id: item.id }
+        );
+      }
+
+      delete cacheResultadosFecha.current[fechaSeleccionadaId];
+      delete cacheTodosResultadosCamp.current[campeonatoSeleccionado.id];
+      await cargarResultadosFecha(fechaSeleccionadaId, true);
+      await cargarTodosResultadosCampeonato(campeonatoSeleccionado.id, fechasCampeonato, true);
     } finally {
       setCalculandoAuto(false);
     }
@@ -550,13 +1024,21 @@ export default function Campeonatos({ esAdmin }) {
   return (
     <div className="space-y-4 max-w-6xl mx-auto font-wrc text-white uppercase">
 
-      {/* Barra superior: Título + Actualizar + Botón desplegable Admin */}
       <div className="flex flex-wrap justify-between items-center gap-3 bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl px-4 py-3 shadow-xl">
         <h2 className="text-2xl md:text-3xl text-[#38bdf8] tracking-wide">
           CAMPEONATOS OFICIALES
         </h2>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDescargarPdfCampeonato}
+            disabled={!campeonatoSeleccionado || datosPdfCampeonato.generalOrdenada.length === 0}
+            className="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/50 text-xs font-black px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer transition disabled:opacity-40"
+          >
+            <span>📄 DESCARGAR PDF</span>
+          </button>
+
           <button
             type="button"
             onClick={handleRefrescarTodo}
@@ -578,7 +1060,6 @@ export default function Campeonatos({ esAdmin }) {
         </div>
       </div>
 
-      {/* Herramientas Admin desplegables */}
       {esAdmin && mostrarHerramientasAdmin && (
         <div className="bg-neutral-950/90 backdrop-blur-md border border-[#38bdf8]/40 rounded-2xl p-4 shadow-2xl space-y-4">
           <form onSubmit={handleCrearCampeonato} className="space-y-3 border-b border-white/10 pb-4">
@@ -699,14 +1180,25 @@ export default function Campeonatos({ esAdmin }) {
                   </select>
 
                   {campeonatoSeleccionado.modalidad === 'rally' && (
-                    <button
-                      type="button"
-                      onClick={handleFinalizarRallyPorCategoria}
-                      disabled={calculandoAuto || resultadosFecha.length === 0}
-                      className="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50 text-[11px] font-black px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-40"
-                    >
-                      {calculandoAuto ? 'CALCULANDO...' : 'TERMINAR RALLY Y DAR PUNTOS'}
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleRecalcularGeneralPorPosicion}
+                        disabled={calculandoAuto || resultadosFecha.length === 0}
+                        className="bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/50 text-[11px] font-black px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-40"
+                      >
+                        {calculandoAuto ? 'CALCULANDO...' : '⚖️ RECALCULAR GENERAL POR POSICIÓN'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleFinalizarRallyPorCategoria}
+                        disabled={calculandoAuto || resultadosFecha.length === 0}
+                        className="bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50 text-[11px] font-black px-3 py-1.5 rounded-lg cursor-pointer disabled:opacity-40"
+                      >
+                        {calculandoAuto ? 'CALCULANDO...' : 'TERMINAR RALLY Y DAR PUNTOS'}
+                      </button>
+                    </>
                   )}
                 </div>
               </div>
@@ -797,7 +1289,6 @@ export default function Campeonatos({ esAdmin }) {
         </div>
       )}
 
-      {/* Cuerpo principal: Izquierda Historial de Campeonatos Activos | Derecha Tabla con Filtro por Categoría */}
       {cargando && campeonatos.length === 0 ? (
         <div className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center text-xs text-neutral-300">
           CARGANDO CAMPEONATOS...
