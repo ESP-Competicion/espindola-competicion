@@ -99,16 +99,26 @@ export default function ResultadosRallyServer({
   const [sesionActivaId, setSesionActivaId] = useState(null);
   const [guardandoManual, setGuardandoManual] = useState(false);
   const [guardandoTiempoManual, setGuardandoTiempoManual] = useState(false);
+  const [aplicandoSancion, setAplicandoSancion] = useState(false);
   const [enviandoPuntosCamp, setEnviandoPuntosCamp] = useState(false);
   const [borrando, setBorrando] = useState(false);
 
   const [mostrarFormManual, setMostrarFormManual] = useState(false);
+  const [mostrarEditarSancion, setMostrarEditarSancion] = useState(false);
+
   const [formTiempoManual, setFormTiempoManual] = useState({
     tramoIndex: '0',
     piloto: '',
     auto: '',
     categoria: 'RC2',
     tiempoTexto: ''
+  });
+
+  const [formSancion, setFormSancion] = useState({
+    piloto: '',
+    tramoIndex: '0',
+    segundosSancion: '10',
+    razon: ''
   });
 
   useEffect(() => {
@@ -146,6 +156,108 @@ export default function ResultadosRallyServer({
   }
 
   const sesionesCronologicas = useMemo(() => [...sesionesServidor].reverse(), [sesionesServidor]);
+
+  const pilotosDisponiblesEvento = useMemo(() => {
+    const setPilotos = new Set();
+    sesionesCronologicas.forEach((ses) => {
+      if (ses && Array.isArray(ses.datos_json)) {
+        ses.datos_json.forEach((j) => {
+          const nombre = String(j.nombre || j.driver || j.name || '').trim().toUpperCase();
+          if (nombre && nombre !== 'PILOTO') {
+            setPilotos.add(nombre);
+          }
+        });
+      }
+    });
+    return Array.from(setPilotos).sort();
+  }, [sesionesCronologicas]);
+
+  useEffect(() => {
+    if (pilotosDisponiblesEvento.length > 0 && !pilotosDisponiblesEvento.includes(formSancion.piloto)) {
+      setFormSancion((prev) => ({ ...prev, piloto: pilotosDisponiblesEvento[0] }));
+    }
+  }, [pilotosDisponiblesEvento, formSancion.piloto]);
+
+  async function handleAplicarSancionTramo(e) {
+    e.preventDefault();
+    if (!esAdmin) return;
+
+    const pilotoObjetivo = String(formSancion.piloto || '').trim().toUpperCase();
+    if (!pilotoObjetivo) {
+      alert('Seleccioná un piloto.');
+      return;
+    }
+
+    const segs = Number(String(formSancion.segundosSancion || '').replace(',', '.'));
+    if (isNaN(segs) || segs === 0) {
+      alert('Ingresá una cantidad de segundos válida (por ejemplo: 10 o 5.5).');
+      return;
+    }
+
+    const tramoIdx = Math.max(0, Number(formSancion.tramoIndex) || 0);
+    const sesionTramo = sesionesCronologicas[tramoIdx];
+    if (!sesionTramo || !Array.isArray(sesionTramo.datos_json)) {
+      alert(`No hay datos guardados en el TRAMO ${tramoIdx + 1}.`);
+      return;
+    }
+
+    const idxPiloto = sesionTramo.datos_json.findIndex(
+      (j) => String(j.nombre || j.driver || j.name || '').trim().toUpperCase() === pilotoObjetivo
+    );
+    if (idxPiloto < 0) {
+      alert(`El piloto ${pilotoObjetivo} no figura en el TRAMO ${tramoIdx + 1}.`);
+      return;
+    }
+
+    try {
+      setAplicandoSancion(true);
+      const msDelta = Math.round(segs * 1000);
+      const listaActualizada = [...sesionTramo.datos_json];
+      const registroActual = { ...listaActualizada[idxPiloto] };
+
+      const baseMs = Number(registroActual.bestLapMs || registroActual.bestLap || registroActual.tiempoMs || registroActual.lastLapMs || 0);
+      const nuevoMs = Math.max(0, baseMs + msDelta);
+      const sancionPreviaSeg = Number(registroActual.sancionSegundos) || 0;
+      const nuevaSancionTotal = Number((sancionPreviaSeg + segs).toFixed(3));
+      const razonLimpia = String(formSancion.razon || '').trim().toUpperCase();
+
+      const razonesPrevias = Array.isArray(registroActual.razonesSancion)
+        ? [...registroActual.razonesSancion]
+        : (registroActual.razonSancion ? [registroActual.razonSancion] : []);
+
+      if (razonLimpia) {
+        razonesPrevias.push(`${segs > 0 ? `+${segs}s` : `${segs}s`}: ${razonLimpia}`);
+      }
+
+      registroActual.bestLapMs = nuevoMs;
+      if (registroActual.tiempoMs !== undefined) registroActual.tiempoMs = nuevoMs;
+      registroActual.sancionSegundos = nuevaSancionTotal;
+      registroActual.razonesSancion = razonesPrevias;
+      registroActual.razonSancion = razonesPrevias.join(' | ');
+
+      listaActualizada[idxPiloto] = registroActual;
+
+      const { error } = await api.from('resultados_sesiones').update(
+        { datos_json: listaActualizada },
+        { eq_id: sesionTramo.id }
+      );
+
+      if (error) {
+        alert('Error al aplicar la sanción: ' + error.message);
+        return;
+      }
+
+      setFormSancion((prev) => ({ ...prev, razon: '' }));
+      await cargarSesionesServidor();
+      alert(
+        `Sanción aplicada a ${pilotoObjetivo} en TRAMO ${tramoIdx + 1}: ${segs > 0 ? `+${segs}s` : `${segs}s`}` +
+        (razonLimpia ? `\nRazón: ${razonLimpia}` : '') +
+        `\nNuevo tiempo del tramo: ${formatearMilisegundos(nuevoMs)}`
+      );
+    } finally {
+      setAplicandoSancion(false);
+    }
+  }
 
   async function handleEnviarPuntosAlCampeonato() {
     if (!esAdmin || !campeonatoId) return;
@@ -192,7 +304,6 @@ export default function ResultadosRallyServer({
         listaFechas.find((f) => Number(f.numero_fecha) === numFechaObjetivo) ||
         listaFechas[0];
 
-      // 1. Acumular tiempo total por piloto en todos los tramos (sin filtrar categoría)
       const acumulados = {};
       sesionesCronologicas.forEach((ses) => {
         if (ses && Array.isArray(ses.datos_json)) {
@@ -226,7 +337,6 @@ export default function ResultadosRallyServer({
         return;
       }
 
-      // 2. Clasificación GENERAL por tiempo total acumulado (todas las categorías)
       const ordenGeneral = [...pilotosValidos].sort((a, b) => a.totalMs - b.totalMs);
       const mapaGeneral = new Map();
       ordenGeneral.forEach((p, i) => {
@@ -236,7 +346,6 @@ export default function ResultadosRallyServer({
         });
       });
 
-      // 3. Clasificación POR CATEGORÍA por tiempo total acumulado dentro de cada categoría
       const porCategoria = new Map();
       pilotosValidos.forEach((p) => {
         const cat = p.categoria || 'GENERAL';
@@ -266,8 +375,6 @@ export default function ResultadosRallyServer({
         const genInfo = mapaGeneral.get(item.piloto) || { posicionGeneral: 0, puntosGeneral: 0 };
         const catInfo = mapaCategoria.get(item.piloto) || { posicionCategoria: 0, puntosCategoria: 0 };
 
-        // puntos_total = puntos de la clasificación GENERAL por tiempo acumulado
-        // puntos_final1 = puntos obtenidos en su CATEGORÍA
         const payloadResultado = {
           categoria: item.categoria,
           posicion_final: genInfo.posicionGeneral,
@@ -613,7 +720,9 @@ export default function ResultadosRallyServer({
         categoria: cat,
         tiempoMs: mejorMs,
         tiempoStr: formatearMilisegundos(mejorMs),
-        segundos: convertirMsASegundos(mejorMs)
+        segundos: convertirMsASegundos(mejorMs),
+        sancionSegundos: Number(j.sancionSegundos) || 0,
+        razonSancion: j.razonSancion || ''
       };
     });
 
@@ -653,20 +762,33 @@ export default function ResultadosRallyServer({
 
     const acumulados = {};
 
-    tramosAIncluir.forEach((ses) => {
+    tramosAIncluir.forEach((ses, sIdx) => {
       if (ses && ses.datos_json && Array.isArray(ses.datos_json)) {
         ses.datos_json.forEach(j => {
           const nombre = (j.nombre || j.driver || j.name || 'PILOTO').toUpperCase();
           const auto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
           const cat = detectarCategoria(j, auto);
           const ms = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
+          const sanc = Number(j.sancionSegundos) || 0;
 
           if (!acumulados[nombre]) {
-            acumulados[nombre] = { piloto: nombre, auto, categoria: cat, totalMs: 0, tramosConTiempo: 0 };
+            acumulados[nombre] = {
+              piloto: nombre,
+              auto,
+              categoria: cat,
+              totalMs: 0,
+              tramosConTiempo: 0,
+              sancionTotalSeg: 0,
+              razones: []
+            };
           }
           if (ms > 0) {
             acumulados[nombre].totalMs += ms;
             acumulados[nombre].tramosConTiempo += 1;
+          }
+          acumulados[nombre].sancionTotalSeg += sanc;
+          if (j.razonSancion) {
+            acumulados[nombre].razones.push(`T${sIdx + 1}: ${j.razonSancion}`);
           }
         });
       }
@@ -691,7 +813,8 @@ export default function ResultadosRallyServer({
         pos: idx + 1,
         tiempoTotal: formatearMilisegundos(p.totalMs),
         difLider: idx === 0 ? '0.0' : `+${difLider.toFixed(2)}`,
-        difAnterior: idx === 0 ? '-' : `+${difAnt.toFixed(2)}`
+        difAnterior: idx === 0 ? '-' : `+${difAnt.toFixed(2)}`,
+        razonResumen: p.razones.join(' | ')
       };
     });
   }, [sesionesCronologicas, subVistaRally, categoriaSeleccionada]);
@@ -757,7 +880,21 @@ export default function ResultadosRallyServer({
 
             <button
               type="button"
-              onClick={() => setMostrarFormManual((prev) => !prev)}
+              onClick={() => {
+                setMostrarEditarSancion((prev) => !prev);
+                setMostrarFormManual(false);
+              }}
+              className="bg-amber-400/15 hover:bg-amber-400/25 text-amber-300 border border-amber-400/50 font-black text-xs px-4 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer"
+            >
+              ⚖️ {mostrarEditarSancion ? 'OCULTAR SANCIONES' : 'EDITAR RESULTADOS'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setMostrarFormManual((prev) => !prev);
+                setMostrarEditarSancion(false);
+              }}
               className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/25 text-[#38bdf8] border border-[#38bdf8]/50 font-black text-xs px-4 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer"
             >
               ✍️ {mostrarFormManual ? 'OCULTAR CARGA MANUAL' : 'CARGAR TIEMPO MANUAL'}
@@ -782,6 +919,92 @@ export default function ResultadosRallyServer({
           </div>
         )}
       </div>
+
+      {esAdmin && mostrarEditarSancion && (
+        <form
+          onSubmit={handleAplicarSancionTramo}
+          className="bg-neutral-900/90 border border-amber-400/50 rounded-2xl p-4 shadow-xl space-y-3"
+        >
+          <div className="flex flex-wrap justify-between items-center gap-2 border-b border-white/10 pb-2">
+            <h4 className="text-xs font-black text-amber-300 tracking-wider">
+              ⚖️ APLICAR SANCIÓN EN SEGUNDOS POR TRAMO
+            </h4>
+            <span className="text-[10px] font-mono text-neutral-400">
+              SUMA AUTOMÁTICAMENTE LOS SEGUNDOS AL TRAMO Y RECALCULA GENERAL Y DIFERENCIAS
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[10px] text-neutral-300 mb-1">PILOTO</label>
+              <select
+                value={formSancion.piloto}
+                onChange={(e) => setFormSancion({ ...formSancion, piloto: e.target.value })}
+                className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {pilotosDisponiblesEvento.length === 0 ? (
+                  <option value="">SIN PILOTOS CARGADOS</option>
+                ) : (
+                  pilotosDisponiblesEvento.map((nombrePil) => (
+                    <option key={nombrePil} value={nombrePil}>
+                      {nombrePil}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-neutral-300 mb-1">TRAMO DE LA INFRACCIÓN</label>
+              <select
+                value={formSancion.tramoIndex}
+                onChange={(e) => setFormSancion({ ...formSancion, tramoIndex: e.target.value })}
+                className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400 cursor-pointer"
+              >
+                {Array.from({ length: Math.max(4, sesionesCronologicas.length) }).map((_, i) => (
+                  <option key={i} value={String(i)}>
+                    TRAMO {i + 1}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-amber-300 mb-1">SANCIÓN (SEGUNDOS)</label>
+              <input
+                type="number"
+                step="0.001"
+                placeholder="EJ: 10"
+                value={formSancion.segundosSancion}
+                onChange={(e) => setFormSancion({ ...formSancion, segundosSancion: e.target.value })}
+                className="w-full bg-neutral-950 border border-amber-400/50 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-amber-400"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-amber-300 mb-1">RAZÓN</label>
+              <input
+                type="text"
+                placeholder="EJ: CORTE EN CHICANA / DENUNCIA"
+                value={formSancion.razon}
+                onChange={(e) => setFormSancion({ ...formSancion, razon: e.target.value })}
+                className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-amber-400"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={aplicandoSancion || pilotosDisponiblesEvento.length === 0}
+              className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs px-5 py-2 rounded-xl transition cursor-pointer disabled:opacity-50"
+            >
+              {aplicandoSancion ? 'APLICANDO SANCIÓN...' : '✅ CONFIRMAR SANCIÓN'}
+            </button>
+          </div>
+        </form>
+      )}
 
       {esAdmin && mostrarFormManual && (
         <form
@@ -1024,8 +1247,20 @@ export default function ResultadosRallyServer({
                         <tr key={idx} className="hover:bg-white/5">
                           <td className="py-2.5 px-1 text-center font-bold text-[#38bdf8]">#{dt.pos}</td>
                           <td className="py-2 px-2">
-                            <p className="font-bold text-white">{dt.piloto}</p>
+                            <p className="font-bold text-white">
+                              {dt.piloto}
+                              {dt.sancionSegundos !== 0 && (
+                                <span className="ml-1.5 text-[10px] text-amber-300">
+                                  ({dt.sancionSegundos > 0 ? `+${dt.sancionSegundos}s` : `${dt.sancionSegundos}s`})
+                                </span>
+                              )}
+                            </p>
                             <span className="text-[9px] text-[#38bdf8]">{dt.auto} — [{dt.categoria}]</span>
+                            {dt.razonSancion && (
+                              <span className="text-[9px] text-amber-300 block">
+                                ⚖️ {dt.razonSancion}
+                              </span>
+                            )}
                           </td>
                           <td className="py-2 px-2 text-center text-white font-bold">{dt.tiempoStr}</td>
                           <td className="py-2 px-2 text-right text-sky-300">{dt.difLider}</td>
@@ -1073,8 +1308,20 @@ export default function ResultadosRallyServer({
                           <tr key={idx} className={`hover:bg-white/5 ${esPodio ? 'bg-[#38bdf8]/5' : ''}`}>
                             <td className="py-2.5 px-1 text-center font-black text-[#38bdf8]">#{dg.pos}</td>
                             <td className="py-2 px-2">
-                              <p className="font-bold text-white">{dg.piloto}</p>
+                              <p className="font-bold text-white">
+                                {dg.piloto}
+                                {dg.sancionTotalSeg !== 0 && (
+                                  <span className="ml-1.5 text-[10px] text-amber-300">
+                                    ({dg.sancionTotalSeg > 0 ? `+${dg.sancionTotalSeg}s` : `${dg.sancionTotalSeg}s`})
+                                  </span>
+                                )}
+                              </p>
                               <span className="text-[9px] text-[#38bdf8]">{dg.auto} — [{dg.categoria}]</span>
+                              {dg.razonResumen && (
+                                <span className="text-[9px] text-amber-300 block">
+                                  ⚖️ {dg.razonResumen}
+                                </span>
+                              )}
                             </td>
                             <td className="py-2 px-2 text-center text-[#38bdf8] font-bold">{dg.tiempoTotal}</td>
                             <td className="py-2 px-2 text-right text-sky-300">{dg.difLider}</td>
