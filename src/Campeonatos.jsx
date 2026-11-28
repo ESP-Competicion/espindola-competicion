@@ -436,7 +436,35 @@ export default function Campeonatos({ esAdmin }) {
     };
   }, [todosResultadosCamp, fechasCampeonato]);
 
-  function handleDescargarPdfCampeonato() {
+  async function obtenerLogoDataUrl() {
+    const rutasCandidatas = [
+      LOGO_EQUIPO_URL,
+      '/Logo.SVG',
+      '/logo.svg',
+      '/Logo.svg'
+    ];
+    const unicas = Array.from(new Set(rutasCandidatas));
+
+    for (const ruta of unicas) {
+      try {
+        const resp = await fetch(ruta, { cache: 'no-store' });
+        if (!resp.ok) continue;
+        const textoSvg = await resp.text();
+        if (!textoSvg || !textoSvg.includes('<svg')) continue;
+
+        const svgLimpio = textoSvg.replace(/^\uFEFF/, '').trim();
+        const encoded = encodeURIComponent(svgLimpio)
+          .replace(/'/g, '%27')
+          .replace(/"/g, '%22');
+        return `data:image/svg+xml;charset=utf-8,${encoded}`;
+      } catch {
+        // Probar siguiente ruta candidata
+      }
+    }
+    return '';
+  }
+
+  async function handleDescargarPdfCampeonato() {
     if (!campeonatoSeleccionado || datosPdfCampeonato.generalOrdenada.length === 0) {
       alert('No hay puntos registrados en este campeonato para exportar a PDF.');
       return;
@@ -445,14 +473,7 @@ export default function Campeonatos({ esAdmin }) {
     const nombreCamp = String(campeonatoSeleccionado.nombre || 'CAMPEONATO').toUpperCase();
     const tituloPrincipal = `PUNTOS — ${nombreCamp}`;
     const columnasFechas = fechasCampeonato.map((f, i) => Number(f.numero_fecha) || i + 1);
-    const origenValido =
-      typeof window !== 'undefined' &&
-      window.location &&
-      window.location.origin &&
-      window.location.origin.startsWith('http')
-        ? window.location.origin
-        : '';
-    const logoSrc = `${origenValido}${LOGO_EQUIPO_URL}`;
+    const logoDataUrl = await obtenerLogoDataUrl();
 
     const construirFilasPuntos = (listaPilotos) => {
       const liderPts = listaPilotos.length > 0 ? listaPilotos[0].total : 0;
@@ -538,6 +559,10 @@ export default function Campeonatos({ esAdmin }) {
           </table>
         `;
 
+    const contenidoLogoHtml = logoDataUrl
+      ? `<img src="${logoDataUrl}" alt="Logo" class="logo-img" />`
+      : `<span class="logo-fallback">ESPÍNDOLA</span>`;
+
     const htmlReporte = `
       <!DOCTYPE html>
       <html lang="es">
@@ -587,7 +612,6 @@ export default function Campeonatos({ esAdmin }) {
             justify-content: center;
             min-width: 76px;
             height: 54px;
-            position: relative;
           }
           .logo-img {
             max-height: 40px;
@@ -598,7 +622,6 @@ export default function Campeonatos({ esAdmin }) {
             display: block;
           }
           .logo-fallback {
-            display: none;
             font-size: 11px;
             font-weight: 900;
             letter-spacing: 0.8px;
@@ -718,14 +741,7 @@ export default function Campeonatos({ esAdmin }) {
           <div class="top-bar">
             <div class="brand-left">
               <div class="logo-box">
-                <img
-                  src="${escaparHtml(logoSrc)}"
-                  alt="Logo"
-                  class="logo-img"
-                  onload="this.style.display='block'; this.nextElementSibling.style.display='none';"
-                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-block';"
-                />
-                <span class="logo-fallback">ESPÍNDOLA</span>
+                ${contenidoLogoHtml}
               </div>
               <div>
                 <div class="org-tag">ESPÍNDOLA COMPETICIÓN • TABLA OFICIAL DE PUNTOS</div>
