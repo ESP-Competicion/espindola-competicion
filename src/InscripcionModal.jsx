@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { api } from './api';
 
 const banderasPais = {
@@ -14,6 +14,17 @@ const banderasPais = {
   'Otro': { emoji: '🌐', svg: '' }
 };
 
+function normalizarListaCampo(valor) {
+  if (!valor) return [];
+  if (Array.isArray(valor)) {
+    return valor.map(item => String(item || '').trim()).filter(Boolean);
+  }
+  return String(valor)
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean);
+}
+
 export default function InscripcionModal({ evento, modo, perfil, usuario, onClose }) {
   const [inscriptos, setInscriptos] = useState([]);
   const [cargando, setCargando] = useState(false);
@@ -24,16 +35,34 @@ export default function InscripcionModal({ evento, modo, perfil, usuario, onClos
   const [paisOrigen, setPaisOrigen] = useState('Argentina');
   const [steamId, setSteamId] = useState(perfil?.steam_id || '');
 
-  const categoriasArray = evento.categorias ? evento.categorias.split(',').map(c => c.trim()) : [];
-  const modelosArray = evento.modelos_autos ? evento.modelos_autos.split(',').map(m => m.trim()) : [];
+  const categoriasArray = useMemo(
+    () => normalizarListaCampo(evento?.categorias),
+    [evento?.categorias]
+  );
+
+  const modelosArray = useMemo(
+    () => normalizarListaCampo(evento?.modelos_autos ?? evento?.modelos),
+    [evento?.modelos_autos, evento?.modelos]
+  );
 
   useEffect(() => {
-    if (categoriasArray.length > 0) setCategoriaSeleccionada(categoriasArray[0]);
-    if (modelosArray.length > 0) setAutoSeleccionado(modelosArray[0]);
+    if (categoriasArray.length > 0) {
+      setCategoriaSeleccionada(prev => (categoriasArray.includes(prev) ? prev : categoriasArray[0]));
+    } else {
+      setCategoriaSeleccionada('');
+    }
+
+    if (modelosArray.length > 0) {
+      setAutoSeleccionado(prev => (modelosArray.includes(prev) ? prev : modelosArray[0]));
+    } else {
+      setAutoSeleccionado('');
+    }
+
     cargarInscriptos();
-  }, [evento]);
+  }, [evento, categoriasArray, modelosArray]);
 
   async function cargarInscriptos() {
+    if (!evento?.id) return;
     const { data } = await api.from('inscripciones').select({
       eq_evento_id: evento.id,
       order: 'created_at.asc'
@@ -44,16 +73,16 @@ export default function InscripcionModal({ evento, modo, perfil, usuario, onClos
 
   const handleInscribirse = async (e) => {
     e.preventDefault();
-    if (!nombrePiloto) return;
+    if (!nombrePiloto.trim()) return;
     setCargando(true);
 
     const { error } = await api.from('inscripciones').insert([{
       evento_id: evento.id,
-      nombre_piloto: nombrePiloto,
-      categoria_seleccionada: categoriaSeleccionada,
-      auto_seleccionado: autoSeleccionado,
+      nombre_piloto: nombrePiloto.trim(),
+      categoria_seleccionada: categoriaSeleccionada || 'GENERAL',
+      auto_seleccionado: autoSeleccionado.trim() || 'NO ESPECIFICADO',
       pais_origen: paisOrigen,
-      steam_id: steamId
+      steam_id: steamId.trim()
     }]);
 
     setCargando(false);
@@ -77,8 +106,9 @@ export default function InscripcionModal({ evento, modo, perfil, usuario, onClos
             <h2 className="font-wrc text-3xl text-white font-extrabold tracking-wide mt-1">{evento.titulo}</h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="w-10 h-10 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white font-bold flex items-center justify-center transition border border-white/10"
+            className="w-10 h-10 rounded-full bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white font-bold flex items-center justify-center transition border border-white/10 cursor-pointer"
           >
             ✕
           </button>
@@ -103,7 +133,7 @@ export default function InscripcionModal({ evento, modo, perfil, usuario, onClos
                 <select
                   value={paisOrigen}
                   onChange={(e) => setPaisOrigen(e.target.value)}
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none"
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none cursor-pointer"
                 >
                   {Object.keys(banderasPais).map((p) => (
                     <option key={p} value={p}>{p}</option>
@@ -111,35 +141,53 @@ export default function InscripcionModal({ evento, modo, perfil, usuario, onClos
                 </select>
               </div>
 
-              {categoriasArray.length > 0 && (
-                <div>
-                  <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Categoría</label>
+              <div>
+                <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Categoría</label>
+                {categoriasArray.length > 0 ? (
                   <select
                     value={categoriaSeleccionada}
                     onChange={(e) => setCategoriaSeleccionada(e.target.value)}
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none cursor-pointer"
+                    required
                   >
                     {categoriasArray.map((cat, i) => (
                       <option key={i} value={cat}>{cat}</option>
                     ))}
                   </select>
-                </div>
-              )}
+                ) : (
+                  <input
+                    type="text"
+                    placeholder="Ej: RALLY2, RC5, AYGO CUP"
+                    value={categoriaSeleccionada}
+                    onChange={(e) => setCategoriaSeleccionada(e.target.value)}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none"
+                  />
+                )}
+              </div>
 
-              {modelosArray.length > 0 && (
-                <div>
-                  <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Modelo de Auto</label>
+              <div>
+                <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Modelo de Auto</label>
+                {modelosArray.length > 0 ? (
                   <select
                     value={autoSeleccionado}
                     onChange={(e) => setAutoSeleccionado(e.target.value)}
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none cursor-pointer"
+                    required
                   >
                     {modelosArray.map((m, i) => (
                       <option key={i} value={m}>{m}</option>
                     ))}
                   </select>
-                </div>
-              )}
+                ) : (
+                  <input
+                    type="text"
+                    placeholder="Ej: Peugeot 208 Rally4, Skoda Fabia RS"
+                    value={autoSeleccionado}
+                    onChange={(e) => setAutoSeleccionado(e.target.value)}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-3 text-sm text-white focus:border-amber-500 outline-none"
+                  />
+                )}
+              </div>
 
               <div className="md:col-span-2">
                 <label className="block text-xs font-bold text-neutral-300 uppercase mb-2">Steam ID 64</label>
@@ -157,14 +205,14 @@ export default function InscripcionModal({ evento, modo, perfil, usuario, onClos
               <button
                 type="button"
                 onClick={onClose}
-                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-wrc text-sm uppercase px-6 py-3 rounded-xl transition"
+                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-wrc text-sm uppercase px-6 py-3 rounded-xl transition cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
                 disabled={cargando}
-                className="bg-amber-500 hover:bg-amber-400 text-black font-wrc font-black text-base uppercase px-8 py-3 rounded-xl transition shadow-lg shadow-amber-500/20 tracking-wider"
+                className="bg-amber-500 hover:bg-amber-400 text-black font-wrc font-black text-base uppercase px-8 py-3 rounded-xl transition shadow-lg shadow-amber-500/20 tracking-wider cursor-pointer"
               >
                 {cargando ? 'Inscribiendo...' : 'Confirmar Inscripción'}
               </button>
