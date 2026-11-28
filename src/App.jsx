@@ -543,7 +543,7 @@ export default function App() {
     setFormInscripcion({
       nombre_piloto: perfil?.nombre_piloto || usuario?.email?.split('@')[0] || '',
       categoria_seleccionada: categoriasLista[0] || '',
-      auto_seleccionado: autosLista[0] || 'LIBRE',
+      auto_seleccionado: autosLista[0] || '',
       pais_origen: perfil?.nacionalidad || 'ARGENTINA',
       steam_id: perfil?.steam_id || ''
     });
@@ -2145,6 +2145,7 @@ export default function App() {
                     </div>
                     <div className="text-[10px] text-sky-300 font-mono flex flex-wrap gap-2">
                       {ins.categoria_seleccionada && <span>{ins.categoria_seleccionada}</span>}
+                      {ins.auto_seleccionado && <span className="text-white">• {ins.auto_seleccionado}</span>}
                       {ins.pais_origen && <span className="text-neutral-400">• {ins.pais_origen}</span>}
                     </div>
                   </div>
@@ -2223,6 +2224,46 @@ export default function App() {
                         value={formInscripcion.categoria_seleccionada}
                         onChange={(e) =>
                           setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })
+                        }
+                        required
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
+
+              {(() => {
+                const opcionesModelo = (eventoModalActivo.modelos_autos || '')
+                  .split(',')
+                  .map((m) => m.trim().toUpperCase())
+                  .filter(Boolean);
+
+                return (
+                  <div>
+                    <label className="block text-[10px] text-neutral-300 mb-1">MODELO DE AUTO</label>
+                    {opcionesModelo.length > 0 ? (
+                      <select
+                        value={formInscripcion.auto_seleccionado}
+                        onChange={(e) =>
+                          setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })
+                        }
+                        required
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] cursor-pointer"
+                      >
+                        {opcionesModelo.map((modelo) => (
+                          <option key={modelo} value={modelo}>
+                            {modelo}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        placeholder="EJ: PEUGEOT 208 RALLY4, SKODA FABIA"
+                        value={formInscripcion.auto_seleccionado}
+                        onChange={(e) =>
+                          setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })
                         }
                         required
                         className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
