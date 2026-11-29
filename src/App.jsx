@@ -187,6 +187,8 @@ export default function App() {
     cumpleanos: '',
     nacionalidad: 'ARGENTINA 🇦🇷',
     provincia: '',
+    equipo: 'ESPÍNDOLA COMPETICIÓN',
+    es_oficial: 0,
     avatar_url: ''
   });
   const [guardandoMiembroAdmin, setGuardandoMiembroAdmin] = useState(false);
@@ -312,6 +314,7 @@ export default function App() {
   }
 
   const abrirModalMiembroAdmin = (miembro) => {
+    const esOficialActual = Number(miembro.es_oficial) === 1 ? 1 : 0;
     setMiembroSeleccionadoAdmin(miembro);
     setFormMiembroAdmin({
       nombre_piloto: miembro.nombre_piloto || '',
@@ -321,6 +324,8 @@ export default function App() {
       cumpleanos: miembro.cumpleanos || '',
       nacionalidad: miembro.nacionalidad || 'ARGENTINA 🇦🇷',
       provincia: miembro.provincia || '',
+      equipo: miembro.equipo || (esOficialActual === 1 ? 'ESPÍNDOLA COMPETICIÓN' : 'INVITADO'),
+      es_oficial: esOficialActual,
       avatar_url: miembro.avatar_url || ''
     });
   };
@@ -334,6 +339,11 @@ export default function App() {
       const nombreLimpio = (formMiembroAdmin.nombre_piloto || '').trim();
       const emailLimpio = (formMiembroAdmin.email || '').trim().toLowerCase();
       const fotoLimpia = (formMiembroAdmin.avatar_url || '').trim() || null;
+      const esOficialNum = Number(formMiembroAdmin.es_oficial) === 1 ? 1 : 0;
+      const equipoIngresado = (formMiembroAdmin.equipo || '').trim().toUpperCase();
+      const equipoFinal = esOficialNum === 1
+        ? (equipoIngresado || 'ESPÍNDOLA COMPETICIÓN')
+        : (equipoIngresado || 'INVITADO');
 
       const payloadActualizacion = {
         nombre_piloto: nombreLimpio,
@@ -342,6 +352,8 @@ export default function App() {
         cumpleanos: (formMiembroAdmin.cumpleanos || '').trim() || null,
         nacionalidad: (formMiembroAdmin.nacionalidad || '').trim(),
         provincia: (formMiembroAdmin.provincia || '').trim(),
+        equipo: equipoFinal,
+        es_oficial: esOficialNum,
         avatar_url: fotoLimpia,
         updated_at: new Date().toISOString()
       };
@@ -801,6 +813,90 @@ export default function App() {
   const tituloInicioActual = (config.inicio_titulo || DEFAULT_INICIO_TITULO).toUpperCase();
   const tienePalabraGloria = tituloInicioActual.includes('GLORIA');
   const partesGloria = tienePalabraGloria ? tituloInicioActual.split('GLORIA') : [tituloInicioActual];
+
+  const pilotosOficiales = miembros.filter((m) => Number(m.es_oficial) === 1);
+  const pilotosInvitados = miembros.filter((m) => Number(m.es_oficial) !== 1);
+
+  const renderTarjetaMiembro = (m, esOficialTarjeta) => {
+    const nombrePiloto = (m.nombre_piloto || 'PILOTO SIN NOMBRE').toUpperCase();
+    const inicial = m.nombre_piloto ? m.nombre_piloto.charAt(0).toUpperCase() : 'E';
+    const provinciaTexto = (m.provincia || '').toString().trim().toUpperCase();
+    const equipoTexto = (
+      m.equipo || (esOficialTarjeta ? 'ESPÍNDOLA COMPETICIÓN' : 'PILOTO INVITADO')
+    ).toString().trim().toUpperCase();
+
+    return (
+      <div
+        key={m.id}
+        className={`backdrop-blur-md border rounded-xl p-3 shadow-lg flex items-center justify-between gap-2.5 ${
+          esOficialTarjeta
+            ? 'bg-neutral-900/70 border-[#38bdf8]/35'
+            : 'bg-neutral-900/50 border-white/10'
+        }`}
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-full bg-neutral-800 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-sm flex-shrink-0">
+            {m.avatar_url ? (
+              <img
+                src={m.avatar_url}
+                alt=""
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  if (e.currentTarget.nextSibling) {
+                    e.currentTarget.nextSibling.style.display = 'flex';
+                  }
+                }}
+                className="w-full h-full object-cover"
+              />
+            ) : null}
+            <span
+              style={{ display: m.avatar_url ? 'none' : 'flex' }}
+              className="w-full h-full items-center justify-center"
+            >
+              {inicial}
+            </span>
+          </div>
+
+          <div className="space-y-0.5 overflow-hidden leading-tight">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h3 className="font-wrc text-sm text-white truncate">{nombrePiloto}</h3>
+              {esOficialTarjeta && (
+                <span className="text-[8px] font-wrc bg-[#38bdf8]/20 text-[#38bdf8] border border-[#38bdf8]/40 px-1.5 py-0.5 rounded shrink-0">
+                  OFICIAL
+                </span>
+              )}
+            </div>
+            <p className="text-[10px] font-wrc uppercase truncate">
+              <span className="text-[#38bdf8]">EQUIPO:</span>{' '}
+              <span className={esOficialTarjeta ? 'text-sky-200 font-bold' : 'text-neutral-200'}>
+                {equipoTexto}
+              </span>
+            </p>
+            <p className="text-[10px] font-wrc uppercase truncate">
+              <span className="text-[#38bdf8]">PAÍS:</span>{' '}
+              <span className="text-white">{obtenerBanderaPais(m.nacionalidad)}</span>
+            </p>
+            {provinciaTexto && (
+              <p className="text-[10px] font-wrc uppercase truncate">
+                <span className="text-[#38bdf8]">PROVINCIA:</span>{' '}
+                <span className="text-neutral-200">{provinciaTexto}</span>
+              </p>
+            )}
+          </div>
+        </div>
+
+        {esAdminEfectivo && (
+          <button
+            type="button"
+            onClick={() => abrirModalMiembroAdmin(m)}
+            className="bg-[#38bdf8]/15 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/40 font-wrc text-[10px] font-black px-2.5 py-1.5 rounded-lg transition cursor-pointer shrink-0"
+          >
+            VER / EDITAR
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
@@ -1757,80 +1853,62 @@ export default function App() {
         )}
 
         {pestanaActiva === 'miembros' && (
-          <div className="space-y-4 max-w-4xl mx-auto">
+          <div className="space-y-6 max-w-4xl mx-auto">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">PILOTOS REGISTRADOS</h2>
-                <p className="text-neutral-300 text-[10px] md:text-[11px] font-wrc">COMUNIDAD DE PILOTOS Y MIEMBROS DE ESPÍNDOLA COMPETICIÓN.</p>
+                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">PILOTOS Y MIEMBROS</h2>
+                <p className="text-neutral-300 text-[10px] md:text-[11px] font-wrc">PILOTOS OFICIALES DE ESPÍNDOLA COMPETICIÓN Y PILOTOS INVITADOS.</p>
               </div>
               {esAdminEfectivo && (
                 <span className="text-[10px] font-wrc px-3 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8]">
-                  ⚙️ VISTA ADMIN ACTIVA • {miembros.length} PILOTOS
+                  ⚙️ VISTA ADMIN ACTIVA • {miembros.length} REGISTRADOS
                 </span>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {miembros.length === 0 ? (
-                <p className="text-neutral-400 col-span-full text-center py-6 font-wrc text-xs">NO HAY MIEMBROS REGISTRADOS TODAVÍA.</p>
-              ) : (
-                miembros.map((m) => {
-                  const nombrePiloto = (m.nombre_piloto || 'PILOTO SIN NOMBRE').toUpperCase();
-                  const inicial = m.nombre_piloto ? m.nombre_piloto.charAt(0).toUpperCase() : 'E';
-                  const provinciaTexto = (m.provincia || '').toString().trim().toUpperCase();
+            {miembros.length === 0 ? (
+              <p className="text-neutral-400 text-center py-6 font-wrc text-xs">NO HAY MIEMBROS REGISTRADOS TODAVÍA.</p>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#38bdf8]/30 pb-1.5">
+                    <h3 className="font-wrc text-base md:text-lg text-[#38bdf8] tracking-wide">
+                      🏁 PILOTOS OFICIALES — ESPÍNDOLA COMPETICIÓN
+                    </h3>
+                    <span className="text-[10px] font-mono text-sky-300">{pilotosOficiales.length} PILOTOS</span>
+                  </div>
 
-                  return (
-                    <div key={m.id} className="bg-neutral-900/55 backdrop-blur-md border border-white/10 rounded-xl p-3 shadow-lg flex items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-10 h-10 rounded-full bg-neutral-800 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-sm flex-shrink-0">
-                          {m.avatar_url ? (
-                            <img
-                              src={m.avatar_url}
-                              alt=""
-                              onError={(e) => {
-                                e.currentTarget.style.display = 'none';
-                                if (e.currentTarget.nextSibling) {
-                                  e.currentTarget.nextSibling.style.display = 'flex';
-                                }
-                              }}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : null}
-                          <span
-                            style={{ display: m.avatar_url ? 'none' : 'flex' }}
-                            className="w-full h-full items-center justify-center"
-                          >
-                            {inicial}
-                          </span>
-                        </div>
-
-                        <div className="space-y-0.5 overflow-hidden leading-tight">
-                          <h3 className="font-wrc text-sm text-white truncate">{nombrePiloto}</h3>
-                          <p className="text-[10px] font-wrc uppercase truncate">
-                            <span className="text-[#38bdf8]">PAÍS:</span> <span className="text-white">{obtenerBanderaPais(m.nacionalidad)}</span>
-                          </p>
-                          {provinciaTexto && (
-                            <p className="text-[10px] font-wrc uppercase truncate">
-                              <span className="text-[#38bdf8]">PROVINCIA:</span> <span className="text-neutral-200">{provinciaTexto}</span>
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {esAdminEfectivo && (
-                        <button
-                          type="button"
-                          onClick={() => abrirModalMiembroAdmin(m)}
-                          className="bg-[#38bdf8]/15 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/40 font-wrc text-[10px] font-black px-2.5 py-1.5 rounded-lg transition cursor-pointer shrink-0"
-                        >
-                          VER / EDITAR
-                        </button>
-                      )}
+                  {pilotosOficiales.length === 0 ? (
+                    <p className="text-neutral-400 text-center py-3 font-wrc text-xs bg-neutral-900/40 rounded-xl border border-white/5">
+                      NO HAY PILOTOS OFICIALES ASIGNADOS TODAVÍA.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {pilotosOficiales.map((m) => renderTarjetaMiembro(m, true))}
                     </div>
-                  );
-                })
-              )}
-            </div>
+                  )}
+                </div>
+
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-white/15 pb-1.5">
+                    <h3 className="font-wrc text-base md:text-lg text-white tracking-wide">
+                      👥 PILOTOS INVITADOS
+                    </h3>
+                    <span className="text-[10px] font-mono text-neutral-400">{pilotosInvitados.length} PILOTOS</span>
+                  </div>
+
+                  {pilotosInvitados.length === 0 ? (
+                    <p className="text-neutral-400 text-center py-3 font-wrc text-xs bg-neutral-900/40 rounded-xl border border-white/5">
+                      NO HAY PILOTOS INVITADOS REGISTRADOS TODAVÍA.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {pilotosInvitados.map((m) => renderTarjetaMiembro(m, false))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -1985,6 +2063,42 @@ export default function App() {
                   required
                   className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Equipo</label>
+                  <input
+                    type="text"
+                    value={formMiembroAdmin.equipo}
+                    onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, equipo: e.target.value })}
+                    placeholder="ESPÍNDOLA COMPETICIÓN"
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-[#38bdf8] font-bold uppercase mb-1">Condición de Piloto</label>
+                  <select
+                    value={String(formMiembroAdmin.es_oficial)}
+                    onChange={(e) => {
+                      const oficialVal = Number(e.target.value) === 1 ? 1 : 0;
+                      setFormMiembroAdmin((prev) => ({
+                        ...prev,
+                        es_oficial: oficialVal,
+                        equipo:
+                          oficialVal === 1 && (!prev.equipo || prev.equipo.toUpperCase() === 'INVITADO')
+                            ? 'ESPÍNDOLA COMPETICIÓN'
+                            : oficialVal === 0 && prev.equipo.toUpperCase() === 'ESPÍNDOLA COMPETICIÓN'
+                              ? 'INVITADO'
+                              : prev.equipo
+                      }));
+                    }}
+                    className="w-full bg-neutral-950 border border-[#38bdf8]/40 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] cursor-pointer"
+                  >
+                    <option value="1">PILOTO OFICIAL (ESPÍNDOLA COMPETICIÓN)</option>
+                    <option value="0">PILOTO INVITADO</option>
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
