@@ -20,7 +20,7 @@ const BANDERAS_SVG = {
   AR: `<svg class="flag" viewBox="0 0 24 16" aria-label="ARG"><rect width="24" height="5.33" y="0" fill="#74acdf"/><rect width="24" height="5.34" y="5.33" fill="#ffffff"/><rect width="24" height="5.33" y="10.67" fill="#74acdf"/><circle cx="12" cy="8" r="2.1" fill="#f6b40e"/></svg>`,
   PE: `<svg class="flag" viewBox="0 0 24 16" aria-label="PER"><rect width="8" height="16" x="0" fill="#d91023"/><rect width="8" height="16" x="8" fill="#ffffff"/><rect width="8" height="16" x="16" fill="#d91023"/></svg>`,
   BR: `<svg class="flag" viewBox="0 0 24 16" aria-label="BRA"><rect width="24" height="16" fill="#009b3a"/><polygon points="12,2 22,8 12,14 2,8" fill="#ffdf00"/><circle cx="12" cy="8" r="3.4" fill="#002776"/></svg>`,
-  UY: `<svg class="flag" viewBox="0 0 24 16" aria-label="URY"><rect width="24" height="16" fill="#ffffff"/><rect width="24" height="1.8" y="2" fill="#0038a8"/><rect width="24" height="1.8" y="5.6" fill="#0038a8"/><rect width="24" height="1.8" y="9.2" fill="#0038a8"/><rect width="10" height="8.8" fill="#ffffff"/><circle cx="5" cy="4.4" r="2.2" fill="#fcd116"/></svg>`,
+  UY: `<svg class="flag" viewBox="0 0 24 16" aria-label="URY"><rect width="24" height="16" fill="#ffffff"/><rect width="24" height="1.8" y="2" fill="#0038a8"/><rect width="24" height="1.8" y="5.6" fill="#0038a8"/><rect width="24" height="1.8" y="9.2" fill="#0038a8"/><rect width="24" height="1.8" y="12.8" fill="#0038a8"/><rect width="10" height="8.8" fill="#ffffff"/><circle cx="5" cy="4.4" r="2.2" fill="#fcd116"/></svg>`,
   PY: `<svg class="flag" viewBox="0 0 24 16" aria-label="PRY"><rect width="24" height="5.33" y="0" fill="#d52b1e"/><rect width="24" height="5.34" y="5.33" fill="#ffffff"/><rect width="24" height="5.33" y="10.67" fill="#0038a8"/><circle cx="12" cy="8" r="2" fill="#f9d616"/></svg>`,
   CL: `<svg class="flag" viewBox="0 0 24 16" aria-label="CHL"><rect width="24" height="8" y="0" fill="#ffffff"/><rect width="24" height="8" y="8" fill="#d52b1e"/><rect width="9" height="8" fill="#0039a6"/><polygon points="4.5,1.8 5.2,3.6 7.1,3.6 5.6,4.7 6.2,6.5 4.5,5.4 2.8,6.5 3.4,4.7 1.9,3.6 3.8,3.6" fill="#ffffff"/></svg>`,
   BO: `<svg class="flag" viewBox="0 0 24 16" aria-label="BOL"><rect width="24" height="5.33" y="0" fill="#d52b1e"/><rect width="24" height="5.34" y="5.33" fill="#f9e300"/><rect width="24" height="5.33" y="10.67" fill="#007934"/></svg>`,
@@ -160,6 +160,7 @@ export default function ResultadosRallyServer({
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('TODAS');
 
   const [sesionesServidor, setSesionesServidor] = useState([]);
+  const [inscripcionesPilotos, setInscripcionesPilotos] = useState([]);
   const [sesionActivaId, setSesionActivaId] = useState(null);
   const [guardandoManual, setGuardandoManual] = useState(false);
   const [guardandoTiempoManual, setGuardandoTiempoManual] = useState(false);
@@ -187,7 +188,65 @@ export default function ResultadosRallyServer({
 
   useEffect(() => {
     cargarSesionesServidor();
+    cargarInscripcionesPilotos();
   }, [eventoId]);
+
+  async function cargarInscripcionesPilotos() {
+    try {
+      const filtros = eventoId
+        ? { eq_evento_id: String(eventoId), order: 'created_at.desc' }
+        : { order: 'created_at.desc' };
+
+      const { data, error } = await api.from('inscripciones').select(filtros);
+      if (error) {
+        console.error("Error al cargar inscripciones:", error.message);
+        return;
+      }
+
+      const filas = Array.isArray(data)
+        ? (eventoId
+            ? data.filter((ins) => String(ins.evento_id) === String(eventoId))
+            : data)
+        : [];
+
+      setInscripcionesPilotos(filas);
+    } catch (err) {
+      console.error("Error inesperado cargando inscripciones:", err);
+    }
+  }
+
+  const mapaInscripciones = useMemo(() => {
+    const mapa = new Map();
+    inscripcionesPilotos.forEach((ins) => {
+      const clave = String(ins?.nombre_piloto || '').trim().toUpperCase();
+      if (!clave || mapa.has(clave)) return;
+
+      const autoInsc = String(ins?.auto_seleccionado || '').trim().toUpperCase();
+      const catInsc = String(ins?.categoria_seleccionada || '').trim().toUpperCase();
+
+      mapa.set(clave, {
+        auto: autoInsc || '',
+        categoria: catInsc || ''
+      });
+    });
+    return mapa;
+  }, [inscripcionesPilotos]);
+
+  const resolverAutoYCategoria = (j, nombrePiloto = '') => {
+    const autoServer = typeof j?.auto === 'object'
+      ? (j.auto.name || 'AUTO')
+      : (j?.auto || j?.car || 'AUTO');
+    const autoServerLimpio = String(autoServer || 'AUTO').trim().toUpperCase();
+    const catServerLimpia = detectarCategoria(j, autoServerLimpio);
+
+    const clavePiloto = String(nombrePiloto || '').trim().toUpperCase();
+    const insc = mapaInscripciones.get(clavePiloto);
+
+    return {
+      auto: insc?.auto || autoServerLimpio,
+      categoria: insc?.categoria || catServerLimpia
+    };
+  };
 
   async function cargarSesionesServidor() {
     const filtros = eventoId
@@ -253,8 +312,7 @@ export default function ResultadosRallyServer({
           const nombre = String(j.nombre || j.driver || j.name || '').trim().toUpperCase();
           if (!nombre || nombre === 'PILOTO') return;
 
-          const auto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
-          const cat = detectarCategoria(j, auto);
+          const { auto, categoria: cat } = resolverAutoYCategoria(j, nombre);
           const ms = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
           const sanc = Number(j.sancionSegundos) || 0;
 
@@ -297,7 +355,7 @@ export default function ResultadosRallyServer({
         difLider
       };
     });
-  }, [sesionesCronologicas]);
+  }, [sesionesCronologicas, mapaInscripciones]);
 
   const sancionesDetalladas = useMemo(() => {
     const lista = [];
@@ -308,8 +366,7 @@ export default function ResultadosRallyServer({
         const razon = String(j.razonSancion || '').trim();
         if (sanc !== 0 || razon) {
           const nombre = String(j.nombre || j.driver || j.name || 'PILOTO').trim().toUpperCase();
-          const auto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
-          const cat = detectarCategoria(j, auto);
+          const { auto, categoria: cat } = resolverAutoYCategoria(j, nombre);
           lista.push({
             piloto: nombre,
             auto,
@@ -322,7 +379,7 @@ export default function ResultadosRallyServer({
       });
     });
     return lista;
-  }, [sesionesCronologicas]);
+  }, [sesionesCronologicas, mapaInscripciones]);
 
   async function obtenerLogoDataUrl() {
     const rutasCandidatas = [
@@ -812,8 +869,7 @@ export default function ResultadosRallyServer({
             const nombre = String(j.nombre || j.driver || j.name || '').trim().toUpperCase();
             if (!nombre || nombre === 'PILOTO') return;
 
-            const auto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
-            const cat = detectarCategoria(j, auto);
+            const { categoria: cat } = resolverAutoYCategoria(j, nombre);
             const ms = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
 
             if (!acumulados[nombre]) {
@@ -1142,13 +1198,17 @@ export default function ResultadosRallyServer({
       }
 
       const datosProcesados = jugadoresFiltrados.map((j, idx) => {
-        const nombreAuto = extraerTexto(j?.car?.name || j?.car, 'AUTO');
-        const categoriaDetectada = detectarCategoria(j, nombreAuto);
+        const nombrePiloto = extraerTexto(j?.name, 'PILOTO').trim().toUpperCase();
+        const nombreAutoServer = extraerTexto(j?.car?.name || j?.car, 'AUTO');
+        const { auto, categoria: categoriaDetectada } = resolverAutoYCategoria(
+          { ...j, carClass: j?.carClass || j?.class || j?.category },
+          nombrePiloto
+        );
 
         return {
           pos: idx + 1,
-          nombre: extraerTexto(j?.name, 'PILOTO'),
-          auto: nombreAuto,
+          nombre: nombrePiloto,
+          auto: auto || nombreAutoServer,
           categoria: categoriaDetectada,
           bestLapMs: Number(j?.bestLapMs) || 0,
           lastLapMs: Number(j?.lastLapMs) || 0,
@@ -1187,8 +1247,8 @@ export default function ResultadosRallyServer({
     sesionesCronologicas.forEach(s => {
       if (s.datos_json && Array.isArray(s.datos_json)) {
         s.datos_json.forEach(j => {
-          const nombreAuto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
-          const cat = detectarCategoria(j, nombreAuto);
+          const nombrePiloto = String(j.nombre || j.driver || j.name || '').trim().toUpperCase();
+          const { categoria: cat } = resolverAutoYCategoria(j, nombrePiloto);
           if (cat && cat !== 'GENERAL') {
             categoriasSet.add(cat);
           }
@@ -1196,7 +1256,7 @@ export default function ResultadosRallyServer({
       }
     });
     return ['TODAS', ...Array.from(categoriasSet), 'GENERAL'];
-  }, [sesionesCronologicas]);
+  }, [sesionesCronologicas, mapaInscripciones]);
 
   const datosTramo = useMemo(() => {
     let idx = 0;
@@ -1209,15 +1269,14 @@ export default function ResultadosRallyServer({
     if (!sesion || !sesion.datos_json) return [];
 
     let lista = sesion.datos_json.map((j, i) => {
-      const nombreAuto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
-      const cat = detectarCategoria(j, nombreAuto);
+      const nombrePiloto = String(j.nombre || j.driver || j.name || 'PILOTO').trim().toUpperCase();
+      const { auto, categoria: cat } = resolverAutoYCategoria(j, nombrePiloto);
       const mejorMs = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
-      const nombrePiloto = j.nombre || j.driver || j.name || 'PILOTO';
 
       return {
         pos: i + 1,
         piloto: nombrePiloto,
-        auto: nombreAuto,
+        auto,
         categoria: cat,
         tiempoMs: mejorMs,
         tiempoStr: formatearMilisegundos(mejorMs),
@@ -1249,7 +1308,7 @@ export default function ResultadosRallyServer({
         difAnterior: i === 0 ? '-' : `+${difAnt.toFixed(2)}`
       };
     });
-  }, [sesionesCronologicas, subVistaRally, categoriaSeleccionada]);
+  }, [sesionesCronologicas, subVistaRally, categoriaSeleccionada, mapaInscripciones]);
 
   const datosGeneral = useMemo(() => {
     let cantTramos = sesionesCronologicas.length;
@@ -1266,9 +1325,8 @@ export default function ResultadosRallyServer({
     tramosAIncluir.forEach((ses, sIdx) => {
       if (ses && ses.datos_json && Array.isArray(ses.datos_json)) {
         ses.datos_json.forEach(j => {
-          const nombre = (j.nombre || j.driver || j.name || 'PILOTO').toUpperCase();
-          const auto = typeof j.auto === 'object' ? (j.auto.name || 'AUTO') : (j.auto || j.car || 'AUTO');
-          const cat = detectarCategoria(j, auto);
+          const nombre = (j.nombre || j.driver || j.name || 'PILOTO').trim().toUpperCase();
+          const { auto, categoria: cat } = resolverAutoYCategoria(j, nombre);
           const ms = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
           const sanc = Number(j.sancionSegundos) || 0;
 
@@ -1318,7 +1376,7 @@ export default function ResultadosRallyServer({
         razonResumen: p.razones.join(' | ')
       };
     });
-  }, [sesionesCronologicas, subVistaRally, categoriaSeleccionada]);
+  }, [sesionesCronologicas, subVistaRally, categoriaSeleccionada, mapaInscripciones]);
 
   const sesionActualObj = useMemo(
     () => sesionesServidor.find(s => s.id === sesionActivaId),
@@ -1664,15 +1722,19 @@ export default function ResultadosRallyServer({
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5 font-mono">
-                      {sesionActualObj.datos_json?.map((j, idx) => (
-                        <tr key={idx} className="hover:bg-white/5">
-                          <td className="py-2 px-2 text-[#38bdf8] font-bold">#{j.pos || idx + 1}</td>
-                          <td className="py-2 px-2 font-bold text-white">{j.nombre || j.driver}</td>
-                          <td className="py-2 px-2 text-neutral-300">{j.auto || j.car || 'AUTO'}</td>
-                          <td className="py-2 px-2 text-center">{j.vueltas || j.laps || '-'}</td>
-                          <td className="py-2 px-2 text-right text-sky-300">{formatearMilisegundos(j.bestLapMs || j.tiempoMs)}</td>
-                        </tr>
-                      ))}
+                      {sesionActualObj.datos_json?.map((j, idx) => {
+                        const nombrePiloto = String(j.nombre || j.driver || 'PILOTO').trim().toUpperCase();
+                        const { auto } = resolverAutoYCategoria(j, nombrePiloto);
+                        return (
+                          <tr key={idx} className="hover:bg-white/5">
+                            <td className="py-2 px-2 text-[#38bdf8] font-bold">#{j.pos || idx + 1}</td>
+                            <td className="py-2 px-2 font-bold text-white">{nombrePiloto}</td>
+                            <td className="py-2 px-2 text-neutral-300">{auto}</td>
+                            <td className="py-2 px-2 text-center">{j.vueltas || j.laps || '-'}</td>
+                            <td className="py-2 px-2 text-right text-sky-300">{formatearMilisegundos(j.bestLapMs || j.tiempoMs)}</td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
