@@ -20,7 +20,7 @@ const BANDERAS_SVG = {
   AR: `<svg class="flag" viewBox="0 0 24 16" aria-label="ARG"><rect width="24" height="5.33" y="0" fill="#74acdf"/><rect width="24" height="5.34" y="5.33" fill="#ffffff"/><rect width="24" height="5.33" y="10.67" fill="#74acdf"/><circle cx="12" cy="8" r="2.1" fill="#f6b40e"/></svg>`,
   PE: `<svg class="flag" viewBox="0 0 24 16" aria-label="PER"><rect width="8" height="16" x="0" fill="#d91023"/><rect width="8" height="16" x="8" fill="#ffffff"/><rect width="8" height="16" x="16" fill="#d91023"/></svg>`,
   BR: `<svg class="flag" viewBox="0 0 24 16" aria-label="BRA"><rect width="24" height="16" fill="#009b3a"/><polygon points="12,2 22,8 12,14 2,8" fill="#ffdf00"/><circle cx="12" cy="8" r="3.4" fill="#002776"/></svg>`,
-  UY: `<svg class="flag" viewBox="0 0 24 16" aria-label="URY"><rect width="24" height="16" fill="#ffffff"/><rect width="24" height="1.8" y="2" fill="#0038a8"/><rect width="24" height="1.8" y="5.6" fill="#0038a8"/><rect width="24" height="1.8" y="9.2" fill="#0038a8"/><rect width="24" height="1.8" y="12.8" fill="#0038a8"/><rect width="10" height="8.8" fill="#ffffff"/><circle cx="5" cy="4.4" r="2.2" fill="#fcd116"/></svg>`,
+  UY: `<svg class="flag" viewBox="0 0 24 16" aria-label="URY"><rect width="24" height="16" fill="#ffffff"/><rect width="24" height="1.8" y="2" fill="#0038a8"/><rect width="24" height="1.8" y="5.6" fill="#0038a8"/><rect width="24" height="1.8" y="9.2" fill="#0038a8"/><rect width="10" height="8.8" fill="#ffffff"/><circle cx="5" cy="4.4" r="2.2" fill="#fcd116"/></svg>`,
   PY: `<svg class="flag" viewBox="0 0 24 16" aria-label="PRY"><rect width="24" height="5.33" y="0" fill="#d52b1e"/><rect width="24" height="5.34" y="5.33" fill="#ffffff"/><rect width="24" height="5.33" y="10.67" fill="#0038a8"/><circle cx="12" cy="8" r="2" fill="#f9d616"/></svg>`,
   CL: `<svg class="flag" viewBox="0 0 24 16" aria-label="CHL"><rect width="24" height="8" y="0" fill="#ffffff"/><rect width="24" height="8" y="8" fill="#d52b1e"/><rect width="9" height="8" fill="#0039a6"/><polygon points="4.5,1.8 5.2,3.6 7.1,3.6 5.6,4.7 6.2,6.5 4.5,5.4 2.8,6.5 3.4,4.7 1.9,3.6 3.8,3.6" fill="#ffffff"/></svg>`,
   BO: `<svg class="flag" viewBox="0 0 24 16" aria-label="BOL"><rect width="24" height="5.33" y="0" fill="#d52b1e"/><rect width="24" height="5.34" y="5.33" fill="#f9e300"/><rect width="24" height="5.33" y="10.67" fill="#007934"/></svg>`,
@@ -353,6 +353,7 @@ export default function ResultadosRallyServer({
   }
 
   async function handleDescargarPDF() {
+    if (!esAdmin) return;
     if (rankingConTramos.length === 0) {
       alert('No hay resultados cargados para exportar a PDF.');
       return;
@@ -1361,14 +1362,16 @@ export default function ResultadosRallyServer({
           >
             RESULTADOS RALLY
           </button>
-          <button
-            type="button"
-            onClick={handleDescargarPDF}
-            disabled={rankingConTramos.length === 0}
-            className="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/50 font-black text-xs px-4 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer disabled:opacity-40"
-          >
-            📄 DESCARGAR PDF
-          </button>
+          {esAdmin && (
+            <button
+              type="button"
+              onClick={handleDescargarPDF}
+              disabled={rankingConTramos.length === 0}
+              className="bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-400/50 font-black text-xs px-4 py-2.5 rounded-xl transition flex items-center gap-2 cursor-pointer disabled:opacity-40"
+            >
+              📄 DESCARGAR PDF
+            </button>
+          )}
         </div>
 
         {esAdmin && (
