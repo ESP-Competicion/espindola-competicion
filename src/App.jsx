@@ -18,6 +18,22 @@ const ADMINS_EMAILS = [
   'lucashutter6@gmail.com'
 ];
 
+const PESTANAS_PROTEGIDAS = new Set([
+  'eventos',
+  'livetiming',
+  'resultados',
+  'calendario',
+  'campeonato'
+]);
+
+const NOMBRES_PESTANAS = {
+  eventos: 'EVENTOS',
+  livetiming: 'LIVETIMING',
+  resultados: 'RESULTADOS',
+  calendario: 'CALENDARIO',
+  campeonato: 'PUNTOS CAMPEONATOS'
+};
+
 const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
@@ -102,6 +118,8 @@ export default function App() {
   const [mostrarAuthModal, setMostrarAuthModal] = useState(false);
   const [mostrarCambiarPasswordModal, setMostrarCambiarPasswordModal] = useState(false);
   const [pestanaActiva, setPestanaActiva] = useState('inicio');
+  const [pestanaPendiente, setPestanaPendiente] = useState(null);
+  const [avisoSesion, setAvisoSesion] = useState('');
   const [esAdmin, setEsAdmin] = useState(() => {
     const u = leerSesionGuardada();
     return Boolean(u?.isAdmin || ADMINS_EMAILS.includes((u?.email || '').toLowerCase().trim()));
@@ -210,6 +228,33 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!avisoSesion) return;
+    const timer = setTimeout(() => {
+      setAvisoSesion('');
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [avisoSesion]);
+
+  const irAPestana = (idPestana) => {
+    setMenuPrincipalAbierto(false);
+    setMenuUsuarioAbierto(false);
+
+    if (PESTANAS_PROTEGIDAS.has(idPestana) && !usuario) {
+      const nombreSeccion = NOMBRES_PESTANAS[idPestana] || 'ESTA SECCIÓN';
+      setPestanaPendiente(idPestana);
+      setAvisoSesion(`INICIÁ SESIÓN PARA VER ${nombreSeccion}`);
+      setMostrarAuthModal(true);
+      return;
+    }
+
+    setPestanaActiva(idPestana);
+  };
+
+  useEffect(() => {
+    if (PESTANAS_PROTEGIDAS.has(pestanaActiva) && !usuario) {
+      return;
+    }
+
     if (pestanaActiva === 'eventos') {
       cargarEventos();
       cargarInscripciones();
@@ -224,11 +269,11 @@ export default function App() {
     } else if (pestanaActiva === 'historia') {
       cargarConfiguracion();
     }
-  }, [pestanaActiva, esAdminEfectivo]);
+  }, [pestanaActiva, esAdminEfectivo, usuario]);
 
-  const exigirSesion = (mensaje = 'Tenés que iniciar sesión con tu cuenta de piloto para inscribirte o marcar asistencia.') => {
+  const exigirSesion = (mensaje = 'INICIÁ SESIÓN PARA CONTINUAR') => {
     if (!usuario) {
-      alert(mensaje);
+      setAvisoSesion(mensaje);
       setMostrarAuthModal(true);
       return false;
     }
@@ -424,7 +469,13 @@ export default function App() {
       // ignorar error de storage
     }
     setUsuario(userObj);
+    setAvisoSesion('');
     verificarAdminYPerfil(userObj);
+
+    if (pestanaPendiente) {
+      setPestanaActiva(pestanaPendiente);
+      setPestanaPendiente(null);
+    }
   };
 
   const handleLogout = () => {
@@ -440,6 +491,11 @@ export default function App() {
     setPerfil(null);
     setEsAdmin(false);
     setVistaAdminActiva(false);
+    setPestanaPendiente(null);
+
+    if (PESTANAS_PROTEGIDAS.has(pestanaActiva) || pestanaActiva === 'perfil') {
+      setPestanaActiva('inicio');
+    }
   };
 
   const handleGuardarConfig = async (e) => {
@@ -542,7 +598,7 @@ export default function App() {
   };
 
   const abrirModalEvento = (ev) => {
-    if (!exigirSesion('Tenés que iniciar sesión con tu cuenta de piloto para inscribirte a un evento.')) {
+    if (!exigirSesion('INICIÁ SESIÓN PARA INSCRIBIRTE AL EVENTO')) {
       return;
     }
     const categoriasLista = ev.categorias
@@ -563,7 +619,7 @@ export default function App() {
 
   const handleEnviarInscripcion = async (e) => {
     e.preventDefault();
-    if (!exigirSesion('Tenés que iniciar sesión con tu cuenta de piloto para confirmar la inscripción.')) {
+    if (!exigirSesion('INICIÁ SESIÓN PARA CONFIRMAR LA INSCRIPCIÓN')) {
       return;
     }
     if (!eventoModalActivo || !formInscripcion.nombre_piloto.trim()) return;
@@ -587,7 +643,7 @@ export default function App() {
   };
 
   const handleToggleParticipoCalendario = async () => {
-    if (!exigirSesion('Tenés que iniciar sesión con tu cuenta de piloto para marcar "PARTICIPO" en el calendario.')) {
+    if (!exigirSesion('INICIÁ SESIÓN PARA MARCAR PARTICIPACIÓN')) {
       return;
     }
     if (!diaSeleccionadoModal) return;
@@ -925,10 +981,26 @@ export default function App() {
         }
       `}</style>
 
+      {avisoSesion && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] bg-neutral-950/95 border border-[#38bdf8] text-white px-4 py-2.5 rounded-2xl shadow-[0_0_25px_rgba(56,189,248,0.4)] backdrop-blur-xl flex items-center gap-3">
+          <span className="text-base">🔒</span>
+          <span className="font-wrc text-xs md:text-sm text-[#38bdf8] tracking-wider">
+            {avisoSesion}
+          </span>
+          <button
+            type="button"
+            onClick={() => setAvisoSesion('')}
+            className="text-neutral-400 hover:text-white text-xs pl-1 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       <header className="relative z-50 w-full max-w-[1400px] mx-auto px-4 pt-4 flex flex-wrap items-center justify-between gap-3">
 
         <button
-          onClick={() => { setPestanaActiva('inicio'); }}
+          onClick={() => irAPestana('inicio')}
           className="cursor-pointer group flex items-center focus:outline-none"
           title="Ir al inicio"
         >
@@ -948,17 +1020,22 @@ export default function App() {
               { id: 'livetiming', label: 'LIVETIMING' },
               { id: 'resultados', label: 'RESULTADOS' },
               { id: 'calendario', label: 'CALENDARIO' }
-            ].map((item) => (
-              <button
-                key={item.id}
-                onClick={() => { setPestanaActiva(item.id); setMenuPrincipalAbierto(false); }}
-                className={`text-[11px] md:text-xs font-wrc tracking-wider transition cursor-pointer ${
-                  pestanaActiva === item.id ? 'text-[#38bdf8]' : 'text-white hover:text-white/75'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+            ].map((item) => {
+              const bloqueada = PESTANAS_PROTEGIDAS.has(item.id) && !usuario;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => irAPestana(item.id)}
+                  title={bloqueada ? 'Iniciá sesión para ver esta sección' : undefined}
+                  className={`text-[11px] md:text-xs font-wrc tracking-wider transition cursor-pointer inline-flex items-center gap-1 ${
+                    pestanaActiva === item.id ? 'text-[#38bdf8]' : 'text-white hover:text-white/75'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {bloqueada && <span className="text-[10px] opacity-75">🔒</span>}
+                </button>
+              );
+            })}
 
             <button
               onClick={() => {
@@ -977,19 +1054,20 @@ export default function App() {
           {menuPrincipalAbierto && (
             <div className="absolute right-0 mt-2 w-52 rounded-xl bg-black/85 backdrop-blur-xl border border-white/30 shadow-2xl py-3 px-4 flex flex-col items-center gap-2.5 z-50">
               <button
-                onClick={() => { setPestanaActiva('fama'); setMenuPrincipalAbierto(false); }}
+                onClick={() => irAPestana('fama')}
                 className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'fama' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
               >
                 SALON DE LA FAMA
               </button>
               <button
-                onClick={() => { setPestanaActiva('campeonato'); setMenuPrincipalAbierto(false); }}
-                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'campeonato' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
+                onClick={() => irAPestana('campeonato')}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer inline-flex items-center gap-1 ${pestanaActiva === 'campeonato' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
               >
-                PUNTOS CAMPEONATOS 🏆
+                <span>PUNTOS CAMPEONATOS 🏆</span>
+                {!usuario && <span className="text-[10px] opacity-75">🔒</span>}
               </button>
               <button
-                onClick={() => { setPestanaActiva('miembros'); setMenuPrincipalAbierto(false); }}
+                onClick={() => irAPestana('miembros')}
                 className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'miembros' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
               >
                 MIEMBROS
@@ -1056,7 +1134,7 @@ export default function App() {
           {usuario && menuUsuarioAbierto && (
             <div className="absolute right-0 mt-2 w-48 rounded-xl bg-black/85 backdrop-blur-xl border border-white/30 shadow-2xl py-3 px-4 flex flex-col items-center gap-2.5 z-50">
               <button
-                onClick={() => { setPestanaActiva('perfil'); setMenuUsuarioAbierto(false); }}
+                onClick={() => irAPestana('perfil')}
                 className="text-xs font-wrc tracking-wider transition text-white hover:text-sky-300 cursor-pointer"
               >
                 MI PERFIL
@@ -1111,11 +1189,11 @@ export default function App() {
           </div>
         )}
 
-        {pestanaActiva === 'resultados' && (
+        {pestanaActiva === 'resultados' && usuario && (
           <ResultadosRallyServer esAdmin={esAdminEfectivo} />
         )}
 
-        {pestanaActiva === 'campeonato' && (
+        {pestanaActiva === 'campeonato' && usuario && (
           <Campeonatos esAdmin={esAdminEfectivo} />
         )}
 
@@ -1233,7 +1311,7 @@ export default function App() {
           </div>
         )}
 
-        {pestanaActiva === 'calendario' && (
+        {pestanaActiva === 'calendario' && usuario && (
           <div className="space-y-4 max-w-3xl mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
               <div>
@@ -1367,11 +1445,11 @@ export default function App() {
           </div>
         )}
 
-        {pestanaActiva === 'livetiming' && (
+        {pestanaActiva === 'livetiming' && usuario && (
           <LiveTiming />
         )}
 
-        {pestanaActiva === 'eventos' && (
+        {pestanaActiva === 'eventos' && usuario && (
           <div className="space-y-4 max-w-3xl mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
@@ -1547,7 +1625,7 @@ export default function App() {
                             onClick={() => abrirModalEvento(ev)}
                             className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition shadow tracking-wider cursor-pointer font-black uppercase"
                           >
-                            {usuario ? 'INSCRIBIRSE' : 'INICIÁ SESIÓN PARA INSCRIBIRTE'}
+                            INSCRIBIRSE
                           </button>
                         )}
                         {esAdminEfectivo && (
@@ -2513,7 +2591,10 @@ export default function App() {
 
       {mostrarAuthModal && (
         <AuthModal
-          onClose={() => setMostrarAuthModal(false)}
+          onClose={() => {
+            setMostrarAuthModal(false);
+            setPestanaPendiente(null);
+          }}
           onLoginExitoso={handleSesionConfirmada}
         />
       )}
