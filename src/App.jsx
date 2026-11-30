@@ -983,7 +983,6 @@ export default function App() {
 
       {avisoSesion && (
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] bg-neutral-950/95 border border-[#38bdf8] text-white px-4 py-2.5 rounded-2xl shadow-[0_0_25px_rgba(56,189,248,0.4)] backdrop-blur-xl flex items-center gap-3">
-          <span className="text-base">🔒</span>
           <span className="font-wrc text-xs md:text-sm text-[#38bdf8] tracking-wider">
             {avisoSesion}
           </span>
@@ -1020,22 +1019,17 @@ export default function App() {
               { id: 'livetiming', label: 'LIVETIMING' },
               { id: 'resultados', label: 'RESULTADOS' },
               { id: 'calendario', label: 'CALENDARIO' }
-            ].map((item) => {
-              const bloqueada = PESTANAS_PROTEGIDAS.has(item.id) && !usuario;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => irAPestana(item.id)}
-                  title={bloqueada ? 'Iniciá sesión para ver esta sección' : undefined}
-                  className={`text-[11px] md:text-xs font-wrc tracking-wider transition cursor-pointer inline-flex items-center gap-1 ${
-                    pestanaActiva === item.id ? 'text-[#38bdf8]' : 'text-white hover:text-white/75'
-                  }`}
-                >
-                  <span>{item.label}</span>
-                  {bloqueada && <span className="text-[10px] opacity-75">🔒</span>}
-                </button>
-              );
-            })}
+            ].map((item) => (
+              <button
+                key={item.id}
+                onClick={() => irAPestana(item.id)}
+                className={`text-[11px] md:text-xs font-wrc tracking-wider transition cursor-pointer ${
+                  pestanaActiva === item.id ? 'text-[#38bdf8]' : 'text-white hover:text-white/75'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
 
             <button
               onClick={() => {
@@ -1061,10 +1055,9 @@ export default function App() {
               </button>
               <button
                 onClick={() => irAPestana('campeonato')}
-                className={`text-xs font-wrc tracking-wider transition cursor-pointer inline-flex items-center gap-1 ${pestanaActiva === 'campeonato' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'campeonato' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
               >
-                <span>PUNTOS CAMPEONATOS 🏆</span>
-                {!usuario && <span className="text-[10px] opacity-75">🔒</span>}
+                PUNTOS CAMPEONATOS 🏆
               </button>
               <button
                 onClick={() => irAPestana('miembros')}
