@@ -210,6 +210,30 @@ export const api = {
     }
   },
 
+  async forgotPassword(email) {
+    try {
+      const data = await request('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email })
+      });
+      return { data, error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  },
+
+  async resetPassword({ email, code, newPassword, newPasswordHash }) {
+    try {
+      const data = await request('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ email, code, newPassword, newPasswordHash })
+      });
+      return { data, error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  },
+
   async changePassword(currentPassword, newPassword) {
     try {
       const data = await request('/api/auth/change-password', {
