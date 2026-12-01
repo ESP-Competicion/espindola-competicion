@@ -21,6 +21,8 @@ const PAISES_DISPONIBLES = [
   'OTRO'
 ];
 
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
 async function hashearPassword(password) {
   const data = new TextEncoder().encode(password);
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
@@ -29,9 +31,30 @@ async function hashearPassword(password) {
     .join('');
 }
 
+async function postAuthEndpoint(ruta, payload) {
+  const res = await fetch(`${API_BASE_URL}${ruta}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    json = text;
+  }
+  if (!res.ok) {
+    const msg = (json && (json.error || json.message)) || `Error HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  return json;
+}
+
 export default function AuthModal({ onClose, onLoginExitoso }) {
-  // 'login' | 'registro' | 'cambiar'
+  // 'login' | 'registro' | 'recuperar'
   const [modo, setModo] = useState('login');
+  const [pasoRecuperacion, setPasoRecuperacion] = useState('solicitar'); // 'solicitar' | 'confirmar'
   const [email, setEmail] = useState('');
   const [nombreApellido, setNombreApellido] = useState('');
   const [telefono, setTelefono] = useState('');
@@ -40,8 +63,52 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
   const [codigoOficial, setCodigoOficial] = useState('');
   const [password, setPassword] = useState('');
   const [confirmarPassword, setConfirmarPassword] = useState('');
+  const [codigoCorreo, setCodigoCorreo] = useState('');
   const [nuevaPassword, setNuevaPassword] = useState('');
+  const [confirmarNuevaPassword, setConfirmarNuevaPassword] = useState('');
   const [cargando, setCargando] = useState(false);
+  const [mensajeEstado, setMensajeEstado] = useState('');
+
+  const resetearFlujoRecuperacion = () => {
+    setPasoRecuperacion('solicitar');
+    setCodigoCorreo('');
+    setNuevaPassword('');
+    setConfirmarNuevaPassword('');
+    setMensajeEstado('');
+  };
+
+  const cambiarModo = (nuevoModo) => {
+    setModo(nuevoModo);
+    setMensajeEstado('');
+    if (nuevoModo === 'recuperar') {
+      resetearFlujoRecuperacion();
+    }
+  };
+
+  const handleEnviarCodigoRecuperacion = async () => {
+    const emailNormalizado = email.trim().toLowerCase();
+    if (!emailNormalizado) {
+      alert('Ingresá tu correo electrónico registrado.');
+      return;
+    }
+
+    setCargando(true);
+    setMensajeEstado('');
+    try {
+      const resp = await postAuthEndpoint('/api/auth/forgot-password', {
+        email: emailNormalizado
+      });
+      setPasoRecuperacion('confirmar');
+      setMensajeEstado(
+        resp?.message ||
+          'Si el correo está registrado, enviamos un código de 6 dígitos a tu Gmail. Revisá también Spam.'
+      );
+    } catch (err) {
+      alert(err.message || 'No se pudo enviar el código de recuperación.');
+    } finally {
+      setCargando(false);
+    }
+  };
 
   const handleAuth = async (e) => {
     e.preventDefault();
@@ -49,6 +116,7 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
     if (!emailNormalizado) return;
 
     setCargando(true);
+    setMensajeEstado('');
 
     try {
       if (modo === 'login') {
@@ -69,13 +137,6 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
         onClose();
         return;
       }
-
-      const { data: existentes, error: errBuscar } = await api.from('perfiles').select({
-        eq_email: emailNormalizado
-      });
-      if (errBuscar) throw errBuscar;
-
-      const piloto = Array.isArray(existentes) && existentes.length > 0 ? existentes[0] : null;
 
       if (modo === 'registro') {
         const nombreLimpio = nombreApellido.trim().toUpperCase();
@@ -114,9 +175,16 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
           setCargando(false);
           return;
         }
+
+        const { data: existentes, error: errBuscar } = await api.from('perfiles').select({
+          eq_email: emailNormalizado
+        });
+        if (errBuscar) throw errBuscar;
+
+        const piloto = Array.isArray(existentes) && existentes.length > 0 ? existentes[0] : null;
         if (piloto) {
-          alert('Ya existe un perfil registrado con ese correo. Iniciá sesión o usá "Cambiar clave".');
-          setModo('login');
+          alert('Ya existe un perfil registrado con ese correo. Iniciá sesión o recuperá tu contraseña.');
+          cambiarModo('login');
           setCargando(false);
           return;
         }
@@ -156,9 +224,15 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
             : '¡Cuenta creada con éxito! Quedaste registrado como PILOTO INVITADO.'
         );
         onClose();
-      } else if (modo === 'cambiar') {
-        if (!piloto) {
-          alert('No existe una cuenta registrada con ese correo.');
+      } else if (modo === 'recuperar') {
+        if (pasoRecuperacion === 'solicitar') {
+          await handleEnviarCodigoRecuperacion();
+          return;
+        }
+
+        const codigoLimpio = codigoCorreo.trim();
+        if (!/^\d{6}$/.test(codigoLimpio)) {
+          alert('Ingresá el código de 6 dígitos que llegó a tu correo.');
           setCargando(false);
           return;
         }
@@ -167,25 +241,23 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
           setCargando(false);
           return;
         }
-
-        const checkLogin = await api.login(emailNormalizado, password);
-        if (checkLogin.error || !checkLogin.data?.user) {
-          alert('La contraseña actual no es correcta.');
+        if (nuevaPassword !== confirmarNuevaPassword) {
+          alert('Las contraseñas nuevas no coinciden.');
           setCargando(false);
           return;
         }
 
         const nuevoHash = await hashearPassword(nuevaPassword);
-        const { error } = await api.from('perfiles').update(
-          { password_hash: nuevoHash },
-          { eq_id: piloto.id }
-        );
-        if (error) throw error;
+        await postAuthEndpoint('/api/auth/reset-password', {
+          email: emailNormalizado,
+          code: codigoLimpio,
+          newPasswordHash: nuevoHash
+        });
 
         api.logout();
-        alert('¡Contraseña actualizada con éxito! Ahora iniciá sesión con tu nueva clave.');
+        alert('¡Contraseña restablecida con éxito! Ahora iniciá sesión con tu nueva clave.');
         setPassword('');
-        setNuevaPassword('');
+        resetearFlujoRecuperacion();
         setModo('login');
       }
     } catch (err) {
@@ -201,14 +273,23 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
         <h2 className="font-wrc text-2xl font-black text-[#38bdf8] mb-1.5 uppercase tracking-wide">
           {modo === 'registro' && 'Crear Cuenta de Piloto'}
           {modo === 'login' && 'Acceso Pilotos'}
-          {modo === 'cambiar' && 'Cambiar Contraseña'}
+          {modo === 'recuperar' && 'Recuperar Contraseña'}
         </h2>
 
         <p className="text-neutral-400 text-xs mb-5 font-sans">
           {modo === 'registro' && 'Completá tus datos para competir como invitado o ingresá tu código de equipo oficial.'}
           {modo === 'login' && 'Ingresá con tu correo y contraseña.'}
-          {modo === 'cambiar' && 'Ingresá tu correo, tu clave actual y la nueva contraseña.'}
+          {modo === 'recuperar' &&
+            (pasoRecuperacion === 'solicitar'
+              ? 'Ingresá tu correo registrado y te enviaremos un código de verificación a tu Gmail.'
+              : 'Ingresá el código que te llegó al Gmail y elegí tu nueva contraseña.')}
         </p>
+
+        {mensajeEstado && (
+          <div className="mb-4 bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-sky-200 text-xs p-3 rounded-xl">
+            {mensajeEstado}
+          </div>
+        )}
 
         <form onSubmit={handleAuth} className="space-y-3.5">
           {modo === 'registro' && (
@@ -236,7 +317,8 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
               placeholder="tu@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
+              disabled={modo === 'recuperar' && pasoRecuperacion === 'confirmar'}
+              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none disabled:opacity-60"
               required
             />
           </div>
@@ -309,49 +391,111 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
             </>
           )}
 
-          <div>
-            <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">
-              {modo === 'cambiar' ? 'Contraseña Actual' : 'Contraseña'}{' '}
-              {modo === 'registro' && <span className="text-[#38bdf8]">*</span>}
-            </label>
-            <input
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
-              required
-            />
-          </div>
-
-          {modo === 'registro' && (
+          {modo === 'login' && (
             <div>
               <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">
-                Confirmar Contraseña <span className="text-[#38bdf8]">*</span>
+                Contraseña
               </label>
               <input
                 type="password"
                 placeholder="••••••••"
-                value={confirmarPassword}
-                onChange={(e) => setConfirmarPassword(e.target.value)}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
                 required
               />
             </div>
           )}
 
-          {modo === 'cambiar' && (
-            <div>
-              <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Nueva Contraseña</label>
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={nuevaPassword}
-                onChange={(e) => setNuevaPassword(e.target.value)}
-                className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
-                required
-              />
-            </div>
+          {modo === 'registro' && (
+            <>
+              <div>
+                <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">
+                  Contraseña <span className="text-[#38bdf8]">*</span>
+                </label>
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">
+                  Confirmar Contraseña <span className="text-[#38bdf8]">*</span>
+                </label>
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  value={confirmarPassword}
+                  onChange={(e) => setConfirmarPassword(e.target.value)}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
+                  required
+                />
+              </div>
+            </>
+          )}
+
+          {modo === 'recuperar' && pasoRecuperacion === 'confirmar' && (
+            <>
+              <div>
+                <label className="block text-xs font-bold text-[#38bdf8] uppercase mb-1">
+                  Código de 6 Dígitos (Gmail) <span className="text-[#38bdf8]">*</span>
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="123456"
+                  value={codigoCorreo}
+                  onChange={(e) => setCodigoCorreo(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full bg-neutral-950 border border-[#38bdf8]/40 rounded-xl px-4 py-2.5 text-sm text-white font-mono tracking-[0.35em] focus:border-[#38bdf8] outline-none"
+                  required
+                />
+                <div className="flex justify-between items-center mt-1.5 text-[11px] text-neutral-400">
+                  <span>Vence en 15 minutos.</span>
+                  <button
+                    type="button"
+                    disabled={cargando}
+                    onClick={handleEnviarCodigoRecuperacion}
+                    className="text-[#38bdf8] hover:underline cursor-pointer"
+                  >
+                    Reenviar código
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">
+                  Nueva Contraseña <span className="text-[#38bdf8]">*</span>
+                </label>
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  value={nuevaPassword}
+                  onChange={(e) => setNuevaPassword(e.target.value)}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">
+                  Confirmar Nueva Contraseña <span className="text-[#38bdf8]">*</span>
+                </label>
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  value={confirmarNuevaPassword}
+                  onChange={(e) => setConfirmarNuevaPassword(e.target.value)}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-[#38bdf8] outline-none"
+                  required
+                />
+              </div>
+            </>
           )}
 
           <button
@@ -365,7 +509,9 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
                 ? 'Crear Cuenta'
                 : modo === 'login'
                   ? 'Iniciar Sesión'
-                  : 'Actualizar Contraseña'}
+                  : pasoRecuperacion === 'solicitar'
+                    ? 'Enviar Código al Gmail'
+                    : 'Restablecer Contraseña'}
           </button>
         </form>
 
@@ -373,18 +519,18 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
           <div className="flex gap-3">
             <button
               type="button"
-              onClick={() => setModo(modo === 'login' ? 'registro' : 'login')}
+              onClick={() => cambiarModo(modo === 'login' ? 'registro' : 'login')}
               className="text-[#38bdf8] hover:underline font-medium cursor-pointer"
             >
               {modo === 'login' ? 'Crear cuenta' : 'Iniciar sesión'}
             </button>
-            {modo !== 'cambiar' && (
+            {modo !== 'recuperar' && (
               <button
                 type="button"
-                onClick={() => setModo('cambiar')}
+                onClick={() => cambiarModo('recuperar')}
                 className="text-neutral-300 hover:text-white hover:underline cursor-pointer"
               >
-                Cambiar clave
+                Recuperar contraseña
               </button>
             )}
           </div>
