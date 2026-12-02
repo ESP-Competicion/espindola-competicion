@@ -35,6 +35,15 @@ const NOMBRES_PESTANAS = {
 
 const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
+const SPONSORS_LISTA = [
+  { nombre: 'Estancia del Sur', logo: 'https://files.catbox.moe/f3xmld.png' },
+  { nombre: 'Corres', logo: 'https://files.catbox.moe/f3xmld.png' },
+  { nombre: 'Lucas Hutter Racing Films', logo: 'https://files.catbox.moe/f3xmld.png' },
+  { nombre: 'Saldivar Motorsport', logo: 'https://files.catbox.moe/f3xmld.png' },
+  { nombre: 'Racing Motos', logo: 'https://files.catbox.moe/f3xmld.png' },
+  { nombre: 'Graphic Designer', logo: 'https://files.catbox.moe/f3xmld.png' }
+];
+
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
 const IMAGENES_EVENTOS_STORAGE_KEY = 'esp_imagenes_eventos_v1';
@@ -577,8 +586,6 @@ export default function App() {
   });
   const [inscripciones, setInscripciones] = useState([]);
   const [eventoListaModal, setEventoListaModal] = useState(null);
-  const [eventoHistorialModal, setEventoHistorialModal] = useState(null);
-  const [eventoResultadoPestana, setEventoResultadoPestana] = useState(null);
   const [campeonatosDisponibles, setCampeonatosDisponibles] = useState([]);
   const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
@@ -739,7 +746,6 @@ export default function App() {
     }
 
     if (idPestana !== 'resultados') {
-      setEventoResultadoPestana(null);
       setEventoResultadoAbierto(null);
       setMenuCategoriasResultadoAbierto(false);
     }
@@ -1295,7 +1301,6 @@ export default function App() {
     setEsAdmin(false);
     setVistaAdminActiva(false);
     setPestanaPendiente(null);
-    setEventoResultadoPestana(null);
     setEventoResultadoAbierto(null);
     setMenuCategoriasResultadoAbierto(false);
 
@@ -1822,34 +1827,49 @@ export default function App() {
 
   const handleToggleArchivarEvento = async (ev) => {
     if (!esAdminEfectivo) return;
-    const estaFinalizado = Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)]);
-    const nuevoArchivado = Number(ev.archivado) === 1 ? 0 : 1;
-    const nuevoFinalizado = nuevoArchivado === 0 ? 0 : (estaFinalizado ? 1 : 0);
+    const estaArchivado = Number(ev.archivado) === 1;
 
-    if (nuevoFinalizado === 1) {
-      const evId = String(ev.id);
-      const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
-      setResultadosEventos((prev) => {
-        if (prev[evId]) return prev;
-        const siguiente = {
-          ...prev,
-          [evId]: crearDatosResultadoInicialEvento(ev, insEv, miembros)
-        };
-        guardarMapaResultadosEventos(siguiente);
-        return siguiente;
-      });
+    if (estaArchivado) {
+      // Al sacar de archivados, vuelve a ser un evento activo
+      const { error } = await api
+        .from('eventos')
+        .eq('id', ev.id)
+        .update({ archivado: 0, finalizado: 0 });
+      if (error) {
+        await api.from('eventos').eq('id', ev.id).update({ archivado: 0 });
+      }
+      setEventos((prev) =>
+        prev.map((item) =>
+          item.id === ev.id ? { ...item, archivado: 0, finalizado: 0 } : item
+        )
+      );
+      setSubVistaEventos('activos');
+      await cargarEventos();
+      return;
     }
+
+    const evId = String(ev.id);
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+    setResultadosEventos((prev) => {
+      if (prev[evId]) return prev;
+      const siguiente = {
+        ...prev,
+        [evId]: crearDatosResultadoInicialEvento(ev, insEv, miembros)
+      };
+      guardarMapaResultadosEventos(siguiente);
+      return siguiente;
+    });
 
     const { error } = await api
       .from('eventos')
       .eq('id', ev.id)
-      .update({ archivado: nuevoArchivado, finalizado: nuevoFinalizado });
+      .update({ archivado: 1, finalizado: 1 });
     if (error) {
-      await api.from('eventos').eq('id', ev.id).update({ archivado: nuevoArchivado });
+      await api.from('eventos').eq('id', ev.id).update({ archivado: 1 });
     }
     setEventos((prev) =>
       prev.map((item) =>
-        item.id === ev.id ? { ...item, archivado: nuevoArchivado, finalizado: nuevoFinalizado } : item
+        item.id === ev.id ? { ...item, archivado: 1, finalizado: 1 } : item
       )
     );
     await cargarEventos();
@@ -2149,14 +2169,11 @@ export default function App() {
     ? participacionesOficiales.filter((p) => String(p.carrera_id) === String(carreraParticipantesModal.id))
     : [];
 
-  const esEventoFinalizado = (ev) =>
-    Number(ev?.finalizado) === 1 || Boolean(resultadosEventos[String(ev?.id)]);
-
-  const eventosActivos = eventos.filter(
-    (ev) => Number(ev.archivado) !== 1 && !esEventoFinalizado(ev)
-  );
+  const eventosActivos = eventos.filter((ev) => Number(ev.archivado) !== 1);
   const eventosArchivados = eventos.filter((ev) => Number(ev.archivado) === 1);
-  const eventosFinalizados = eventos.filter((ev) => esEventoFinalizado(ev));
+  const eventosFinalizados = eventos.filter(
+    (ev) => Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)])
+  );
 
   const eventosFiltrados = (subVistaEventos === 'activos' ? eventosActivos : eventosArchivados).filter((ev) => {
     if (filtroCampeonatoEvento === 'TODOS') return true;
@@ -3105,8 +3122,8 @@ export default function App() {
 
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
                     <div className="lg:col-span-4 space-y-2.5">
-                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/90 p-2 shadow-lg">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1.5">
+                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/90 p-1.5 shadow-lg">
+                        <div className="grid grid-cols-4 gap-1">
                           {[
                             { id: 'pilotos', label: 'PILOTOS' },
                             { id: 'podio', label: 'PODIO' },
@@ -3119,7 +3136,7 @@ export default function App() {
                                 key={btn.id}
                                 type="button"
                                 onClick={() => setSeccionIzquierdaResultado(btn.id)}
-                                className={`font-wrc text-[11px] font-black py-1.5 px-2 rounded-lg border transition cursor-pointer text-center ${
+                                className={`font-wrc text-[10px] sm:text-[11px] font-black py-1.5 px-1 rounded-lg border transition cursor-pointer text-center truncate ${
                                   activo
                                     ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8] shadow-md shadow-[#38bdf8]/20'
                                     : 'bg-neutral-950/85 text-white border-white/15 hover:border-[#38bdf8]/50 hover:text-[#38bdf8]'
@@ -3419,8 +3436,8 @@ export default function App() {
                     </div>
 
                     <div className="lg:col-span-8 space-y-3">
-                      <div className="rounded-xl border border-[#38bdf8]/40 bg-[#0d1420]/95 overflow-hidden shadow-xl">
-                        <div className="px-4 py-2.5 bg-white/[0.04] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 relative">
+                      <div className="rounded-xl border border-[#38bdf8]/40 bg-[#0d1420]/95 shadow-xl">
+                        <div className="px-4 py-2.5 bg-white/[0.04] border-b border-white/10 rounded-t-xl flex flex-wrap items-center justify-between gap-2 relative z-20">
                           <div>
                             <h3 className="font-wrc text-sm sm:text-base text-white">
                               TABLA DE TIEMPO —{' '}
@@ -3431,7 +3448,7 @@ export default function App() {
                             </p>
                           </div>
 
-                          <div className="relative">
+                          <div className="relative z-30">
                             <button
                               type="button"
                               onClick={() => setMenuCategoriasResultadoAbierto(!menuCategoriasResultadoAbierto)}
@@ -3442,7 +3459,7 @@ export default function App() {
                             </button>
 
                             {menuCategoriasResultadoAbierto && (
-                              <div className="absolute right-0 mt-1.5 w-48 rounded-xl bg-neutral-950 border border-[#38bdf8]/45 shadow-2xl py-1.5 z-30">
+                              <div className="absolute right-0 mt-1.5 min-w-[200px] rounded-xl bg-neutral-950 border border-[#38bdf8]/50 shadow-2xl py-1.5 z-50">
                                 {opcionesFiltroCategorias.map((cat) => (
                                   <button
                                     key={cat}
@@ -3451,7 +3468,7 @@ export default function App() {
                                       setFiltroCategoriaResultado(cat);
                                       setMenuCategoriasResultadoAbierto(false);
                                     }}
-                                    className={`w-full text-left px-3.5 py-1.5 font-wrc text-[11px] transition cursor-pointer flex items-center justify-between ${
+                                    className={`w-full text-left px-3.5 py-2 font-wrc text-[11px] whitespace-nowrap transition cursor-pointer flex items-center justify-between gap-2 ${
                                       filtroCategoriaResultado === cat
                                         ? 'bg-[#38bdf8]/20 text-[#38bdf8] font-black'
                                         : 'text-white hover:bg-white/10'
@@ -3466,7 +3483,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="overflow-x-auto scroll-sutil-panel">
+                        <div className="overflow-x-auto scroll-sutil-panel rounded-b-xl">
                           <table className="w-full text-left border-collapse text-[11px]">
                             <thead>
                               <tr className="border-b border-white/10 text-[10px] font-wrc text-neutral-400 bg-black/45">
@@ -3920,7 +3937,9 @@ export default function App() {
                   (ins) => String(ins.evento_id) === String(ev.id)
                 ).length;
                 const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
-                const finalizado = esEventoFinalizado(ev);
+                const estaArchivado = Number(ev.archivado) === 1;
+                const finalizado =
+                  Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)]);
 
                 return (
                   <div
@@ -3981,7 +4000,7 @@ export default function App() {
                     </div>
 
                     <div className="p-3 pt-0 flex flex-wrap items-center gap-1.5">
-                      {!finalizado && Number(ev.archivado) !== 1 && (
+                      {!estaArchivado && !finalizado && (
                         <button
                           type="button"
                           onClick={() => abrirModalEvento(ev)}
@@ -3995,7 +4014,6 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
-                            setEventoResultadoPestana(ev);
                             setPestanaActiva('resultados');
                             abrirVistaResultadoEvento(ev);
                           }}
@@ -4007,7 +4025,7 @@ export default function App() {
 
                       {esAdminEfectivo && (
                         <>
-                          {!finalizado && (
+                          {!estaArchivado && !finalizado && (
                             <button
                               type="button"
                               onClick={() => handleFinalizarEvento(ev)}
@@ -4028,7 +4046,7 @@ export default function App() {
                             onClick={() => handleToggleArchivarEvento(ev)}
                             className="bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-white/15 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
                           >
-                            {Number(ev.archivado) === 1 ? 'DESARCHIVAR' : 'ARCHIVAR'}
+                            {estaArchivado ? 'DESARCHIVAR' : 'ARCHIVAR'}
                           </button>
                           <button
                             type="button"
@@ -4731,12 +4749,128 @@ export default function App() {
 
       </main>
 
-      <footer className="relative z-10 w-full border-t border-white/10 bg-black/75 backdrop-blur-md mt-8">
-        <div className="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="font-wrc text-[10px] sm:text-xs text-neutral-300 text-center sm:text-left">
-            {DEFAULT_FOOTER_TEXTO}
-          </p>
-          {renderIconosRedes()}
+      <footer className="relative z-10 w-full border-t border-white/10 bg-black/80 backdrop-blur-md mt-8 normal-case">
+        <div className="max-w-[1360px] mx-auto px-4 pt-8 pb-5 space-y-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-5 space-y-3">
+              <img
+                src="/logo.svg"
+                alt="Logo Espíndola Competición"
+                onError={(e) => { e.target.src = 'https://files.catbox.moe/f3xmld.png'; }}
+                className="h-8 w-auto object-contain opacity-95"
+              />
+              <p className="font-wrc text-xs text-[#38bdf8] tracking-wider">
+                {config.inicio_badge || 'TEMPORADA OFICIAL 2027'}
+              </p>
+              <p className="text-xs text-neutral-300 max-w-md leading-relaxed">
+                {DEFAULT_FOOTER_TEXTO}
+              </p>
+              <div className="pt-1">
+                {renderIconosRedes()}
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 space-y-5">
+              <div>
+                <h4 className="font-wrc text-xs text-[#38bdf8] tracking-wider mb-2.5">
+                  ENLACES Y SECCIONES
+                </h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs text-neutral-200">
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('inicio')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Inicio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('historia')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Historia
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('eventos')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Eventos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('livetiming')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    LiveTiming
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('resultados')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Resultados
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('calendario')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Calendario
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('campeonato')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Puntos Campeonatos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('fama')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Salón de la Fama
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('miembros')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Miembros
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-white/10 space-y-2">
+                <h4 className="font-wrc text-[11px] text-neutral-400 tracking-wider">
+                  SPONSORS OFICIALES
+                </h4>
+                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+                  {SPONSORS_LISTA.map((sp) => (
+                    <div
+                      key={sp.nombre}
+                      className="flex items-center gap-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 rounded-lg px-2.5 py-1.5 transition"
+                    >
+                      <img
+                        src={sp.logo}
+                        alt={sp.nombre}
+                        className="h-5 w-5 object-contain rounded-sm shrink-0"
+                      />
+                      <span className="font-wrc text-[11px] text-neutral-200 whitespace-nowrap">
+                        {sp.nombre}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-neutral-400">
+            <span>© 2026–2027 Espíndola Competición. Todos los derechos reservados.</span>
+            <span>Temporada Oficial 2027 • 10 Años de Espíndola Competición</span>
+          </div>
         </div>
       </footer>
 
@@ -5275,7 +5409,7 @@ export default function App() {
               />
               <input
                 type="text"
-                placeholder="PAÍS / NACIONALIDAD"
+                placeholder="NACIONALIDAD"
                 value={formMiembroAdmin.nacionalidad}
                 onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nacionalidad: e.target.value })}
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
@@ -5306,7 +5440,7 @@ export default function App() {
             <SubirImagen
               valorActual={formMiembroAdmin.avatar_url}
               onImagenSubida={(url) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: url })}
-              carpeta="avatares"
+              carpeta="avatars"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -5328,24 +5462,15 @@ export default function App() {
         </div>
       )}
 
-      {mostrarAuthModal && (
-        <AuthModal
-          onClose={() => setMostrarAuthModal(false)}
-          onSuccess={(userObj) => {
-            setMostrarAuthModal(false);
-            handleSesionConfirmada(userObj);
-          }}
-        />
-      )}
-
       {mostrarPerfilModal && usuario && (
         <PerfilModal
           usuario={usuario}
           perfil={perfil}
           onClose={() => setMostrarPerfilModal(false)}
-          onGuardado={() => {
-            verificarAdminYPerfil(usuario);
-            cargarMiembros();
+          onGuardado={() => verificarAdminYPerfil(usuario)}
+          onAbrirCambiarPassword={() => {
+            setMostrarPerfilModal(false);
+            setMostrarCambiarPasswordModal(true);
           }}
         />
       )}
@@ -5357,6 +5482,19 @@ export default function App() {
         />
       )}
 
+      {mostrarAuthModal && (
+        <AuthModal
+          onClose={() => {
+            setMostrarAuthModal(false);
+            setPestanaPendiente(null);
+            setAvisoSesion('');
+          }}
+          onSuccess={(userObj) => {
+            setMostrarAuthModal(false);
+            handleSesionConfirmada(userObj);
+          }}
+        />
+      )}
     </div>
   );
 }
