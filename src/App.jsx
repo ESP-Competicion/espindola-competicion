@@ -1505,51 +1505,52 @@ export default function App() {
               )}
 
               {slidesActivos.length > 0 && slideActualData && (
-                <section
-                  className="relative w-full max-w-6xl mx-auto h-[420px] sm:h-[480px] md:h-[540px] flex items-center justify-center select-none"
-                  style={{
-                    WebkitMaskImage:
-                      'radial-gradient(ellipse 88% 84% at 50% 50%, #000 52%, rgba(0,0,0,0.72) 72%, transparent 98%)',
-                    maskImage:
-                      'radial-gradient(ellipse 88% 84% at 50% 50%, #000 52%, rgba(0,0,0,0.72) 72%, transparent 98%)'
-                  }}
-                >
-                  <img
-                    src={slideActualData.imagen_url || '/FondoTaller.png'}
-                    alt={slideActualData.titulo}
-                    className="w-full h-full object-cover object-top transition-all duration-700"
-                  />
-
+                <section className="relative w-full max-w-6xl mx-auto min-h-[380px] sm:h-[460px] md:h-[520px] flex items-center justify-center select-none overflow-hidden">
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
-                      background:
-                        'radial-gradient(circle at 50% 50%, rgba(5,5,5,0.28) 0%, rgba(5,5,5,0.68) 72%, rgba(5,5,5,0.92) 100%)'
+                      WebkitMaskImage:
+                        'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)',
+                      maskImage:
+                        'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)'
                     }}
-                  />
+                  >
+                    <img
+                      src={slideActualData.imagen_url || '/FondoTaller.png'}
+                      alt={slideActualData.titulo}
+                      className="w-full h-full object-cover object-top transition-all duration-700"
+                    />
+                    <div
+                      className="absolute inset-0"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 50% 50%, rgba(5,5,5,0.35) 0%, rgba(5,5,5,0.72) 75%, rgba(5,5,5,0.92) 100%)'
+                      }}
+                    />
+                  </div>
 
-                  <div className="relative z-10 w-full flex flex-col items-center justify-center text-center px-12 sm:px-20 py-6 space-y-2.5">
+                  <div className="relative z-10 w-full flex flex-col items-center justify-center text-center px-11 sm:px-20 py-8 space-y-2.5">
                     {slideActualData.fecha_texto && (
-                      <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/60 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
+                      <span className="font-wrc text-[10px] sm:text-xs tracking-[0.18em] text-[#38bdf8] bg-black/65 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
                         {slideActualData.fecha_texto}
                       </span>
                     )}
 
-                    <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-4xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
+                    <h2 className="font-wrc text-xl sm:text-4xl md:text-5xl font-black text-white max-w-4xl leading-tight sm:leading-[1.05] break-words drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
                       {slideActualData.titulo}
                     </h2>
 
                     {textoResumenSlide && (
-                      <p className="text-neutral-100 text-xs sm:text-sm max-w-2xl line-clamp-2 normal-case font-medium drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+                      <p className="text-neutral-100 text-xs sm:text-sm max-w-2xl line-clamp-2 sm:line-clamp-3 normal-case font-medium drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
                         {textoResumenSlide}
                       </p>
                     )}
 
-                    <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                    <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
                       <button
                         type="button"
                         onClick={() => setNoticiaLecturaModal(slideActualData)}
-                        className="bg-black/75 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/70 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
+                        className="bg-black/80 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/75 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
                       >
                         LEER NOTICIA
                       </button>
@@ -1581,7 +1582,7 @@ export default function App() {
                         type="button"
                         onClick={() => cambiarSlide(-1)}
                         aria-label="Noticia anterior"
-                        className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
+                        className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
                       >
                         ←
                       </button>
@@ -1589,7 +1590,7 @@ export default function App() {
                         type="button"
                         onClick={() => cambiarSlide(1)}
                         aria-label="Siguiente noticia"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
+                        className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
                       >
                         →
                       </button>
