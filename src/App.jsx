@@ -1942,10 +1942,10 @@ export default function App() {
         )}
 
         {pestanaActiva === 'historia' && (
-          <div className="space-y-4 max-w-2xl mx-auto">
-            <div className="bg-neutral-900/65 backdrop-blur-md border border-white/10 rounded-xl p-4 md:p-5 shadow-2xl space-y-3">
-              <div className="flex justify-between items-center border-b border-white/10 pb-2">
-                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">HISTORIA DEL EQUIPO</h2>
+          <div className="space-y-4 w-full max-w-5xl mx-auto">
+            <div className="bg-neutral-900/70 backdrop-blur-md border border-white/10 rounded-2xl p-5 sm:p-7 md:p-8 shadow-2xl space-y-4">
+              <div className="flex justify-between items-center border-b border-white/10 pb-3">
+                <h2 className="font-wrc text-2xl md:text-3xl text-[#38bdf8] tracking-wide">HISTORIA DEL EQUIPO</h2>
                 {esAdminEfectivo && !editandoConfig && (
                   <button
                     onClick={() => setEditandoConfig(true)}
@@ -1957,7 +1957,7 @@ export default function App() {
               </div>
 
               {!editandoConfig ? (
-                <div className="text-neutral-200 text-[11px] md:text-xs leading-snug font-wrc whitespace-pre-line space-y-2.5">
+                <div className="text-neutral-200 text-xs sm:text-sm leading-relaxed font-wrc whitespace-pre-line space-y-3">
                   {config.historia_texto || "HISTORIA NO DEFINIDA. PUEDES AGREGARLA DESDE EL PANEL DE ADMINISTRACIÓN."}
                 </div>
               ) : (
@@ -2015,10 +2015,10 @@ export default function App() {
                   <div className="space-y-1">
                     <p className="text-[10px] text-[#38bdf8] font-wrc">TEXTO DE LA HISTORIA:</p>
                     <textarea
-                      rows={10}
+                      rows={12}
                       value={config.historia_texto}
                       onChange={(e) => setConfig({ ...config, historia_texto: e.target.value.toUpperCase() })}
-                      className="w-full bg-neutral-950 border border-[#38bdf8]/50 rounded-xl p-3 text-[11px] text-white focus:border-[#38bdf8] outline-none font-wrc uppercase leading-snug"
+                      className="w-full bg-neutral-950 border border-[#38bdf8]/50 rounded-xl p-3 text-xs text-white focus:border-[#38bdf8] outline-none font-wrc uppercase leading-relaxed"
                     />
                   </div>
 
