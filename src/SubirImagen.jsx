@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-function comprimirImagen(file, maxAncho = 500, calidad = 0.75) {
+function comprimirImagen(file, maxAncho = 1400, calidad = 0.9) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) {
       reject(new Error('Seleccioná una imagen válida (JPG, PNG, WEBP).'));
@@ -28,6 +28,8 @@ function comprimirImagen(file, maxAncho = 500, calidad = 0.75) {
         canvas.height = alto;
 
         const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, 0, 0, ancho, alto);
 
         resolve(canvas.toDataURL('image/jpeg', calidad));
@@ -40,7 +42,7 @@ function comprimirImagen(file, maxAncho = 500, calidad = 0.75) {
   });
 }
 
-export default function SubirImagen({ onUpload, currentUrl, inicial = 'E' }) {
+export default function SubirImagen({ onUpload, currentUrl, inicial = 'E', maxAncho = 1400, calidad = 0.9 }) {
   const [subiendo, setSubiendo] = useState(false);
 
   const handleFileChange = async (e) => {
@@ -49,7 +51,7 @@ export default function SubirImagen({ onUpload, currentUrl, inicial = 'E' }) {
 
     setSubiendo(true);
     try {
-      const imagenComprimida = await comprimirImagen(file, 500, 0.75);
+      const imagenComprimida = await comprimirImagen(file, maxAncho, calidad);
       if (onUpload) {
         onUpload(imagenComprimida);
       }
@@ -87,7 +89,7 @@ export default function SubirImagen({ onUpload, currentUrl, inicial = 'E' }) {
         </div>
 
         <label className="flex-1 cursor-pointer bg-neutral-950 border border-neutral-700 hover:border-[#38bdf8] text-neutral-300 hover:text-white px-4 py-2.5 rounded-xl text-xs font-sans flex items-center justify-center gap-2 transition">
-          <span>{subiendo ? 'Comprimiendo imagen...' : '📁 Subir foto desde tu dispositivo'}</span>
+          <span>{subiendo ? 'Procesando imagen...' : '📁 Subir foto desde tu dispositivo'}</span>
           <input
             type="file"
             accept="image/*"
