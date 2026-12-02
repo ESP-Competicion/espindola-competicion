@@ -92,7 +92,7 @@ const obtenerBanderaPais = (pais) => {
   else if (p.includes('MEXICO') || p.includes('MÉXICO') || p === 'MX') codigoIso = 'mx';
   else if (p.includes('CANARIAS') || p.includes('ISLAS CANARIAS') || p === 'IC') codigoIso = 'ic';
   else if (p.includes('ESPAÑA') || p.includes('SPAIN') || p === 'ES') codigoIso = 'es';
-  else if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p === 'EEUU' || p === 'US') codigoIso = 'us';
+  else if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p.includes('EEUU') || p === 'US') codigoIso = 'us';
   else if (p.includes('ITALIA') || p === 'IT') codigoIso = 'it';
   else if (p.includes('FRANCIA') || p === 'FR') codigoIso = 'fr';
 
@@ -1263,6 +1263,9 @@ export default function App() {
   );
 
   const slideActualData = slidesActivos[slideActual] || null;
+  const textoResumenSlide = slideActualData
+    ? (slideActualData.resumen || slideActualData.contenido || '').trim()
+    : '';
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
@@ -1502,34 +1505,32 @@ export default function App() {
               )}
 
               {slidesActivos.length > 0 && slideActualData && (
-                <section className="relative w-full max-w-6xl mx-auto h-[400px] sm:h-[460px] md:h-[520px] overflow-hidden bg-transparent select-none">
+                <section
+                  className="relative w-full max-w-6xl mx-auto h-[420px] sm:h-[480px] md:h-[540px] flex items-center justify-center select-none"
+                  style={{
+                    WebkitMaskImage:
+                      'radial-gradient(ellipse 88% 84% at 50% 50%, #000 52%, rgba(0,0,0,0.72) 72%, transparent 98%)',
+                    maskImage:
+                      'radial-gradient(ellipse 88% 84% at 50% 50%, #000 52%, rgba(0,0,0,0.72) 72%, transparent 98%)'
+                  }}
+                >
                   <img
                     src={slideActualData.imagen_url || '/FondoTaller.png'}
                     alt={slideActualData.titulo}
                     className="w-full h-full object-cover object-top transition-all duration-700"
                   />
 
-                  {/* Degradado en bordes izquierdo y derecho */}
                   <div
                     className="pointer-events-none absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(90deg, #050505 0%, rgba(5,5,5,0.45) 14%, rgba(5,5,5,0) 32%, rgba(5,5,5,0) 68%, rgba(5,5,5,0.45) 86%, #050505 100%)'
+                        'radial-gradient(circle at 50% 50%, rgba(5,5,5,0.28) 0%, rgba(5,5,5,0.68) 72%, rgba(5,5,5,0.92) 100%)'
                     }}
                   />
 
-                  {/* Degradado en bordes superior e inferior + contraste central */}
-                  <div
-                    className="pointer-events-none absolute inset-0"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, #050505 0%, rgba(5,5,5,0.25) 16%, rgba(5,5,5,0.52) 55%, rgba(5,5,5,0.88) 85%, #050505 100%)'
-                    }}
-                  />
-
-                  <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
+                  <div className="relative z-10 w-full flex flex-col items-center justify-center text-center px-12 sm:px-20 py-6 space-y-2.5">
                     {slideActualData.fecha_texto && (
-                      <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/55 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
+                      <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/60 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
                         {slideActualData.fecha_texto}
                       </span>
                     )}
@@ -1538,9 +1539,9 @@ export default function App() {
                       {slideActualData.titulo}
                     </h2>
 
-                    {slideActualData.resumen && (
-                      <p className="text-neutral-200 text-xs sm:text-sm max-w-2xl line-clamp-2 normal-case font-medium drop-shadow">
-                        {slideActualData.resumen}
+                    {textoResumenSlide && (
+                      <p className="text-neutral-100 text-xs sm:text-sm max-w-2xl line-clamp-2 normal-case font-medium drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
+                        {textoResumenSlide}
                       </p>
                     )}
 
@@ -1548,7 +1549,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setNoticiaLecturaModal(slideActualData)}
-                        className="bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/60 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
+                        className="bg-black/75 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/70 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
                       >
                         LEER NOTICIA
                       </button>
@@ -1558,14 +1559,14 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => abrirEditarNoticia(slideActualData)}
-                            className="bg-neutral-900/85 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                            className="bg-neutral-900/90 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
                           >
                             EDITAR
                           </button>
                           <button
                             type="button"
                             onClick={() => handleEliminarNoticia(slideActualData.id)}
-                            className="bg-red-950/80 hover:bg-red-900/90 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                            className="bg-red-950/85 hover:bg-red-900/95 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
                           >
                             BORRAR
                           </button>
@@ -1580,7 +1581,7 @@ export default function App() {
                         type="button"
                         onClick={() => cambiarSlide(-1)}
                         aria-label="Noticia anterior"
-                        className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
                       >
                         ←
                       </button>
@@ -1588,12 +1589,12 @@ export default function App() {
                         type="button"
                         onClick={() => cambiarSlide(1)}
                         aria-label="Siguiente noticia"
-                        className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
                       >
                         →
                       </button>
 
-                      <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
                         {slidesActivos.map((item, idx) => (
                           <button
                             key={item.id || idx}
@@ -1603,7 +1604,7 @@ export default function App() {
                             className={`h-1.5 rounded-full transition-all cursor-pointer ${
                               idx === slideActual
                                 ? 'w-7 bg-[#38bdf8]'
-                                : 'w-2.5 bg-white/45 hover:bg-white/75'
+                                : 'w-2.5 bg-white/50 hover:bg-white/80'
                             }`}
                           />
                         ))}
