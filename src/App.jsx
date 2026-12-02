@@ -64,7 +64,19 @@ const normalizarUrlImagen = (img) => {
   if (!img) return '';
   if (typeof img === 'string') return img.trim();
   if (typeof img === 'object') {
-    return String(img.url || img.imagen_url || img.secure_url || img.publicUrl || '').trim();
+    const candidato =
+      img.url ||
+      img.imagen_url ||
+      img.secure_url ||
+      img.publicUrl ||
+      img.public_url ||
+      img.base64 ||
+      img.dataUrl ||
+      img.data ||
+      img.src ||
+      img.preview ||
+      '';
+    return typeof candidato === 'string' ? candidato.trim() : '';
   }
   return '';
 };
@@ -294,6 +306,14 @@ const extraerPaisEvento = (ev) => {
   return match ? match[1].trim().toUpperCase() : 'ARGENTINA';
 };
 
+const obtenerImagenEvento = (ev, mapaLocal = {}) => {
+  if (ev?.id && mapaLocal[String(ev.id)]) {
+    return mapaLocal[String(ev.id)];
+  }
+  const url = normalizarUrlImagen(ev?.imagen_url || ev?.imagen || ev?.foto || ev?.miniatura);
+  return url || '/FondoTaller.png';
+};
+
 export default function App() {
   const [usuario, setUsuario] = useState(() => leerSesionGuardada());
   const [perfil, setPerfil] = useState(null);
@@ -342,6 +362,7 @@ export default function App() {
   const [editandoConfig, setEditandoConfig] = useState(false);
 
   const [eventos, setEventos] = useState([]);
+  const [imagenesEventosLocales, setImagenesEventosLocales] = useState({});
   const [inscripciones, setInscripciones] = useState([]);
   const [eventoListaModal, setEventoListaModal] = useState(null);
   const [eventoHistorialModal, setEventoHistorialModal] = useState(null);
@@ -591,7 +612,7 @@ export default function App() {
         fecha_texto: (formNoticia.fecha_texto || '').trim().toUpperCase() || 'NOVEDAD OFICIAL',
         resumen: (formNoticia.resumen || '').trim(),
         contenido: (formNoticia.contenido || '').trim() || (formNoticia.resumen || '').trim(),
-        imagen_url: normalizarUrlImagen(formNoticia.imagen_url) || '/FondoTaller.png',
+        imagen_url: normalizarUrlImagen(formNoticia.imagen_url),
         orden: parseInt(formNoticia.orden, 10) || 0,
         activa: 1
       };
@@ -681,7 +702,21 @@ export default function App() {
       order: 'created_at.desc',
       limit: 60
     });
-    if (Array.isArray(data)) setEventos(data);
+    if (Array.isArray(data)) {
+      setEventos((prevEventos) => {
+        const mapaPrevio = new Map(prevEventos.map((item) => [String(item.id), item]));
+        return data.map((item) => {
+          const anterior = mapaPrevio.get(String(item.id));
+          const imgServidor = normalizarUrlImagen(item.imagen_url || item.imagen || item.foto || item.miniatura);
+          const imgAnterior = normalizarUrlImagen(anterior?.imagen_url);
+          return {
+            ...anterior,
+            ...item,
+            imagen_url: imgServidor || imgAnterior || ''
+          };
+        });
+      });
+    }
   }
 
   async function cargarInscripciones() {
@@ -745,7 +780,7 @@ export default function App() {
       descripcion: descripcionConPais
         ? `[PAIS:${paisElegido}] ${descripcionConPais}`
         : `[PAIS:${paisElegido}]`,
-      imagen_url: normalizarUrlImagen(nuevaCarreraOficial.imagen_url) || '/FondoTaller.png'
+      imagen_url: normalizarUrlImagen(nuevaCarreraOficial.imagen_url)
     };
 
     const { error } = await api.from('calendario_oficial').insert([payload]);
@@ -777,7 +812,7 @@ export default function App() {
       fecha: carrera.fecha || '',
       horario: (carrera.horario || '21:00 HS').toUpperCase(),
       descripcion: descripcionLimpia.toUpperCase(),
-      imagen_url: carrera.imagen_url || ''
+      imagen_url: normalizarUrlImagen(carrera.imagen_url)
     });
   };
 
@@ -798,7 +833,7 @@ export default function App() {
         fecha: formEditarCarrera.fecha,
         horario: (formEditarCarrera.horario || '21:00 HS').trim().toUpperCase(),
         descripcion: descLimpia ? `[PAIS:${paisElegido}] ${descLimpia}` : `[PAIS:${paisElegido}]`,
-        imagen_url: normalizarUrlImagen(formEditarCarrera.imagen_url) || '/FondoTaller.png'
+        imagen_url: normalizarUrlImagen(formEditarCarrera.imagen_url)
       };
 
       const { error } = await api
@@ -1078,9 +1113,11 @@ export default function App() {
     if (!nuevoEvento.titulo || !nuevoEvento.fecha) return;
 
     const paisElegido = (nuevoEvento.pais || 'ARGENTINA').trim().toUpperCase();
-    const imagenElegida = normalizarUrlImagen(nuevoEvento.imagen_url) || '/FondoTaller.png';
+    const imagenElegida = normalizarUrlImagen(nuevoEvento.imagen_url);
+    const idNuevoEvento = crypto.randomUUID();
 
     const datosInsertar = {
+      id: idNuevoEvento,
       titulo: nuevoEvento.titulo.trim().toUpperCase(),
       pais: paisElegido,
       fecha: nuevoEvento.fecha,
@@ -1096,31 +1133,37 @@ export default function App() {
     const { error } = await api.from('eventos').insert([datosInsertar]);
 
     if (error) {
-      alert(
-        'Error al guardar el evento en la base de datos: ' +
-          error.message +
-          '\n\nAsegurate de tener creadas las columnas "imagen_url" y "pais" en la tabla "eventos".'
-      );
-    } else {
-      setNuevoEvento({
-        titulo: '',
-        pais: 'ARGENTINA',
-        fecha: '',
-        horario: '',
-        categorias: '',
-        modelos_autos: '',
-        campeonato_id: '',
-        numero_fecha: 1,
-        imagen_url: ''
-      });
-      setSubVistaEventos('activos');
-      await cargarEventos();
+      alert('Error al guardar el evento en la base de datos: ' + error.message);
+      return;
     }
+
+    if (imagenElegida) {
+      setImagenesEventosLocales((prev) => ({
+        ...prev,
+        [String(idNuevoEvento)]: imagenElegida
+      }));
+    }
+
+    setEventos((prev) => [datosInsertar, ...prev]);
+    setNuevoEvento({
+      titulo: '',
+      pais: 'ARGENTINA',
+      fecha: '',
+      horario: '',
+      categorias: '',
+      modelos_autos: '',
+      campeonato_id: '',
+      numero_fecha: 1,
+      imagen_url: ''
+    });
+    setSubVistaEventos('activos');
+    await cargarEventos();
   };
 
   const abrirEditarEvento = (ev) => {
     if (!esAdminEfectivo || !ev) return;
     setEventoEditandoModal(ev);
+    const fotoActual = obtenerImagenEvento(ev, imagenesEventosLocales);
     setFormEditarEvento({
       titulo: (ev.titulo || '').toUpperCase(),
       pais: extraerPaisEvento(ev),
@@ -1130,7 +1173,7 @@ export default function App() {
       modelos_autos: (ev.modelos_autos || '').toUpperCase(),
       campeonato_id: ev.campeonato_id ? String(ev.campeonato_id) : '',
       numero_fecha: ev.numero_fecha || 1,
-      imagen_url: ev.imagen_url || ''
+      imagen_url: fotoActual === '/FondoTaller.png' ? '' : fotoActual
     });
   };
 
@@ -1143,7 +1186,7 @@ export default function App() {
     setGuardandoEdicionEvento(true);
     try {
       const paisElegido = (formEditarEvento.pais || 'ARGENTINA').trim().toUpperCase();
-      const imagenElegida = normalizarUrlImagen(formEditarEvento.imagen_url) || '/FondoTaller.png';
+      const imagenElegida = normalizarUrlImagen(formEditarEvento.imagen_url);
 
       const payloadActualizacion = {
         titulo: formEditarEvento.titulo.trim().toUpperCase(),
@@ -1163,16 +1206,21 @@ export default function App() {
         .update(payloadActualizacion);
 
       if (error) {
-        alert(
-          'Error al actualizar el evento: ' +
-            error.message +
-            '\n\nAsegurate de tener creadas las columnas "imagen_url" y "pais" en la tabla "eventos".'
-        );
+        alert('Error al actualizar el evento: ' + error.message);
         return;
       }
 
+      setImagenesEventosLocales((prev) => ({
+        ...prev,
+        [String(eventoEditandoModal.id)]: imagenElegida
+      }));
+
       setEventos((prev) =>
-        prev.map((item) => (item.id === eventoEditandoModal.id ? { ...item, ...payloadActualizacion } : item))
+        prev.map((item) =>
+          String(item.id) === String(eventoEditandoModal.id)
+            ? { ...item, ...payloadActualizacion }
+            : item
+        )
       );
       setEventoEditandoModal(null);
       await cargarEventos();
@@ -2280,7 +2328,7 @@ export default function App() {
                           <div>
                             <div className="relative h-28 sm:h-32 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
                               <img
-                                src={carrera.imagen_url || '/FondoTaller.png'}
+                                src={normalizarUrlImagen(carrera.imagen_url) || '/FondoTaller.png'}
                                 alt={carrera.titulo}
                                 className="w-full h-full object-cover"
                               />
@@ -2628,7 +2676,11 @@ export default function App() {
                   <SubirImagen
                     currentUrl={nuevoEvento.imagen_url}
                     inicial="E"
-                    onUpload={(img) => setNuevoEvento({ ...nuevoEvento, imagen_url: normalizarUrlImagen(img) })}
+                    onUpload={(img) => {
+                      const url = normalizarUrlImagen(img);
+                      console.log('SubirImagen (crear evento) devolvió:', img, '-> normalizada:', url);
+                      setNuevoEvento((prev) => ({ ...prev, imagen_url: url }));
+                    }}
                   />
                 </div>
 
@@ -2688,7 +2740,7 @@ export default function App() {
                       <div>
                         <div className="relative h-28 sm:h-32 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
                           <img
-                            src={ev.imagen_url || '/FondoTaller.png'}
+                            src={obtenerImagenEvento(ev, imagenesEventosLocales)}
                             alt={ev.titulo}
                             className="w-full h-full object-cover"
                           />
@@ -2713,7 +2765,7 @@ export default function App() {
 
                           <div className="flex items-center justify-between gap-2 text-[10px]">
                             <span className="text-neutral-300 font-wrc truncate">
-                              CAT: {ev.categorias || 'GENERAL'}{ev.modelos_autos ? ` • ${ev.modelos_autos}` : ''}
+                              CAT: {ev.categorias || 'GENERAL'}
                             </span>
                             <div className="text-right leading-none shrink-0 font-mono">
                               <span className="text-[#38bdf8] font-bold">
@@ -3504,7 +3556,11 @@ export default function App() {
                 <SubirImagen
                   currentUrl={formEditarEvento.imagen_url}
                   inicial="E"
-                  onUpload={(img) => setFormEditarEvento({ ...formEditarEvento, imagen_url: normalizarUrlImagen(img) })}
+                  onUpload={(img) => {
+                    const url = normalizarUrlImagen(img);
+                    console.log('SubirImagen (editar evento) devolvió:', img, '-> normalizada:', url);
+                    setFormEditarEvento((prev) => ({ ...prev, imagen_url: url }));
+                  }}
                 />
               </div>
 
