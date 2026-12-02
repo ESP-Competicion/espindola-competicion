@@ -4,7 +4,6 @@ import PerfilModal from './PerfilModal';
 import AuthModal from './AuthModal';
 import CambiarPasswordModal from './CambiarPasswordModal';
 import LiveTiming from './LiveTiming';
-import ResultadosRallyServer from './ResultadosRallyServer';
 import Campeonatos from './Campeonatos';
 import SubirImagen from './SubirImagen';
 import { descargarImagenSalonFama } from './exportarSalonFama';
@@ -2615,7 +2614,7 @@ export default function App() {
         )}
 
         {pestanaActiva === 'resultados' && usuario && (
-          <div className="space-y-3 w-full max-w-[1340px] mx-auto">
+          <div className="space-y-4 w-full max-w-[1340px] mx-auto">
             {eventoResultadoAbierto ? (() => {
               const evAbierto =
                 eventos.find((e) => String(e.id) === String(eventoResultadoAbierto.id)) ||
@@ -3416,25 +3415,25 @@ export default function App() {
                 </section>
               );
             })() : (
-              <>
+              <div className="w-full max-w-6xl mx-auto space-y-4">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2.5">
                   <div>
-                    <h2 className="font-wrc text-lg md:text-xl text-[#38bdf8] tracking-wide">
+                    <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
                       RESULTADOS DE EVENTOS FINALIZADOS
                     </h2>
-                    <p className="text-neutral-300 text-[10px] font-wrc">
+                    <p className="text-neutral-300 text-[11px] font-wrc">
                       SELECCIONÁ UN EVENTO FINALIZADO PARA VER SU CLASIFICACIÓN POR TRAMOS, PODIO, RÉCORDS Y SANCIONES.
                     </p>
                   </div>
                   {esAdminEfectivo && (
-                    <span className="text-[10px] font-wrc px-2.5 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8]">
+                    <span className="text-[10px] font-wrc px-3 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8]">
                       ⚙️ MODO ADMIN ACTIVO • PENALIZACIONES Y PUNTOS
                     </span>
                   )}
                 </div>
 
                 {eventosFinalizados.length === 0 ? (
-                  <div className="bg-neutral-900/60 border border-white/10 rounded-xl p-6 text-center space-y-1.5">
+                  <div className="bg-neutral-900/60 border border-white/10 rounded-xl p-8 text-center space-y-1.5">
                     <p className="font-wrc text-xs text-neutral-300">
                       NO HAY EVENTOS FINALIZADOS TODAVÍA.
                     </p>
@@ -3445,7 +3444,7 @@ export default function App() {
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {eventosFinalizados.map((ev) => {
                       const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
                       const datosEvRes = resultadosEventos[String(ev.id)];
@@ -3454,14 +3453,14 @@ export default function App() {
                       return (
                         <div
                           key={ev.id}
-                          className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
+                          className="bg-neutral-900/70 backdrop-blur-md border border-white/15 hover:border-[#38bdf8]/45 rounded-xl overflow-hidden shadow-xl flex flex-col justify-between transition"
                         >
                           <div>
-                            <div className="relative h-28 bg-neutral-950 overflow-hidden">
+                            <div className="relative h-32 bg-neutral-950 overflow-hidden">
                               <img
                                 src={obtenerImagenEvento(ev, imagenesEventosLocales)}
                                 alt={ev.titulo}
-                                className="w-full h-full object-cover opacity-80"
+                                className="w-full h-full object-cover opacity-85"
                               />
                               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
                               <div className="absolute top-2 left-2 flex flex-wrap gap-1">
@@ -3469,24 +3468,24 @@ export default function App() {
                                   FINALIZADO
                                 </span>
                                 {nombreCamp && (
-                                  <span className="bg-black/80 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
+                                  <span className="bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
                                     {nombreCamp}{ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}
                                   </span>
                                 )}
                               </div>
-                              <div className="absolute bottom-2 left-2.5 right-2.5">
-                                <h3 className="font-wrc text-sm text-white truncate">{ev.titulo}</h3>
+                              <div className="absolute bottom-2 left-3 right-3">
+                                <h3 className="font-wrc text-base text-white truncate">{ev.titulo}</h3>
                                 <p className="text-[10px] font-wrc text-sky-300">
                                   {ev.fecha} {ev.horario ? `• ${ev.horario}` : ''}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="p-2.5 space-y-1 text-[10px] font-wrc text-neutral-300">
-                              <p>
-                                <span className="text-[#38bdf8]">PAÍS:</span>{' '}
+                            <div className="p-3 space-y-1.5 text-[10px] font-wrc text-neutral-300">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[#38bdf8]">PAÍS:</span>
                                 {renderBanderaRally(extraerPaisEvento(ev))}
-                              </p>
+                              </div>
                               {ev.categorias && (
                                 <p className="truncate">
                                   <span className="text-[#38bdf8]">CATEGORÍAS:</span> {ev.categorias}
@@ -3500,11 +3499,11 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="p-2.5 pt-0 flex items-center gap-2">
+                          <div className="p-3 pt-0">
                             <button
                               type="button"
                               onClick={() => abrirVistaResultadoEvento(ev)}
-                              className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
+                              className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black py-2 rounded-lg transition cursor-pointer"
                             >
                               Ver Resultado
                             </button>
@@ -3514,22 +3513,7 @@ export default function App() {
                     })}
                   </div>
                 )}
-
-                <div className="pt-2">
-                  <ResultadosRallyServer
-                    esAdmin={esAdminEfectivo}
-                    usuario={usuario}
-                    perfil={perfil}
-                    eventos={eventos}
-                    inscripciones={inscripciones}
-                    campeonatos={campeonatosDisponibles}
-                    onPuntosEnviados={() => {
-                      cargarCampeonatosSelect();
-                      cargarEventos();
-                    }}
-                  />
-                </div>
-              </>
+              </div>
             )}
           </div>
         )}
