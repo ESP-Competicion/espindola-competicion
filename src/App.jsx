@@ -279,6 +279,12 @@ const obtenerBanderaPais = (pais) => {
   );
 };
 
+const extraerPaisEvento = (ev) => {
+  if (ev?.pais) return String(ev.pais).trim().toUpperCase();
+  const match = String(ev?.descripcion || '').match(/\[PAIS:([^\]]+)\]/i);
+  return match ? match[1].trim().toUpperCase() : 'ARGENTINA';
+};
+
 export default function App() {
   const [usuario, setUsuario] = useState(() => leerSesionGuardada());
   const [perfil, setPerfil] = useState(null);
@@ -336,12 +342,14 @@ export default function App() {
   const [eventoEditandoModal, setEventoEditandoModal] = useState(null);
   const [formEditarEvento, setFormEditarEvento] = useState({
     titulo: '',
+    pais: 'ARGENTINA',
     fecha: '',
     horario: '',
     categorias: '',
     modelos_autos: '',
     campeonato_id: '',
-    numero_fecha: 1
+    numero_fecha: 1,
+    imagen_url: ''
   });
   const [guardandoEdicionEvento, setGuardandoEdicionEvento] = useState(false);
 
@@ -389,12 +397,14 @@ export default function App() {
 
   const [nuevoEvento, setNuevoEvento] = useState({
     titulo: '',
+    pais: 'ARGENTINA',
     fecha: '',
     horario: '',
     categorias: '',
     modelos_autos: '',
     campeonato_id: '',
-    numero_fecha: 1
+    numero_fecha: 1,
+    imagen_url: ''
   });
   const [nuevoCalendario, setNuevoCalendario] = useState({
     titulo: '',
@@ -962,7 +972,7 @@ export default function App() {
   }
 
   async function verificarAdminYPerfil(user) {
-    if (!user) return;
+    if (!user) return null;
     const emailNormalizado = (user.email || '').toLowerCase().trim();
     const tienePermisoAdmin = Boolean(user.isAdmin) || ADMINS_EMAILS.includes(emailNormalizado);
 
@@ -974,8 +984,12 @@ export default function App() {
         .eq('id', user.id)
         .single()
         .select();
-      if (data) setPerfil(data);
+      if (data) {
+        setPerfil(data);
+        return data;
+      }
     }
+    return null;
   }
 
   const handleSesionConfirmada = (userObj) => {
@@ -1054,30 +1068,49 @@ export default function App() {
     e.preventDefault();
     if (!nuevoEvento.titulo || !nuevoEvento.fecha) return;
 
+    const paisElegido = (nuevoEvento.pais || 'ARGENTINA').trim().toUpperCase();
     const datosInsertar = {
-      titulo: nuevoEvento.titulo,
+      titulo: nuevoEvento.titulo.trim().toUpperCase(),
+      pais: paisElegido,
       fecha: nuevoEvento.fecha,
-      horario: nuevoEvento.horario,
-      categorias: nuevoEvento.categorias,
-      modelos_autos: nuevoEvento.modelos_autos,
+      horario: (nuevoEvento.horario || '21:00 HS').trim().toUpperCase(),
+      categorias: (nuevoEvento.categorias || '').trim().toUpperCase(),
+      modelos_autos: (nuevoEvento.modelos_autos || '').trim().toUpperCase(),
       campeonato_id: nuevoEvento.campeonato_id ? nuevoEvento.campeonato_id : null,
       numero_fecha: nuevoEvento.campeonato_id ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : null,
+      imagen_url: (nuevoEvento.imagen_url || '').trim() || '/FondoTaller.png',
       archivado: 0
     };
 
-    const { error } = await api.from('eventos').insert([datosInsertar]);
+    let { error } = await api.from('eventos').insert([datosInsertar]);
+
+    if (error && /column|pais|imagen_url/i.test(error.message || '')) {
+      const respaldoInsertar = {
+        titulo: datosInsertar.titulo,
+        fecha: datosInsertar.fecha,
+        horario: datosInsertar.horario,
+        categorias: datosInsertar.categorias,
+        modelos_autos: datosInsertar.modelos_autos,
+        campeonato_id: datosInsertar.campeonato_id,
+        numero_fecha: datosInsertar.numero_fecha,
+        archivado: 0
+      };
+      ({ error } = await api.from('eventos').insert([respaldoInsertar]));
+    }
 
     if (error) {
       alert('Error al crear evento: ' + error.message);
     } else {
       setNuevoEvento({
         titulo: '',
+        pais: 'ARGENTINA',
         fecha: '',
         horario: '',
         categorias: '',
         modelos_autos: '',
         campeonato_id: '',
-        numero_fecha: 1
+        numero_fecha: 1,
+        imagen_url: ''
       });
       setSubVistaEventos('activos');
       await cargarEventos();
@@ -1089,12 +1122,14 @@ export default function App() {
     setEventoEditandoModal(ev);
     setFormEditarEvento({
       titulo: (ev.titulo || '').toUpperCase(),
+      pais: extraerPaisEvento(ev),
       fecha: ev.fecha || '',
       horario: (ev.horario || '').toUpperCase(),
       categorias: (ev.categorias || '').toUpperCase(),
       modelos_autos: (ev.modelos_autos || '').toUpperCase(),
       campeonato_id: ev.campeonato_id ? String(ev.campeonato_id) : '',
-      numero_fecha: ev.numero_fecha || 1
+      numero_fecha: ev.numero_fecha || 1,
+      imagen_url: ev.imagen_url || ''
     });
   };
 
@@ -1106,20 +1141,39 @@ export default function App() {
 
     setGuardandoEdicionEvento(true);
     try {
+      const paisElegido = (formEditarEvento.pais || 'ARGENTINA').trim().toUpperCase();
       const payloadActualizacion = {
         titulo: formEditarEvento.titulo.trim().toUpperCase(),
+        pais: paisElegido,
         fecha: formEditarEvento.fecha,
         horario: (formEditarEvento.horario || '').trim().toUpperCase(),
         categorias: (formEditarEvento.categorias || '').trim().toUpperCase(),
         modelos_autos: (formEditarEvento.modelos_autos || '').trim().toUpperCase(),
         campeonato_id: formEditarEvento.campeonato_id ? formEditarEvento.campeonato_id : null,
-        numero_fecha: formEditarEvento.campeonato_id ? (parseInt(formEditarEvento.numero_fecha, 10) || 1) : null
+        numero_fecha: formEditarEvento.campeonato_id ? (parseInt(formEditarEvento.numero_fecha, 10) || 1) : null,
+        imagen_url: (formEditarEvento.imagen_url || '').trim() || '/FondoTaller.png'
       };
 
-      const { error } = await api
+      let { error } = await api
         .from('eventos')
         .eq('id', eventoEditandoModal.id)
         .update(payloadActualizacion);
+
+      if (error && /column|pais|imagen_url/i.test(error.message || '')) {
+        const respaldoUpdate = {
+          titulo: payloadActualizacion.titulo,
+          fecha: payloadActualizacion.fecha,
+          horario: payloadActualizacion.horario,
+          categorias: payloadActualizacion.categorias,
+          modelos_autos: payloadActualizacion.modelos_autos,
+          campeonato_id: payloadActualizacion.campeonato_id,
+          numero_fecha: payloadActualizacion.numero_fecha
+        };
+        ({ error } = await api
+          .from('eventos')
+          .eq('id', eventoEditandoModal.id)
+          .update(respaldoUpdate));
+      }
 
       if (error) {
         alert('Error al actualizar el evento: ' + error.message);
@@ -1165,23 +1219,34 @@ export default function App() {
     await cargarEventos();
   };
 
-  const abrirModalEvento = (ev) => {
+  const abrirModalEvento = async (ev) => {
     if (!exigirSesion('INICIÁ SESIÓN PARA INSCRIBIRTE AL EVENTO')) {
       return;
     }
+
+    let perfilActual = perfil;
+    if (!perfilActual && usuario) {
+      perfilActual = await verificarAdminYPerfil(usuario);
+    }
+
     const categoriasLista = ev.categorias
       ? ev.categorias.split(',').map((c) => c.trim().toUpperCase()).filter(Boolean)
       : [];
     const autosLista = ev.modelos_autos
       ? ev.modelos_autos.split(',').map((m) => m.trim().toUpperCase()).filter(Boolean)
       : [];
+
+    const nombrePerfil = (perfilActual?.nombre_piloto || usuario?.email?.split('@')[0] || '').trim().toUpperCase();
+    const paisPerfil = (perfilActual?.nacionalidad || perfilActual?.pais_origen || 'ARGENTINA').trim().toUpperCase();
+    const steamPerfil = (perfilActual?.steam_id || '').trim();
+
     setEventoModalActivo(ev);
     setFormInscripcion({
-      nombre_piloto: perfil?.nombre_piloto || usuario?.email?.split('@')[0] || '',
+      nombre_piloto: nombrePerfil,
       categoria_seleccionada: categoriasLista[0] || '',
       auto_seleccionado: autosLista[0] || '',
-      pais_origen: perfil?.nacionalidad || 'ARGENTINA',
-      steam_id: perfil?.steam_id || ''
+      pais_origen: paisPerfil,
+      steam_id: steamPerfil
     });
   };
 
@@ -1192,13 +1257,18 @@ export default function App() {
     }
     if (!eventoModalActivo || !formInscripcion.nombre_piloto.trim()) return;
     setEnviandoInscripcion(true);
+
+    const nombreFinal = (perfil?.nombre_piloto || formInscripcion.nombre_piloto).trim().toUpperCase();
+    const paisFinal = (perfil?.nacionalidad || formInscripcion.pais_origen || 'ARGENTINA').trim().toUpperCase();
+    const steamFinal = (perfil?.steam_id || formInscripcion.steam_id || '').trim();
+
     const { error } = await api.from('inscripciones').insert([{
       evento_id: eventoModalActivo.id,
-      nombre_piloto: formInscripcion.nombre_piloto.trim().toUpperCase(),
+      nombre_piloto: nombreFinal,
       categoria_seleccionada: (formInscripcion.categoria_seleccionada || 'GENERAL').trim().toUpperCase(),
       auto_seleccionado: (formInscripcion.auto_seleccionado || 'LIBRE').trim().toUpperCase(),
-      pais_origen: formInscripcion.pais_origen.trim().toUpperCase(),
-      steam_id: formInscripcion.steam_id.trim()
+      pais_origen: paisFinal,
+      steam_id: steamFinal
     }]);
     setEnviandoInscripcion(false);
     if (error) {
@@ -2443,11 +2513,11 @@ export default function App() {
         )}
 
         {pestanaActiva === 'eventos' && usuario && (
-          <div className="space-y-4 max-w-3xl mx-auto">
+          <div className="space-y-4 w-full max-w-[1360px] mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">INSCRIPCIONES Y CAMPEONATOS</h2>
-                <p className="text-neutral-300 text-[10px] md:text-[11px] font-wrc">FECHAS ACTIVAS PARA CORRER Y ARCHIVO ORDENADO POR EVENTO O CAMPEONATO.</p>
+                <p className="text-neutral-300 text-[10px] md:text-xs font-wrc">FECHAS ACTIVAS CON MINIATURA, HORA AUTOMÁTICA Y ARCHIVO ORDENADO POR CAMPEONATO.</p>
               </div>
 
               <div className="flex items-center gap-1.5 bg-neutral-900/80 p-1 rounded-xl border border-white/15">
@@ -2477,9 +2547,15 @@ export default function App() {
             </div>
 
             {esAdminEfectivo && (
-              <form onSubmit={handleCrearEvento} className="bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/30 rounded-xl p-3.5 shadow-xl space-y-2.5">
-                <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">⚙️ CREAR NUEVO EVENTO (ADMIN)</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <form onSubmit={handleCrearEvento} className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 shadow-xl space-y-2.5 max-w-5xl">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">⚙️ CREAR NUEVO EVENTO (ADMIN)</h3>
+                  <span className="text-[10px] font-wrc text-sky-200 bg-[#38bdf8]/15 border border-[#38bdf8]/30 px-2.5 py-0.5 rounded-full">
+                    BASE OFICIAL: HORA ARGENTINA (UTC-3)
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2">
                   <input
                     type="text"
                     placeholder="TÍTULO DEL EVENTO"
@@ -2488,6 +2564,18 @@ export default function App() {
                     className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                     required
                   />
+                  <select
+                    value={nuevoEvento.pais}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, pais: e.target.value })}
+                    aria-label="Bandera o país del evento"
+                    className="bg-neutral-950 border border-[#38bdf8]/40 rounded-lg px-2.5 py-1.5 text-[11px] text-[#38bdf8] font-wrc outline-none focus:border-[#38bdf8] cursor-pointer"
+                  >
+                    {PAISES_RALLY_OPCIONES.map((op) => (
+                      <option key={op.codigo} value={op.nombre} className="bg-neutral-950 text-white">
+                        🏳️ {op.nombre}
+                      </option>
+                    ))}
+                  </select>
                   <input
                     type="date"
                     value={nuevoEvento.fecha}
@@ -2502,6 +2590,19 @@ export default function App() {
                     onChange={(e) => setNuevoEvento({ ...nuevoEvento, horario: e.target.value.toUpperCase() })}
                     className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                   />
+                  <select
+                    value={nuevoEvento.campeonato_id}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, campeonato_id: e.target.value, numero_fecha: 1 })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    <option value="">SIN CAMPEONATO VINCULADO</option>
+                    {campeonatosDisponibles.map((camp) => (
+                      <option key={camp.id} value={camp.id}>{camp.nombre}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
                   <input
                     type="text"
                     placeholder="CATEGORÍAS (EJ: RC2, AYGO CUP)"
@@ -2516,17 +2617,6 @@ export default function App() {
                     onChange={(e) => setNuevoEvento({ ...nuevoEvento, modelos_autos: e.target.value.toUpperCase() })}
                     className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                   />
-                  <select
-                    value={nuevoEvento.campeonato_id}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, campeonato_id: e.target.value, numero_fecha: 1 })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                  >
-                    <option value="">SIN CAMPEONATO VINCULADO</option>
-                    {campeonatosDisponibles.map((camp) => (
-                      <option key={camp.id} value={camp.id}>{camp.nombre}</option>
-                    ))}
-                  </select>
-
                   {nuevoEvento.campeonato_id && (
                     <input
                       type="number"
@@ -2539,6 +2629,18 @@ export default function App() {
                     />
                   )}
                 </div>
+
+                <div>
+                  <label className="block text-[9px] text-neutral-300 font-wrc mb-1">
+                    MINIATURA DEL EVENTO
+                  </label>
+                  <SubirImagen
+                    currentUrl={nuevoEvento.imagen_url}
+                    inicial="E"
+                    onUpload={(img) => setNuevoEvento({ ...nuevoEvento, imagen_url: img })}
+                  />
+                </div>
+
                 <div className="flex justify-end">
                   <button
                     type="submit"
@@ -2550,7 +2652,7 @@ export default function App() {
               </form>
             )}
 
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-neutral-900/50 border border-white/10 rounded-xl px-3.5 py-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-neutral-900/50 border border-white/10 rounded-xl px-3.5 py-2 max-w-5xl">
               <span className="text-[10px] font-wrc text-neutral-300">
                 {subVistaEventos === 'activos' ? 'FECHAS DISPONIBLES PARA INSCRIBIRSE' : 'FECHAS ARCHIVADAS PARA CONSULTAR HISTORIAL'}
               </span>
@@ -2567,91 +2669,133 @@ export default function App() {
               </select>
             </div>
 
-            <div className="space-y-2.5">
-              {eventosFiltrados.length === 0 ? (
-                <div className="bg-neutral-900/50 border border-white/10 rounded-xl p-6 text-center text-neutral-400 font-wrc text-xs">
-                  {subVistaEventos === 'activos'
-                    ? 'NO HAY EVENTOS ACTIVOS EN ESTE FILTRO.'
-                    : 'NO HAY EVENTOS ARCHIVADOS EN ESTE FILTRO.'}
-                </div>
-              ) : (
-                eventosFiltrados.map((ev) => {
+            {eventosFiltrados.length === 0 ? (
+              <div className="bg-neutral-900/50 border border-white/10 rounded-xl p-6 text-center text-neutral-400 font-wrc text-xs">
+                {subVistaEventos === 'activos'
+                  ? 'NO HAY EVENTOS ACTIVOS EN ESTE FILTRO.'
+                  : 'NO HAY EVENTOS ARCHIVADOS EN ESTE FILTRO.'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {eventosFiltrados.map((ev) => {
                   const cantidadInscriptos = inscripciones.filter(
                     (ins) => String(ins.evento_id) === String(ev.id)
                   ).length;
                   const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
                   const estaArchivado = Number(ev.archivado) === 1;
+                  const infoHora = convertirHorarioDesdeArgentina(ev.fecha, ev.horario);
+                  const paisEvento = extraerPaisEvento(ev);
+                  const etiquetaInsignia = nombreCamp
+                    ? `${nombreCamp}${ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}`
+                    : 'EVENTO OFICIAL';
 
                   return (
-                    <div key={ev.id} className="bg-neutral-900/50 backdrop-blur-md border border-white/10 rounded-xl p-3.5 md:p-4 shadow-lg flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-                      <div className="space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[#38bdf8] font-wrc text-[9px] tracking-widest uppercase">{ev.fecha} • {ev.horario || 'POR CONFIRMAR'}</span>
-                          {nombreCamp && (
-                            <span className="text-[9px] font-wrc bg-[#38bdf8]/15 text-sky-200 border border-[#38bdf8]/35 px-2 py-0.5 rounded-full">
-                              🏆 {nombreCamp}{ev.numero_fecha ? ` • FECHA ${ev.numero_fecha}` : ''}
+                    <article
+                      key={ev.id}
+                      className="bg-neutral-950/90 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="relative h-28 sm:h-32 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
+                          <img
+                            src={ev.imagen_url || '/FondoTaller.png'}
+                            alt={ev.titulo}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/30" />
+                          <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap max-w-[92%]">
+                            <span className="bg-black/80 border border-white/20 text-white font-wrc text-[9px] px-2 py-0.5 rounded truncate">
+                              {etiquetaInsignia}
                             </span>
-                          )}
+                            {paisEvento && renderBanderaRally(paisEvento)}
+                          </div>
                         </div>
-                        <h3 className="font-wrc text-base md:text-lg text-white leading-tight">{ev.titulo}</h3>
-                        <p className="text-neutral-300 text-[10px] font-wrc uppercase">CATEGORÍAS: {ev.categorias || 'GENERAL'}</p>
+
+                        <div className="px-3 py-2.5 space-y-1">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <h3 className="font-wrc text-sm sm:text-base text-white leading-tight truncate">
+                              {ev.titulo}
+                            </h3>
+                            <span className="text-[10px] font-mono text-neutral-300 shrink-0">
+                              📅 {ev.fecha}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 text-[10px]">
+                            <span className="text-neutral-300 font-wrc truncate">
+                              CAT: {ev.categorias || 'GENERAL'}{ev.modelos_autos ? ` • ${ev.modelos_autos}` : ''}
+                            </span>
+                            <div className="text-right leading-none shrink-0 font-mono">
+                              <span className="text-[#38bdf8] font-bold">
+                                🕒 {infoHora.horaConvertida}
+                              </span>
+                              {!infoHora.esMismaHora && (
+                                <span className="block text-[8px] text-neutral-400 mt-0.5">
+                                  ARG: {infoHora.horaArgentina}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setEventoHistorialModal(ev)}
-                          className="bg-neutral-900/90 hover:bg-neutral-800 text-sky-200 border border-white/20 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition tracking-wider cursor-pointer uppercase"
-                        >
-                          HISTORIAL / TIEMPOS
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEventoListaModal(ev)}
-                          className="bg-neutral-900/90 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition tracking-wider cursor-pointer uppercase"
-                        >
-                          LISTA DE INSCRIPTOS ({cantidadInscriptos})
-                        </button>
+                      <div className="px-3 pb-2.5 pt-1 flex flex-wrap items-center justify-between gap-1.5">
                         {!estaArchivado && (
                           <button
                             type="button"
                             onClick={() => abrirModalEvento(ev)}
-                            className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition shadow tracking-wider cursor-pointer font-black uppercase"
+                            className="flex-1 bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black py-1 px-2.5 rounded-lg transition cursor-pointer uppercase"
                           >
                             INSCRIBIRSE
                           </button>
                         )}
+
+                        <button
+                          type="button"
+                          onClick={() => setEventoListaModal(ev)}
+                          className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-2 rounded-lg transition cursor-pointer uppercase"
+                        >
+                          VER ({cantidadInscriptos})
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setEventoHistorialModal(ev)}
+                          className="bg-neutral-900 hover:bg-neutral-800 text-sky-200 border border-white/20 font-wrc text-[9px] font-black py-1 px-2 rounded-lg transition cursor-pointer uppercase"
+                        >
+                          TIEMPOS
+                        </button>
+
                         {esAdminEfectivo && (
                           <>
                             <button
                               type="button"
                               onClick={() => abrirEditarEvento(ev)}
-                              className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/30 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                              className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/30 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-2 rounded-lg transition cursor-pointer"
                             >
                               EDITAR
                             </button>
                             <button
                               type="button"
                               onClick={() => handleToggleArchivarEvento(ev)}
-                              className="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/15 font-wrc text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                              className="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/15 font-wrc text-[9px] py-1 px-2 rounded-lg transition cursor-pointer"
                             >
                               {estaArchivado ? 'RESTAURAR' : 'ARCHIVAR'}
                             </button>
                             <button
                               type="button"
                               onClick={() => handleEliminarEvento(ev.id)}
-                              className="bg-red-600/20 hover:bg-red-600/40 text-red-400 border border-red-500/40 font-wrc text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                              className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[9px] py-1 px-2 rounded-lg transition cursor-pointer"
                             >
-                              ELIMINAR
+                              ✕
                             </button>
                           </>
                         )}
                       </div>
-                    </div>
+                    </article>
                   );
-                })
-              )}
-            </div>
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -3275,6 +3419,20 @@ export default function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Bandera / País</label>
+                  <select
+                    value={formEditarEvento.pais}
+                    onChange={(e) => setFormEditarEvento({ ...formEditarEvento, pais: e.target.value })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] cursor-pointer"
+                  >
+                    {PAISES_RALLY_OPCIONES.map((op) => (
+                      <option key={op.codigo} value={op.nombre} className="bg-neutral-950 text-white">
+                        {op.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
                   <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Fecha *</label>
                   <input
                     type="date"
@@ -3284,8 +3442,11 @@ export default function App() {
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Horario</label>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Horario (Hora Argentina)</label>
                   <input
                     type="text"
                     placeholder="EJ: 21:00 HS"
@@ -3294,9 +3455,6 @@ export default function App() {
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                 </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Categorías</label>
                   <input
@@ -3307,16 +3465,17 @@ export default function App() {
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                 </div>
-                <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Modelos de Autos</label>
-                  <input
-                    type="text"
-                    placeholder="EJ: PEUGEOT 208 RALLY4, SKODA"
-                    value={formEditarEvento.modelos_autos}
-                    onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value.toUpperCase() })}
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Modelos de Autos</label>
+                <input
+                  type="text"
+                  placeholder="EJ: PEUGEOT 208 RALLY4, SKODA"
+                  value={formEditarEvento.modelos_autos}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value.toUpperCase() })}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -3347,6 +3506,15 @@ export default function App() {
                     />
                   </div>
                 )}
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Miniatura del Evento</label>
+                <SubirImagen
+                  currentUrl={formEditarEvento.imagen_url}
+                  inicial="E"
+                  onUpload={(img) => setFormEditarEvento({ ...formEditarEvento, imagen_url: img })}
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
@@ -3827,6 +3995,7 @@ export default function App() {
                       {ins.categoria_seleccionada && <span>{ins.categoria_seleccionada}</span>}
                       {ins.auto_seleccionado && <span className="text-white">• {ins.auto_seleccionado}</span>}
                       {ins.pais_origen && <span className="text-neutral-400">• {ins.pais_origen}</span>}
+                      {ins.steam_id && <span className="text-sky-400">• ID: {ins.steam_id}</span>}
                     </div>
                   </div>
                 ))}
@@ -3864,13 +4033,18 @@ export default function App() {
 
             <form onSubmit={handleEnviarInscripcion} className="space-y-3">
               <div>
-                <label className="block text-[10px] text-neutral-300 mb-1">NOMBRE DEL PILOTO</label>
+                <label className="block text-[10px] text-neutral-300 mb-1">
+                  NOMBRE DEL PILOTO {perfil?.nombre_piloto ? '(SEGÚN TU PERFIL)' : ''}
+                </label>
                 <input
                   type="text"
                   value={formInscripcion.nombre_piloto}
+                  readOnly={Boolean(perfil?.nombre_piloto)}
                   onChange={(e) => setFormInscripcion({ ...formInscripcion, nombre_piloto: e.target.value })}
                   required
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  className={`w-full bg-neutral-950 border rounded-xl px-3 py-2 text-xs text-white outline-none ${
+                    perfil?.nombre_piloto ? 'border-[#38bdf8]/35 text-sky-200 cursor-not-allowed' : 'border-neutral-800 focus:border-[#38bdf8]'
+                  }`}
                 />
               </div>
 
@@ -3954,23 +4128,33 @@ export default function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] text-neutral-300 mb-1">PAÍS DE ORIGEN</label>
+                  <label className="block text-[10px] text-neutral-300 mb-1">
+                    PAÍS DE ORIGEN {perfil?.nacionalidad ? '(DE TU PERFIL)' : ''}
+                  </label>
                   <input
                     type="text"
                     value={formInscripcion.pais_origen}
+                    readOnly={Boolean(perfil?.nacionalidad)}
                     onChange={(e) => setFormInscripcion({ ...formInscripcion, pais_origen: e.target.value })}
                     required
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    className={`w-full bg-neutral-950 border rounded-xl px-3 py-2 text-xs text-white outline-none ${
+                      perfil?.nacionalidad ? 'border-[#38bdf8]/35 text-sky-200 cursor-not-allowed' : 'border-neutral-800 focus:border-[#38bdf8]'
+                    }`}
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] text-neutral-300 mb-1">STEAM ID 64</label>
+                  <label className="block text-[10px] text-neutral-300 mb-1">
+                    STEAM ID 64 {perfil?.steam_id ? '(DE TU PERFIL)' : ''}
+                  </label>
                   <input
                     type="text"
                     value={formInscripcion.steam_id}
+                    readOnly={Boolean(perfil?.steam_id)}
                     onChange={(e) => setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })}
                     placeholder="7656119..."
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
+                    className={`w-full bg-neutral-950 border rounded-xl px-3 py-2 text-xs font-mono outline-none ${
+                      perfil?.steam_id ? 'border-[#38bdf8]/35 text-sky-300 cursor-not-allowed' : 'border-neutral-800 text-white focus:border-[#38bdf8]'
+                    }`}
                   />
                 </div>
               </div>
