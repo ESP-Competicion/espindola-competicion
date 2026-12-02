@@ -60,6 +60,15 @@ const PAISES_RALLY_OPCIONES = [
   { codigo: 'US', nombre: 'ESTADOS UNIDOS' }
 ];
 
+const normalizarUrlImagen = (img) => {
+  if (!img) return '';
+  if (typeof img === 'string') return img.trim();
+  if (typeof img === 'object') {
+    return String(img.url || img.imagen_url || img.secure_url || img.publicUrl || '').trim();
+  }
+  return '';
+};
+
 const extraerHoraMinutos = (horarioTexto) => {
   if (!horarioTexto) return null;
   const limpio = String(horarioTexto).trim().toUpperCase();
@@ -582,7 +591,7 @@ export default function App() {
         fecha_texto: (formNoticia.fecha_texto || '').trim().toUpperCase() || 'NOVEDAD OFICIAL',
         resumen: (formNoticia.resumen || '').trim(),
         contenido: (formNoticia.contenido || '').trim() || (formNoticia.resumen || '').trim(),
-        imagen_url: (formNoticia.imagen_url || '').trim() || '/FondoTaller.png',
+        imagen_url: normalizarUrlImagen(formNoticia.imagen_url) || '/FondoTaller.png',
         orden: parseInt(formNoticia.orden, 10) || 0,
         activa: 1
       };
@@ -736,7 +745,7 @@ export default function App() {
       descripcion: descripcionConPais
         ? `[PAIS:${paisElegido}] ${descripcionConPais}`
         : `[PAIS:${paisElegido}]`,
-      imagen_url: (nuevaCarreraOficial.imagen_url || '').trim() || '/FondoTaller.png'
+      imagen_url: normalizarUrlImagen(nuevaCarreraOficial.imagen_url) || '/FondoTaller.png'
     };
 
     const { error } = await api.from('calendario_oficial').insert([payload]);
@@ -789,7 +798,7 @@ export default function App() {
         fecha: formEditarCarrera.fecha,
         horario: (formEditarCarrera.horario || '21:00 HS').trim().toUpperCase(),
         descripcion: descLimpia ? `[PAIS:${paisElegido}] ${descLimpia}` : `[PAIS:${paisElegido}]`,
-        imagen_url: (formEditarCarrera.imagen_url || '').trim() || '/FondoTaller.png'
+        imagen_url: normalizarUrlImagen(formEditarCarrera.imagen_url) || '/FondoTaller.png'
       };
 
       const { error } = await api
@@ -915,7 +924,7 @@ export default function App() {
     try {
       const nombreLimpio = (formMiembroAdmin.nombre_piloto || '').trim();
       const emailLimpio = (formMiembroAdmin.email || '').trim().toLowerCase();
-      const fotoLimpia = (formMiembroAdmin.avatar_url || '').trim() || null;
+      const fotoLimpia = normalizarUrlImagen(formMiembroAdmin.avatar_url) || null;
       const esOficialNum = Number(formMiembroAdmin.es_oficial) === 1 ? 1 : 0;
       const equipoIngresado = (formMiembroAdmin.equipo || '').trim().toUpperCase();
       const equipoFinal = esOficialNum === 1
@@ -1069,6 +1078,8 @@ export default function App() {
     if (!nuevoEvento.titulo || !nuevoEvento.fecha) return;
 
     const paisElegido = (nuevoEvento.pais || 'ARGENTINA').trim().toUpperCase();
+    const imagenElegida = normalizarUrlImagen(nuevoEvento.imagen_url) || '/FondoTaller.png';
+
     const datosInsertar = {
       titulo: nuevoEvento.titulo.trim().toUpperCase(),
       pais: paisElegido,
@@ -1078,28 +1089,18 @@ export default function App() {
       modelos_autos: (nuevoEvento.modelos_autos || '').trim().toUpperCase(),
       campeonato_id: nuevoEvento.campeonato_id ? nuevoEvento.campeonato_id : null,
       numero_fecha: nuevoEvento.campeonato_id ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : null,
-      imagen_url: (nuevoEvento.imagen_url || '').trim() || '/FondoTaller.png',
+      imagen_url: imagenElegida,
       archivado: 0
     };
 
-    let { error } = await api.from('eventos').insert([datosInsertar]);
-
-    if (error && /column|pais|imagen_url/i.test(error.message || '')) {
-      const respaldoInsertar = {
-        titulo: datosInsertar.titulo,
-        fecha: datosInsertar.fecha,
-        horario: datosInsertar.horario,
-        categorias: datosInsertar.categorias,
-        modelos_autos: datosInsertar.modelos_autos,
-        campeonato_id: datosInsertar.campeonato_id,
-        numero_fecha: datosInsertar.numero_fecha,
-        archivado: 0
-      };
-      ({ error } = await api.from('eventos').insert([respaldoInsertar]));
-    }
+    const { error } = await api.from('eventos').insert([datosInsertar]);
 
     if (error) {
-      alert('Error al crear evento: ' + error.message);
+      alert(
+        'Error al guardar el evento en la base de datos: ' +
+          error.message +
+          '\n\nAsegurate de tener creadas las columnas "imagen_url" y "pais" en la tabla "eventos".'
+      );
     } else {
       setNuevoEvento({
         titulo: '',
@@ -1142,6 +1143,8 @@ export default function App() {
     setGuardandoEdicionEvento(true);
     try {
       const paisElegido = (formEditarEvento.pais || 'ARGENTINA').trim().toUpperCase();
+      const imagenElegida = normalizarUrlImagen(formEditarEvento.imagen_url) || '/FondoTaller.png';
+
       const payloadActualizacion = {
         titulo: formEditarEvento.titulo.trim().toUpperCase(),
         pais: paisElegido,
@@ -1151,32 +1154,20 @@ export default function App() {
         modelos_autos: (formEditarEvento.modelos_autos || '').trim().toUpperCase(),
         campeonato_id: formEditarEvento.campeonato_id ? formEditarEvento.campeonato_id : null,
         numero_fecha: formEditarEvento.campeonato_id ? (parseInt(formEditarEvento.numero_fecha, 10) || 1) : null,
-        imagen_url: (formEditarEvento.imagen_url || '').trim() || '/FondoTaller.png'
+        imagen_url: imagenElegida
       };
 
-      let { error } = await api
+      const { error } = await api
         .from('eventos')
         .eq('id', eventoEditandoModal.id)
         .update(payloadActualizacion);
 
-      if (error && /column|pais|imagen_url/i.test(error.message || '')) {
-        const respaldoUpdate = {
-          titulo: payloadActualizacion.titulo,
-          fecha: payloadActualizacion.fecha,
-          horario: payloadActualizacion.horario,
-          categorias: payloadActualizacion.categorias,
-          modelos_autos: payloadActualizacion.modelos_autos,
-          campeonato_id: payloadActualizacion.campeonato_id,
-          numero_fecha: payloadActualizacion.numero_fecha
-        };
-        ({ error } = await api
-          .from('eventos')
-          .eq('id', eventoEditandoModal.id)
-          .update(respaldoUpdate));
-      }
-
       if (error) {
-        alert('Error al actualizar el evento: ' + error.message);
+        alert(
+          'Error al actualizar el evento: ' +
+            error.message +
+            '\n\nAsegurate de tener creadas las columnas "imagen_url" y "pais" en la tabla "eventos".'
+        );
         return;
       }
 
@@ -1374,7 +1365,7 @@ export default function App() {
     if (!nuevoPilotoFama.nombre.trim()) return;
 
     const nombreLimpio = nuevoPilotoFama.nombre.trim().toUpperCase();
-    const fotoIngresada = (nuevoPilotoFama.foto || '').trim();
+    const fotoIngresada = normalizarUrlImagen(nuevoPilotoFama.foto);
     const miembroMatch = miembros.find(
       (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreLimpio
     );
@@ -2244,7 +2235,7 @@ export default function App() {
                         currentUrl={nuevaCarreraOficial.imagen_url}
                         inicial="R"
                         onUpload={(img) =>
-                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, imagen_url: img })
+                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, imagen_url: normalizarUrlImagen(img) })
                         }
                       />
                     </div>
@@ -2637,7 +2628,7 @@ export default function App() {
                   <SubirImagen
                     currentUrl={nuevoEvento.imagen_url}
                     inicial="E"
-                    onUpload={(img) => setNuevoEvento({ ...nuevoEvento, imagen_url: img })}
+                    onUpload={(img) => setNuevoEvento({ ...nuevoEvento, imagen_url: normalizarUrlImagen(img) })}
                   />
                 </div>
 
@@ -2893,7 +2884,7 @@ export default function App() {
                 <SubirImagen
                   currentUrl={nuevoPilotoFama.foto}
                   inicial={(nuevoPilotoFama.nombre || 'E').charAt(0).toUpperCase()}
-                  onUpload={(base64) => setNuevoPilotoFama({ ...nuevoPilotoFama, foto: base64 })}
+                  onUpload={(base64) => setNuevoPilotoFama({ ...nuevoPilotoFama, foto: normalizarUrlImagen(base64) })}
                 />
                 <div className="flex justify-end gap-2">
                   {editandoId !== null && (
@@ -3361,7 +3352,7 @@ export default function App() {
                 <SubirImagen
                   currentUrl={formEditarCarrera.imagen_url}
                   inicial="R"
-                  onUpload={(img) => setFormEditarCarrera({ ...formEditarCarrera, imagen_url: img })}
+                  onUpload={(img) => setFormEditarCarrera({ ...formEditarCarrera, imagen_url: normalizarUrlImagen(img) })}
                 />
               </div>
 
@@ -3513,7 +3504,7 @@ export default function App() {
                 <SubirImagen
                   currentUrl={formEditarEvento.imagen_url}
                   inicial="E"
-                  onUpload={(img) => setFormEditarEvento({ ...formEditarEvento, imagen_url: img })}
+                  onUpload={(img) => setFormEditarEvento({ ...formEditarEvento, imagen_url: normalizarUrlImagen(img) })}
                 />
               </div>
 
@@ -3743,7 +3734,7 @@ export default function App() {
                 <SubirImagen
                   currentUrl={formNoticia.imagen_url}
                   inicial="N"
-                  onUpload={(img) => setFormNoticia({ ...formNoticia, imagen_url: img })}
+                  onUpload={(img) => setFormNoticia({ ...formNoticia, imagen_url: normalizarUrlImagen(img) })}
                 />
               </div>
 
@@ -3906,7 +3897,7 @@ export default function App() {
                 <SubirImagen
                   currentUrl={formMiembroAdmin.avatar_url}
                   inicial={(formMiembroAdmin.nombre_piloto || 'E').charAt(0).toUpperCase()}
-                  onUpload={(base64) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: base64 })}
+                  onUpload={(base64) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: normalizarUrlImagen(base64) })}
                 />
               </div>
 
