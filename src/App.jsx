@@ -2463,7 +2463,7 @@ export default function App() {
 
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-4 py-4 min-h-[82vh] flex-1 w-full flex flex-col justify-between">
+      <main className="relative z-10 max-w-[1360px] mx-auto px-4 py-4 min-h-[82vh] flex-1 w-full flex flex-col justify-between">
 
         {pestanaActiva === 'inicio' && (
           <div className="flex-1 flex flex-col justify-center min-h-[calc(100vh-92px)] space-y-4">
@@ -2615,7 +2615,7 @@ export default function App() {
         )}
 
         {pestanaActiva === 'resultados' && usuario && (
-          <div className="space-y-3 w-full max-w-6xl mx-auto">
+          <div className="space-y-3 w-full max-w-[1340px] mx-auto">
             {eventoResultadoAbierto ? (() => {
               const evAbierto =
                 eventos.find((e) => String(e.id) === String(eventoResultadoAbierto.id)) ||
@@ -2804,10 +2804,10 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
-                    <div className="lg:col-span-5 space-y-3">
-                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/90 p-2.5 shadow-lg">
-                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+                    <div className="lg:col-span-4 space-y-2.5">
+                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/90 p-2 shadow-lg">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-1.5">
                           {[
                             { id: 'pilotos', label: 'PILOTOS' },
                             { id: 'podio', label: 'PODIO' },
@@ -2820,7 +2820,7 @@ export default function App() {
                                 key={btn.id}
                                 type="button"
                                 onClick={() => setSeccionIzquierdaResultado(btn.id)}
-                                className={`font-wrc text-[11px] font-black py-2 px-2 rounded-lg border transition cursor-pointer text-center ${
+                                className={`font-wrc text-[11px] font-black py-1.5 px-2 rounded-lg border transition cursor-pointer text-center ${
                                   activo
                                     ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8] shadow-md shadow-[#38bdf8]/20'
                                     : 'bg-neutral-950/85 text-white border-white/15 hover:border-[#38bdf8]/50 hover:text-[#38bdf8]'
@@ -2833,12 +2833,12 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/95 p-3.5 shadow-xl max-h-[540px] overflow-y-auto scroll-sutil-panel">
+                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/95 p-3 shadow-xl max-h-[500px] overflow-y-auto scroll-sutil-panel">
                         {seccionIzquierdaResultado === 'pilotos' && (
-                          <div className="space-y-2.5">
-                            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                              <h3 className="font-wrc text-xs sm:text-sm text-[#38bdf8]">
-                                PILOTOS ANOTADOS EN EL EVENTO
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                              <h3 className="font-wrc text-xs text-[#38bdf8]">
+                                PILOTOS ANOTADOS
                               </h3>
                               <span className="font-wrc text-[10px] text-neutral-400">
                                 {todosClasificadosOrdenados.length} PILOTOS
@@ -2850,23 +2850,23 @@ export default function App() {
                                 NO HAY PILOTOS REGISTRADOS EN ESTE EVENTO.
                               </p>
                             ) : (
-                              <div className="space-y-2">
+                              <div className="space-y-1.5">
                                 {todosClasificadosOrdenados.map((pil) => (
                                   <div
                                     key={pil.id}
-                                    className="bg-neutral-950/80 border border-white/10 rounded-lg p-2.5 flex items-center justify-between gap-2.5"
+                                    className="bg-neutral-950/80 border border-white/10 rounded-lg p-2 flex items-center justify-between gap-2"
                                   >
-                                    <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="flex items-center gap-2 min-w-0">
                                       <img
                                         src={pil.foto || FOTO_DEFAULT_FAMA}
                                         alt={pil.piloto}
-                                        className="w-10 h-10 rounded-full object-cover border border-[#38bdf8]/50 bg-neutral-900 shrink-0"
+                                        className="w-8 h-8 rounded-full object-cover border border-[#38bdf8]/50 bg-neutral-900 shrink-0"
                                       />
-                                      <div className="min-w-0 leading-tight space-y-1">
-                                        <p className="font-wrc text-xs sm:text-sm text-white truncate">
+                                      <div className="min-w-0 leading-tight space-y-0.5">
+                                        <p className="font-wrc text-xs text-white truncate">
                                           {pil.piloto}
                                         </p>
-                                        <div className="flex flex-wrap items-center gap-1.5">
+                                        <div className="flex flex-wrap items-center gap-1">
                                           {renderBanderaRally(pil.pais || 'ARGENTINA')}
                                           <span className="text-[9px] font-wrc text-sky-300 bg-sky-500/10 border border-sky-400/25 px-1.5 py-0.5 rounded">
                                             {pil.categoria || 'GENERAL'}
@@ -2874,7 +2874,7 @@ export default function App() {
                                         </div>
                                       </div>
                                     </div>
-                                    <span className="text-[10px] font-wrc text-neutral-400 shrink-0 text-right">
+                                    <span className="text-[9px] font-wrc text-neutral-400 truncate max-w-[85px] text-right">
                                       {pil.auto || 'RALLY CAR'}
                                     </span>
                                   </div>
@@ -2885,9 +2885,9 @@ export default function App() {
                         )}
 
                         {seccionIzquierdaResultado === 'podio' && (
-                          <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                              <h3 className="font-wrc text-xs sm:text-sm text-[#38bdf8]">
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                              <h3 className="font-wrc text-xs text-[#38bdf8]">
                                 PODIOS TOP 3 POR CATEGORÍA
                               </h3>
                               <span className="font-wrc text-[10px] text-neutral-400">
@@ -2905,46 +2905,46 @@ export default function App() {
 
                               const top3 = pilotosPodioCat.slice(0, 3);
                               const escalones = [
-                                { idx: 1, puestoTexto: '2º', etiqueta: '2º PUESTO', altura: 'h-16', borde: 'border-slate-300/40' },
-                                { idx: 0, puestoTexto: '1º', etiqueta: '1º PUESTO', altura: 'h-24', borde: 'border-[#38bdf8]' },
-                                { idx: 2, puestoTexto: '3º', etiqueta: '3º PUESTO', altura: 'h-12', borde: 'border-amber-500/40' }
+                                { idx: 1, puestoTexto: '2º', etiqueta: '2º PUESTO', altura: 'h-14', borde: 'border-slate-300/40' },
+                                { idx: 0, puestoTexto: '1º', etiqueta: '1º PUESTO', altura: 'h-20', borde: 'border-[#38bdf8]' },
+                                { idx: 2, puestoTexto: '3º', etiqueta: '3º PUESTO', altura: 'h-11', borde: 'border-amber-500/40' }
                               ];
 
                               return (
                                 <div
                                   key={cat}
-                                  className="rounded-xl border border-white/10 bg-neutral-950/75 p-3 space-y-2.5"
+                                  className="rounded-xl border border-white/10 bg-neutral-950/75 p-2.5 space-y-2"
                                 >
                                   <div className="flex items-center justify-between">
-                                    <span className="font-wrc text-xs text-[#38bdf8]">{cat}</span>
+                                    <span className="font-wrc text-[11px] text-[#38bdf8]">{cat}</span>
                                     <span className="font-wrc text-[9px] text-neutral-400">
                                       {pilotosPodioCat.length > 0
-                                        ? `${Math.min(3, pilotosPodioCat.length)} DE 3 EN PODIO`
-                                        : 'PODIO VACÍO'}
+                                        ? `${Math.min(3, pilotosPodioCat.length)} DE 3`
+                                        : 'VACÍO'}
                                     </span>
                                   </div>
 
-                                  <div className="grid grid-cols-3 gap-2 items-end pt-1">
+                                  <div className="grid grid-cols-3 gap-1.5 items-end pt-0.5">
                                     {escalones.map(({ idx, puestoTexto, etiqueta, altura, borde }) => {
                                       const pil = top3[idx];
                                       return (
                                         <div key={etiqueta} className="flex flex-col items-center text-center">
                                           {pil ? (
-                                            <div className="mb-1.5 flex flex-col items-center space-y-1 w-full">
+                                            <div className="mb-1 flex flex-col items-center space-y-0.5 w-full">
                                               <img
                                                 src={pil.foto || FOTO_DEFAULT_FAMA}
                                                 alt={pil.piloto}
-                                                className="w-10 h-10 rounded-full object-cover border border-[#38bdf8]/60 bg-neutral-900"
+                                                className="w-8 h-8 rounded-full object-cover border border-[#38bdf8]/60 bg-neutral-900"
                                               />
-                                              <p className="font-wrc text-[10px] text-white truncate w-full px-0.5">
+                                              <p className="font-wrc text-[9px] text-white truncate w-full px-0.5">
                                                 {pil.piloto}
                                               </p>
-                                              <div className="scale-90">
+                                              <div className="scale-[0.82]">
                                                 {renderBanderaRally(pil.pais || 'ARGENTINA')}
                                               </div>
                                             </div>
                                           ) : (
-                                            <div className="mb-1.5 flex flex-col items-center justify-center h-[74px] w-full rounded-lg border border-dashed border-white/10 bg-black/30">
+                                            <div className="mb-1 flex flex-col items-center justify-center h-[62px] w-full rounded-lg border border-dashed border-white/10 bg-black/30">
                                               <span className="font-wrc text-[9px] text-neutral-500">
                                                 VACÍO
                                               </span>
@@ -2954,10 +2954,10 @@ export default function App() {
                                           <div
                                             className={`w-full ${altura} rounded-t-lg border-t border-x ${borde} bg-gradient-to-b from-[#38bdf8]/20 to-neutral-900 flex flex-col items-center justify-center px-1`}
                                           >
-                                            <span className="font-wrc text-sm text-white leading-none">
+                                            <span className="font-wrc text-xs text-white leading-none">
                                               {puestoTexto}
                                             </span>
-                                            <span className="font-wrc text-[8px] text-neutral-300 mt-0.5">
+                                            <span className="font-wrc text-[8px] text-neutral-300 mt-0.5 truncate max-w-full">
                                               {pil ? formatearTiempoRally(pil.tiempoTotalSeg) : 'SIN PILOTO'}
                                             </span>
                                           </div>
@@ -2972,9 +2972,9 @@ export default function App() {
                         )}
 
                         {seccionIzquierdaResultado === 'sanciones' && (
-                          <div className="space-y-2.5">
-                            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                              <h3 className="font-wrc text-xs sm:text-sm text-amber-300">
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                              <h3 className="font-wrc text-xs text-amber-300">
                                 SANCIONES Y PENALIZACIONES
                               </h3>
                               <span className="font-wrc text-[10px] text-neutral-400">
@@ -2983,25 +2983,25 @@ export default function App() {
                             </div>
 
                             {(datosRes.sanciones || []).length === 0 ? (
-                              <div className="rounded-lg border border-dashed border-white/15 bg-neutral-950/50 p-6 text-center text-xs text-neutral-400">
+                              <div className="rounded-lg border border-dashed border-white/15 bg-neutral-950/50 p-5 text-center text-xs text-neutral-400">
                                 No se aplicaron sanciones en este evento.
                               </div>
                             ) : (
-                              <div className="space-y-2">
+                              <div className="space-y-1.5">
                                 {(datosRes.sanciones || []).map((sanc) => (
                                   <div
                                     key={sanc.id}
-                                    className="rounded-lg border border-red-500/35 bg-red-950/25 p-2.5 space-y-1"
+                                    className="rounded-lg border border-red-500/35 bg-red-950/25 p-2 space-y-0.5"
                                   >
                                     <div className="flex items-center justify-between gap-2">
                                       <span className="font-wrc text-xs text-white">
                                         {sanc.piloto}
                                       </span>
-                                      <span className="font-mono text-[11px] font-bold text-red-300">
+                                      <span className="font-mono text-[10px] font-bold text-red-300">
                                         +{sanc.segundos}s
                                       </span>
                                     </div>
-                                    <p className="font-wrc text-[10px] text-[#38bdf8]">
+                                    <p className="font-wrc text-[9px] text-[#38bdf8]">
                                       TRAMO: {sanc.tramo || 'GENERAL'}
                                     </p>
                                     <p className="text-[11px] text-red-100/90">
@@ -3015,37 +3015,37 @@ export default function App() {
                         )}
 
                         {seccionIzquierdaResultado === 'records' && (
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                              <h3 className="font-wrc text-xs sm:text-sm text-emerald-400">
-                                RÉCORDS Y SCRATCHS DEL EVENTO
+                          <div className="space-y-2.5">
+                            <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                              <h3 className="font-wrc text-xs text-emerald-400">
+                                RÉCORDS Y SCRATCHS
                               </h3>
                               <span className="font-wrc text-[10px] text-neutral-400">
                                 {tramosLabels.length} TRAMOS
                               </span>
                             </div>
 
-                            <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2.5 space-y-1.5">
-                              <p className="font-wrc text-[10px] text-emerald-300">
-                                PILOTO CON MÁS TRAMOS GANADOS
+                            <div className="rounded-lg border border-emerald-400/30 bg-emerald-500/10 p-2 space-y-1">
+                              <p className="font-wrc text-[9px] text-emerald-300">
+                                MÁS TRAMOS GANADOS
                               </p>
                               {rankingMasTramos.length > 0 ? (
-                                <div className="space-y-1.5">
+                                <div className="space-y-1">
                                   {rankingMasTramos.map((item, idx) => (
                                     <div
                                       key={item.piloto}
-                                      className="flex items-center justify-between gap-2 bg-black/40 rounded px-2.5 py-1.5"
+                                      className="flex items-center justify-between gap-1.5 bg-black/40 rounded px-2 py-1"
                                     >
-                                      <div className="flex items-center gap-2 min-w-0">
-                                        <span className="font-wrc text-xs text-emerald-300">
+                                      <div className="flex items-center gap-1.5 min-w-0">
+                                        <span className="font-wrc text-[11px] text-emerald-300">
                                           #{idx + 1}
                                         </span>
-                                        <span className="font-wrc text-xs text-white truncate">
+                                        <span className="font-wrc text-[11px] text-white truncate">
                                           {item.piloto}
                                         </span>
                                       </div>
-                                      <span className="font-wrc text-[10px] text-emerald-300 shrink-0">
-                                        {item.tramosGanados.length} TRAMOS ({item.tramosGanados.join(', ')})
+                                      <span className="font-wrc text-[9px] text-emerald-300 shrink-0">
+                                        {item.tramosGanados.length}T ({item.tramosGanados.join(', ')})
                                       </span>
                                     </div>
                                   ))}
@@ -3055,25 +3055,25 @@ export default function App() {
                               )}
                             </div>
 
-                            <div className="space-y-1.5">
-                              <p className="font-wrc text-[10px] text-[#38bdf8]">
+                            <div className="space-y-1">
+                              <p className="font-wrc text-[9px] text-[#38bdf8]">
                                 SCRATCHS POR TRAMO ({filtroCategoriaResultado})
                               </p>
                               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                                 {scratchPorIndiceTramo.map((rec, idx) => (
                                   <div
                                     key={rec?.tramo || idx}
-                                    className="rounded border border-white/10 bg-neutral-950/80 px-2.5 py-1.5 flex items-center justify-between gap-2"
+                                    className="rounded border border-white/10 bg-neutral-950/80 px-2 py-1 flex items-center justify-between gap-1.5"
                                   >
                                     <div className="min-w-0 leading-tight">
-                                      <span className="font-wrc text-[9px] text-neutral-400 block">
+                                      <span className="font-wrc text-[8px] text-neutral-400 block">
                                         {rec?.tramo || `TRAMO ${idx + 1}`}
                                       </span>
-                                      <span className="font-wrc text-[11px] text-white truncate block">
+                                      <span className="font-wrc text-[10px] text-white truncate block">
                                         {rec?.piloto || 'SIN REGISTRO'}
                                       </span>
                                     </div>
-                                    <span className="font-mono text-[10px] font-bold text-emerald-400 shrink-0">
+                                    <span className="font-mono text-[9px] font-bold text-emerald-400 shrink-0">
                                       {rec ? formatearTiempoRally(rec.seg ?? rec.tiempoSeg) : '--:--.---'}
                                     </span>
                                   </div>
@@ -3082,8 +3082,8 @@ export default function App() {
                             </div>
 
                             {scratchPorCategoria.length > 0 && (
-                              <div className="space-y-2 pt-1">
-                                <p className="font-wrc text-[10px] text-sky-300">
+                              <div className="space-y-1.5 pt-0.5">
+                                <p className="font-wrc text-[9px] text-sky-300">
                                   SCRATCHS POR CATEGORÍA
                                 </p>
                                 {scratchPorCategoria.map((grupo) => (
@@ -3100,7 +3100,7 @@ export default function App() {
                                       grupo.tramos.map((tr) => (
                                         <div
                                           key={`${grupo.categoria}-${tr.tramo}`}
-                                          className="flex items-center justify-between text-[10px] font-mono text-neutral-200"
+                                          className="flex items-center justify-between text-[9px] font-mono text-neutral-200"
                                         >
                                           <span className="font-wrc text-neutral-400">{tr.tramo}:</span>
                                           <span className="font-wrc text-white truncate mx-1">{tr.piloto}</span>
@@ -3119,7 +3119,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="lg:col-span-7 space-y-3">
+                    <div className="lg:col-span-8 space-y-3">
                       <div className="rounded-xl border border-[#38bdf8]/40 bg-[#0d1420]/95 overflow-hidden shadow-xl">
                         <div className="px-4 py-2.5 bg-white/[0.04] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 relative">
                           <div>
@@ -3168,22 +3168,22 @@ export default function App() {
                         </div>
 
                         <div className="overflow-x-auto scroll-sutil-panel">
-                          <table className="w-full min-w-[700px] text-left border-collapse text-[11px]">
+                          <table className="w-full text-left border-collapse text-[11px]">
                             <thead>
                               <tr className="border-b border-white/10 text-[10px] font-wrc text-neutral-400 bg-black/45">
-                                <th className="py-2 px-2.5">POS</th>
-                                <th className="py-2 px-2.5">PILOTO</th>
-                                <th className="py-2 px-2">CAT.</th>
-                                <th className="py-2 px-2">AUTO</th>
+                                <th className="py-2 px-2">POS</th>
+                                <th className="py-2 px-2">PILOTO</th>
+                                <th className="py-2 px-1.5">CAT.</th>
+                                <th className="py-2 px-1.5">AUTO</th>
                                 {tramosLabels.map((tr, idx) => (
-                                  <th key={tr} className="py-2 px-2 text-right font-mono text-sky-300">
+                                  <th key={tr} className="py-2 px-1.5 text-right font-mono text-sky-300">
                                     T{idx + 1}
                                   </th>
                                 ))}
-                                <th className="py-2 px-2 text-right">PEN.</th>
-                                <th className="py-2 px-2.5 text-right text-[#38bdf8]">TOTAL GENERAL</th>
-                                <th className="py-2 px-2.5 text-right">DIF 1º</th>
-                                {esAdminEfectivo && <th className="py-2 px-2.5 text-right">ADMIN</th>}
+                                <th className="py-2 px-1.5 text-right">PEN.</th>
+                                <th className="py-2 px-2 text-right text-[#38bdf8]">TOTAL GENERAL</th>
+                                <th className="py-2 px-2 text-right">DIF 1º</th>
+                                {esAdminEfectivo && <th className="py-2 px-2 text-right">ADMIN</th>}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-white/[0.07]">
@@ -3203,10 +3203,10 @@ export default function App() {
 
                                   return (
                                     <tr key={fila.id || idx} className="hover:bg-white/[0.04] transition">
-                                      <td className="py-2 px-2.5 font-mono text-[11px] font-black text-[#38bdf8]">
+                                      <td className="py-2 px-2 font-mono text-[11px] font-black text-[#38bdf8]">
                                         #{idx + 1}
                                       </td>
-                                      <td className="py-2 px-2.5">
+                                      <td className="py-2 px-2">
                                         <div className="flex items-center gap-1.5">
                                           <img
                                             src={fila.foto || FOTO_DEFAULT_FAMA}
@@ -3218,10 +3218,10 @@ export default function App() {
                                           </span>
                                         </div>
                                       </td>
-                                      <td className="whitespace-nowrap py-2 px-2 text-[10px] font-wrc text-neutral-300">
+                                      <td className="whitespace-nowrap py-2 px-1.5 text-[10px] font-wrc text-neutral-300">
                                         {fila.categoria || 'GENERAL'}
                                       </td>
-                                      <td className="whitespace-nowrap py-2 px-2 text-[10px] text-neutral-300">
+                                      <td className="whitespace-nowrap py-2 px-1.5 text-[10px] text-neutral-300">
                                         {fila.auto || '-'}
                                       </td>
                                       {tramosLabels.map((tr, tIdx) => {
@@ -3236,7 +3236,7 @@ export default function App() {
                                         return (
                                           <td
                                             key={tr}
-                                            className={`whitespace-nowrap py-2 px-2 text-right font-mono text-[10px] ${
+                                            className={`whitespace-nowrap py-2 px-1.5 text-right font-mono text-[10px] ${
                                               esScratch
                                                 ? 'bg-emerald-400/10 font-extrabold text-emerald-400'
                                                 : 'text-neutral-300'
@@ -3263,21 +3263,21 @@ export default function App() {
                                           </td>
                                         );
                                       })}
-                                      <td className="whitespace-nowrap py-2 px-2 text-right font-mono text-[10px]">
+                                      <td className="whitespace-nowrap py-2 px-1.5 text-right font-mono text-[10px]">
                                         {penSeg > 0 ? (
                                           <span className="text-red-400 font-bold">+{penSeg}s</span>
                                         ) : (
                                           <span className="text-neutral-500">0s</span>
                                         )}
                                       </td>
-                                      <td className="whitespace-nowrap py-2 px-2.5 text-right font-mono text-[11px] font-black text-[#38bdf8]">
+                                      <td className="whitespace-nowrap py-2 px-2 text-right font-mono text-[11px] font-black text-[#38bdf8]">
                                         {formatearTiempoRally(fila.tiempoTotalSeg)}
                                       </td>
-                                      <td className="whitespace-nowrap py-2 px-2.5 text-right font-mono text-[10px] text-neutral-400">
+                                      <td className="whitespace-nowrap py-2 px-2 text-right font-mono text-[10px] text-neutral-400">
                                         {idx === 0 ? '-' : `+${difPrimero.toFixed(3)}s`}
                                       </td>
                                       {esAdminEfectivo && (
-                                        <td className="whitespace-nowrap py-2 px-2.5 text-right">
+                                        <td className="whitespace-nowrap py-2 px-2 text-right">
                                           <div className="inline-flex items-center gap-1">
                                             <button
                                               type="button"
