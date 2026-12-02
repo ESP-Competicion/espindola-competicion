@@ -13,6 +13,19 @@ const fotosRally = [
   '/FondoTaller.png'
 ];
 
+const NOTICIAS_INICIALES = [
+  {
+    id: 'noticia-demo-1',
+    fecha_texto: 'NOVEDAD DEL EQUIPO',
+    titulo: 'NUEVA INDUMENTARIA OFICIAL DE ESPÍNDOLA COMPETICIÓN',
+    resumen: 'Conocé el nuevo diseño de buzos, remeras y liveries para la temporada.',
+    contenido:
+      'Presentamos la nueva línea de indumentaria y estética oficial de Espíndola Competición. Diseñada para representar al equipo en cada fecha del campeonato y en cada tramo de rally.',
+    imagen_url: '/FondoTaller.png',
+    orden: 1
+  }
+];
+
 const ADMINS_EMAILS = [
   'leosimracingok@gmail.com',
   'lucashutter6@gmail.com'
@@ -135,6 +148,22 @@ export default function App() {
   const [menuPrincipalAbierto, setMenuPrincipalAbierto] = useState(false);
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false);
 
+  // --- Estado de Noticias y Carrusel en Inicio ---
+  const [noticias, setNoticias] = useState([]);
+  const [slideActual, setSlideActual] = useState(0);
+  const [noticiaLecturaModal, setNoticiaLecturaModal] = useState(null);
+  const [mostrarFormNoticia, setMostrarFormNoticia] = useState(false);
+  const [editandoNoticiaId, setEditandoNoticiaId] = useState(null);
+  const [guardandoNoticia, setGuardandoNoticia] = useState(false);
+  const [formNoticia, setFormNoticia] = useState({
+    titulo: '',
+    fecha_texto: '',
+    resumen: '',
+    contenido: '',
+    imagen_url: '',
+    orden: 0
+  });
+
   const [config, setConfig] = useState(() => ({
     instagram: 'https://instagram.com',
     discord: 'https://discord.gg',
@@ -213,6 +242,8 @@ export default function App() {
 
   const totalCampeonatosEquipo = hallFama.reduce((acc, piloto) => acc + (parseInt(piloto.campeonatos, 10) || 0), 0);
 
+  const slidesActivos = noticias.length > 0 ? noticias : NOTICIAS_INICIALES;
+
   useEffect(() => {
     const intervaloFondo = setInterval(() => {
       setFondoActual((prev) => (prev + 1) % fotosRally.length);
@@ -222,10 +253,27 @@ export default function App() {
 
   useEffect(() => {
     cargarConfiguracion();
+    cargarNoticias();
     if (usuario) {
       verificarAdminYPerfil(usuario);
     }
   }, []);
+
+  useEffect(() => {
+    if (pestanaActiva !== 'inicio' || slidesActivos.length <= 1 || noticiaLecturaModal || mostrarFormNoticia) {
+      return;
+    }
+    const timer = setInterval(() => {
+      setSlideActual((prev) => (prev + 1) % slidesActivos.length);
+    }, 6500);
+    return () => clearInterval(timer);
+  }, [pestanaActiva, slidesActivos.length, noticiaLecturaModal, mostrarFormNoticia]);
+
+  useEffect(() => {
+    if (slideActual >= slidesActivos.length) {
+      setSlideActual(0);
+    }
+  }, [slidesActivos.length, slideActual]);
 
   useEffect(() => {
     if (!avisoSesion) return;
@@ -255,7 +303,9 @@ export default function App() {
       return;
     }
 
-    if (pestanaActiva === 'eventos') {
+    if (pestanaActiva === 'inicio') {
+      cargarNoticias();
+    } else if (pestanaActiva === 'eventos') {
       cargarEventos();
       cargarInscripciones();
       cargarCampeonatosSelect();
@@ -278,6 +328,103 @@ export default function App() {
       return false;
     }
     return true;
+  };
+
+  async function cargarNoticias() {
+    const { data, error } = await api.from('noticias').select({
+      order: 'orden.asc',
+      limit: 20
+    });
+    if (!error && Array.isArray(data)) {
+      setNoticias(data);
+    }
+  }
+
+  const abrirNuevaNoticia = () => {
+    setEditandoNoticiaId(null);
+    const hoyStr = new Date().toLocaleDateString('es-AR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).toUpperCase();
+    setFormNoticia({
+      titulo: '',
+      fecha_texto: hoyStr,
+      resumen: '',
+      contenido: '',
+      imagen_url: '',
+      orden: noticias.length + 1
+    });
+    setMostrarFormNoticia(true);
+  };
+
+  const abrirEditarNoticia = (item) => {
+    setEditandoNoticiaId(item.id);
+    setFormNoticia({
+      titulo: item.titulo || '',
+      fecha_texto: item.fecha_texto || '',
+      resumen: item.resumen || '',
+      contenido: item.contenido || '',
+      imagen_url: item.imagen_url || '',
+      orden: item.orden ?? 0
+    });
+    setMostrarFormNoticia(true);
+  };
+
+  const handleGuardarNoticia = async (e) => {
+    e.preventDefault();
+    if (!esAdminEfectivo || !formNoticia.titulo.trim()) return;
+
+    setGuardandoNoticia(true);
+    try {
+      const payload = {
+        titulo: formNoticia.titulo.trim().toUpperCase(),
+        fecha_texto: (formNoticia.fecha_texto || '').trim().toUpperCase() || 'NOVEDAD OFICIAL',
+        resumen: (formNoticia.resumen || '').trim(),
+        contenido: (formNoticia.contenido || '').trim() || (formNoticia.resumen || '').trim(),
+        imagen_url: (formNoticia.imagen_url || '').trim() || '/FondoTaller.png',
+        orden: parseInt(formNoticia.orden, 10) || 0
+      };
+
+      const { error } = editandoNoticiaId
+        ? await api.from('noticias').eq('id', editandoNoticiaId).update(payload)
+        : await api.from('noticias').insert([{
+            id: crypto.randomUUID(),
+            ...payload,
+            created_at: new Date().toISOString()
+          }]);
+
+      if (error) {
+        alert('Error al guardar noticia: ' + error.message);
+        return;
+      }
+
+      setMostrarFormNoticia(false);
+      setEditandoNoticiaId(null);
+      await cargarNoticias();
+      setSlideActual(0);
+    } finally {
+      setGuardandoNoticia(false);
+    }
+  };
+
+  const handleEliminarNoticia = async (id) => {
+    if (!esAdminEfectivo) return;
+    if (!confirm('¿Eliminar esta noticia del carrusel?')) return;
+    const { error } = await api.from('noticias').eq('id', id).delete();
+    if (error) {
+      alert('Error al eliminar noticia: ' + error.message);
+      return;
+    }
+    if (noticiaLecturaModal?.id === id) {
+      setNoticiaLecturaModal(null);
+    }
+    await cargarNoticias();
+  };
+
+  const cambiarSlide = (dir) => {
+    if (slidesActivos.length <= 1) return;
+    setSlideActual((prev) => (prev + dir + slidesActivos.length) % slidesActivos.length);
   };
 
   async function cargarConfiguracion(forzar = false) {
@@ -954,6 +1101,8 @@ export default function App() {
     );
   };
 
+  const slideActualData = slidesActivos[slideActual] || NOTICIAS_INICIALES[0];
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
 
@@ -1158,16 +1307,16 @@ export default function App() {
 
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-4 py-6 flex-1 w-full">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 py-5 flex-1 w-full">
 
         {pestanaActiva === 'inicio' && (
-          <div className="min-h-[55vh] flex flex-col items-center justify-center">
-            <div className="max-w-xl mx-auto text-center space-y-3 py-6">
+          <div className="space-y-6">
+            <div className="text-center space-y-2 pt-1">
               <span className="inline-block bg-[#38bdf8]/20 text-[#38bdf8] font-wrc text-[11px] tracking-widest px-3 py-1 rounded-full border border-[#38bdf8]/40 uppercase backdrop-blur-md shadow-md">
                 {config.inicio_badge || DEFAULT_INICIO_BADGE} {esAdminEfectivo && '• MODO ADMIN'}
               </span>
 
-              <h1 className="font-wrc text-3xl md:text-5xl font-black tracking-tight text-white uppercase drop-shadow-[0_3px_15px_rgba(0,0,0,0.95)]">
+              <h1 className="font-wrc text-2xl md:text-4xl font-black tracking-tight text-white uppercase drop-shadow-[0_3px_15px_rgba(0,0,0,0.95)]">
                 {tienePalabraGloria ? (
                   <>
                     {partesGloria[0]}
@@ -1179,6 +1328,113 @@ export default function App() {
                 )}
               </h1>
             </div>
+
+            {esAdminEfectivo && (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={abrirNuevaNoticia}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                >
+                  + PUBLICAR NOTICIA EN CARRUSEL
+                </button>
+              </div>
+            )}
+
+            {/* Carrusel de Noticias Principal */}
+            <section className="relative w-full h-[380px] sm:h-[440px] md:h-[480px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
+              <div
+                className="absolute inset-0 bg-cover bg-center transition-all duration-700"
+                style={{
+                  backgroundImage: `url(${slideActualData.imagen_url || '/FondoTaller.png'})`
+                }}
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/35" />
+
+              <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
+                {slideActualData.fecha_texto && (
+                  <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/55 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
+                    {slideActualData.fecha_texto}
+                  </span>
+                )}
+
+                <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-3xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
+                  {slideActualData.titulo}
+                </h2>
+
+                {slideActualData.resumen && (
+                  <p className="text-neutral-200 text-xs sm:text-sm max-w-xl line-clamp-2 normal-case font-medium drop-shadow">
+                    {slideActualData.resumen}
+                  </p>
+                )}
+
+                <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setNoticiaLecturaModal(slideActualData)}
+                    className="bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/60 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
+                  >
+                    LEER NOTICIA
+                  </button>
+
+                  {esAdminEfectivo && noticias.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => abrirEditarNoticia(slideActualData)}
+                        className="bg-neutral-900/85 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                      >
+                        EDITAR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleEliminarNoticia(slideActualData.id)}
+                        className="bg-red-950/80 hover:bg-red-900/90 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                      >
+                        BORRAR
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {slidesActivos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => cambiarSlide(-1)}
+                    aria-label="Noticia anterior"
+                    className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => cambiarSlide(1)}
+                    aria-label="Siguiente noticia"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                  >
+                    →
+                  </button>
+
+                  <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                    {slidesActivos.map((item, idx) => (
+                      <button
+                        key={item.id || idx}
+                        type="button"
+                        onClick={() => setSlideActual(idx)}
+                        aria-label={`Ir a noticia ${idx + 1}`}
+                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                          idx === slideActual
+                            ? 'w-7 bg-[#38bdf8]'
+                            : 'w-2.5 bg-white/45 hover:bg-white/75'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
           </div>
         )}
 
@@ -2104,6 +2360,179 @@ export default function App() {
           )}
         </div>
       </footer>
+
+      {/* Modal Leer Noticia */}
+      {noticiaLecturaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto normal-case">
+            {noticiaLecturaModal.imagen_url && (
+              <div className="w-full h-56 sm:h-64 bg-neutral-950 overflow-hidden border-b border-white/10">
+                <img
+                  src={noticiaLecturaModal.imagen_url}
+                  alt={noticiaLecturaModal.titulo}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+            <div className="p-6 space-y-3">
+              <div className="flex justify-between items-start gap-3">
+                <div>
+                  <span className="text-[11px] font-wrc text-[#38bdf8] uppercase tracking-widest">
+                    {noticiaLecturaModal.fecha_texto || 'NOVEDAD OFICIAL'}
+                  </span>
+                  <h3 className="font-wrc text-2xl sm:text-3xl text-white leading-tight mt-0.5">
+                    {noticiaLecturaModal.titulo}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setNoticiaLecturaModal(null)}
+                  className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {noticiaLecturaModal.resumen && (
+                <p className="text-sm font-semibold text-sky-200">
+                  {noticiaLecturaModal.resumen}
+                </p>
+              )}
+
+              <p className="text-sm text-neutral-200 leading-relaxed whitespace-pre-line">
+                {noticiaLecturaModal.contenido || noticiaLecturaModal.resumen}
+              </p>
+
+              <div className="flex justify-end pt-3 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setNoticiaLecturaModal(null)}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  CERRAR
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Crear / Editar Noticia (Admin) */}
+      {mostrarFormNoticia && esAdminEfectivo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto normal-case">
+            <div className="flex justify-between items-center border-b border-white/10 pb-2.5">
+              <h3 className="font-wrc text-xl text-[#38bdf8]">
+                {editandoNoticiaId ? 'EDITAR NOTICIA' : 'NUEVA NOTICIA DEL CARRUSEL'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMostrarFormNoticia(false)}
+                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleGuardarNoticia} className="space-y-3">
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">
+                  Título Principal *
+                </label>
+                <input
+                  type="text"
+                  placeholder="EJ: PILOTO CAMPEÓN DEL TORNEO"
+                  value={formNoticia.titulo}
+                  onChange={(e) => setFormNoticia({ ...formNoticia, titulo: e.target.value })}
+                  required
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">
+                    Fecha / Etiqueta Superior
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="EJ: 2 DE DICIEMBRE DE 2026"
+                    value={formNoticia.fecha_texto}
+                    onChange={(e) => setFormNoticia({ ...formNoticia, fecha_texto: e.target.value })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">
+                    Orden (1 primero)
+                  </label>
+                  <input
+                    type="number"
+                    value={formNoticia.orden}
+                    onChange={(e) => setFormNoticia({ ...formNoticia, orden: e.target.value })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">
+                  Resumen Corto
+                </label>
+                <input
+                  type="text"
+                  placeholder="Bajada breve que aparece debajo del título"
+                  value={formNoticia.resumen}
+                  onChange={(e) => setFormNoticia({ ...formNoticia, resumen: e.target.value })}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">
+                  Nota Completa (Al tocar "LEER NOTICIA")
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="Escribí acá todos los detalles de la consagración, nueva indumentaria o anuncio..."
+                  value={formNoticia.contenido}
+                  onChange={(e) => setFormNoticia({ ...formNoticia, contenido: e.target.value })}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">
+                  Imagen de Fondo
+                </label>
+                <SubirImagen
+                  currentUrl={formNoticia.imagen_url}
+                  inicial="N"
+                  onUpload={(img) => setFormNoticia({ ...formNoticia, imagen_url: img })}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setMostrarFormNoticia(false)}
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoNoticia}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-5 py-2 rounded-xl cursor-pointer"
+                >
+                  {guardandoNoticia ? 'Guardando...' : 'Publicar'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {miembroSeleccionadoAdmin && esAdminEfectivo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
