@@ -38,21 +38,11 @@ const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
-const ZONA_HORARIA_STORAGE_KEY = 'esp_zona_horaria_piloto';
 
 const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
 const DEFAULT_INICIO_TITULO = '';
 const DEFAULT_FOOTER_TEXTO =
   'Temporada Oficial 2027 • 10 años de Espíndola Competición construyendo competencia, tramos de rally y comunidad.';
-
-const ZONAS_HORARIAS_EQUIPO = [
-  { id: 'AUTO', label: 'AUTO (TU UBICACIÓN)', tz: null },
-  { id: 'AR', label: 'ARGENTINA (UTC-3)', tz: 'America/Argentina/Buenos_Aires' },
-  { id: 'PE', label: 'PERÚ (UTC-5)', tz: 'America/Lima' },
-  { id: 'IC', label: 'ISLAS CANARIAS', tz: 'Atlantic/Canary' },
-  { id: 'ES', label: 'ESPAÑA PENINSULAR', tz: 'Europe/Madrid' },
-  { id: 'BR', label: 'BRASIL (BRASÍLIA)', tz: 'America/Sao_Paulo' }
-];
 
 const PAISES_RALLY_OPCIONES = [
   { codigo: 'ES', nombre: 'ESPAÑA' },
@@ -110,31 +100,18 @@ const obtenerOffsetMinutosEnZona = (dateObj, timeZone) => {
   }
 };
 
-const formatearDiferenciaHoras = (diffMinutos) => {
-  if (diffMinutos === null || Number.isNaN(diffMinutos) || diffMinutos === 0) return '0 HS';
-  const signo = diffMinutos > 0 ? '+' : '-';
-  const absMin = Math.abs(diffMinutos);
-  const h = Math.floor(absMin / 60);
-  const m = absMin % 60;
-  return m === 0 ? `${signo}${h} HS` : `${signo}${h}H ${m}M`;
-};
-
-const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto, zonaDestinoId) => {
+const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto) => {
   const textoOriginal = (horarioTexto || '21:00 HS').trim().toUpperCase();
   const hm = extraerHoraMinutos(textoOriginal);
   if (!hm) {
     return {
       horaConvertida: textoOriginal,
       horaArgentina: textoOriginal,
-      etiquetaZona: 'ARG',
-      diferenciaTexto: '0 HS',
       esMismaHora: true
     };
   }
 
   const zonaDetectada = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Argentina/Buenos_Aires';
-  const zonaSeleccionadaObj = ZONAS_HORARIAS_EQUIPO.find((z) => z.id === zonaDestinoId);
-  const zonaDestino = zonaSeleccionadaObj?.tz || zonaDetectada;
   const zonaArgentina = 'America/Argentina/Buenos_Aires';
 
   const [yStr, mStr, dStr] = (fechaStr || '').split('-');
@@ -148,13 +125,13 @@ const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto, zonaDestinoId) =
     Date.UTC(anio, mes, dia, hm.horas, hm.minutos, 0) - offsetArgMin * 60000
   );
 
-  const offsetDestinoMin = obtenerOffsetMinutosEnZona(instanteRealUtc, zonaDestino);
+  const offsetDestinoMin = obtenerOffsetMinutosEnZona(instanteRealUtc, zonaDetectada);
   const diffMinutos = offsetDestinoMin !== null ? offsetDestinoMin - offsetArgMin : 0;
 
   let horaFormateada = textoOriginal;
   try {
     horaFormateada = new Intl.DateTimeFormat('es-AR', {
-      timeZone: zonaDestino,
+      timeZone: zonaDetectada,
       hour: '2-digit',
       minute: '2-digit',
       hour12: false
@@ -167,16 +144,10 @@ const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto, zonaDestinoId) =
   }
 
   const horaArgFormateada = `${String(hm.horas).padStart(2, '0')}:${String(hm.minutos).padStart(2, '0')}`;
-  const etiquetaZona =
-    zonaDestinoId && zonaDestinoId !== 'AUTO'
-      ? zonaDestinoId
-      : zonaDestino.split('/').pop()?.replace('_', ' ').toUpperCase() || 'LOCAL';
 
   return {
     horaConvertida: `${horaFormateada} HS`,
     horaArgentina: `${horaArgFormateada} HS`,
-    etiquetaZona,
-    diferenciaTexto: formatearDiferenciaHoras(diffMinutos),
     esMismaHora: diffMinutos === 0
   };
 };
@@ -210,14 +181,6 @@ const leerSesionGuardada = () => {
     return raw ? JSON.parse(raw) : null;
   } catch {
     return null;
-  }
-};
-
-const leerZonaHorariaGuardada = () => {
-  try {
-    return localStorage.getItem(ZONA_HORARIA_STORAGE_KEY) || 'AUTO';
-  } catch {
-    return 'AUTO';
   }
 };
 
@@ -350,10 +313,20 @@ export default function App() {
   const [guardandoEdicionEvento, setGuardandoEdicionEvento] = useState(false);
 
   const [subVistaCalendario, setSubVistaCalendario] = useState('oficial');
-  const [zonaHorariaPiloto, setZonaHorariaPiloto] = useState(() => leerZonaHorariaGuardada());
   const [carrerasOficiales, setCarrerasOficiales] = useState([]);
   const [participacionesOficiales, setParticipacionesOficiales] = useState([]);
   const [carreraParticipantesModal, setCarreraParticipantesModal] = useState(null);
+  const [carreraEditandoModal, setCarreraEditandoModal] = useState(null);
+  const [formEditarCarrera, setFormEditarCarrera] = useState({
+    titulo: '',
+    subtitulo: '',
+    pais: 'ESPAÑA',
+    fecha: '',
+    horario: '',
+    descripcion: '',
+    imagen_url: ''
+  });
+  const [guardandoEdicionCarrera, setGuardandoEdicionCarrera] = useState(false);
   const [nuevaCarreraOficial, setNuevaCarreraOficial] = useState({
     titulo: '',
     subtitulo: '',
@@ -424,14 +397,6 @@ export default function App() {
   const totalCampeonatosEquipo = hallFama.reduce((acc, piloto) => acc + (parseInt(piloto.campeonatos, 10) || 0), 0);
 
   const slidesActivos = noticias.filter((n) => Number(n.activa ?? 1) === 1);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ZONA_HORARIA_STORAGE_KEY, zonaHorariaPiloto);
-    } catch {
-      // ignorar si storage no está disponible
-    }
-  }, [zonaHorariaPiloto]);
 
   useEffect(() => {
     const intervaloFondo = setInterval(() => {
@@ -704,6 +669,14 @@ export default function App() {
     }
   }
 
+  const extraerPaisYDescripcionCarrera = (carrera) => {
+    const rawDesc = String(carrera?.descripcion || '');
+    const match = rawDesc.match(/\[PAIS:([^\]]+)\]\s*/i);
+    const pais = match ? match[1].trim().toUpperCase() : (carrera?.pais ? String(carrera.pais).toUpperCase() : 'ESPAÑA');
+    const descripcionLimpia = match ? rawDesc.replace(match[0], '').trim() : rawDesc.trim();
+    return { pais, descripcionLimpia };
+  };
+
   const handleCrearCarreraOficial = async (e) => {
     e.preventDefault();
     if (!esAdminEfectivo || !nuevaCarreraOficial.titulo.trim() || !nuevaCarreraOficial.fecha) return;
@@ -741,12 +714,59 @@ export default function App() {
     await cargarCalendarioOficial();
   };
 
-  const extraerPaisYDescripcionCarrera = (carrera) => {
-    const rawDesc = String(carrera?.descripcion || '');
-    const match = rawDesc.match(/\[PAIS:([^\]]+)\]\s*/i);
-    const pais = match ? match[1].trim().toUpperCase() : (carrera?.pais ? String(carrera.pais).toUpperCase() : '');
-    const descripcionLimpia = match ? rawDesc.replace(match[0], '').trim() : rawDesc.trim();
-    return { pais, descripcionLimpia };
+  const abrirEditarCarreraOficial = (carrera) => {
+    if (!esAdminEfectivo || !carrera) return;
+    const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
+    setCarreraEditandoModal(carrera);
+    setFormEditarCarrera({
+      titulo: (carrera.titulo || '').toUpperCase(),
+      subtitulo: (carrera.subtitulo || 'RALLY OFICIAL').toUpperCase(),
+      pais: pais || 'ESPAÑA',
+      fecha: carrera.fecha || '',
+      horario: (carrera.horario || '21:00 HS').toUpperCase(),
+      descripcion: descripcionLimpia.toUpperCase(),
+      imagen_url: carrera.imagen_url || ''
+    });
+  };
+
+  const handleGuardarEdicionCarreraOficial = async (e) => {
+    e.preventDefault();
+    if (!esAdminEfectivo || !carreraEditandoModal?.id || !formEditarCarrera.titulo.trim() || !formEditarCarrera.fecha) {
+      return;
+    }
+
+    setGuardandoEdicionCarrera(true);
+    try {
+      const paisElegido = (formEditarCarrera.pais || 'ESPAÑA').trim().toUpperCase();
+      const descLimpia = (formEditarCarrera.descripcion || '').trim().toUpperCase();
+
+      const payloadActualizacion = {
+        titulo: formEditarCarrera.titulo.trim().toUpperCase(),
+        subtitulo: (formEditarCarrera.subtitulo || 'RALLY OFICIAL').trim().toUpperCase(),
+        fecha: formEditarCarrera.fecha,
+        horario: (formEditarCarrera.horario || '21:00 HS').trim().toUpperCase(),
+        descripcion: descLimpia ? `[PAIS:${paisElegido}] ${descLimpia}` : `[PAIS:${paisElegido}]`,
+        imagen_url: (formEditarCarrera.imagen_url || '').trim() || '/FondoTaller.png'
+      };
+
+      const { error } = await api
+        .from('calendario_oficial')
+        .eq('id', carreraEditandoModal.id)
+        .update(payloadActualizacion);
+
+      if (error) {
+        alert('Error al actualizar carrera oficial: ' + error.message);
+        return;
+      }
+
+      setCarrerasOficiales((prev) =>
+        prev.map((item) => (item.id === carreraEditandoModal.id ? { ...item, ...payloadActualizacion } : item))
+      );
+      setCarreraEditandoModal(null);
+      await cargarCalendarioOficial();
+    } finally {
+      setGuardandoEdicionCarrera(false);
+    }
   };
 
   const handleEliminarCarreraOficial = async (id) => {
@@ -1995,51 +2015,34 @@ export default function App() {
                 </h2>
                 <p className="text-neutral-300 text-[10px] md:text-xs font-wrc">
                   {subVistaCalendario === 'oficial'
-                    ? 'CARGÁS EN HORA ARGENTINA Y SE ADAPTA AUTOMÁTICAMENTE A PERÚ, CANARIAS, ESPAÑA, BRASIL Y CADA REGIÓN.'
+                    ? 'CARGÁS EN HORA ARGENTINA Y CADA PILOTO VE LA HORA AUTOMÁTICA DE SU UBICACIÓN.'
                     : 'NAVEGA POR LOS MESES DEL 2027 EN ADELANTE PARA CUMPLEAÑOS Y FECHAS IMPORTANTES.'}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {subVistaCalendario === 'oficial' && (
-                  <select
-                    value={zonaHorariaPiloto}
-                    onChange={(e) => setZonaHorariaPiloto(e.target.value)}
-                    aria-label="Seleccionar región de horario"
-                    className="bg-neutral-900/90 border border-[#38bdf8]/45 text-[#38bdf8] font-wrc text-[10px] md:text-[11px] px-3 py-1.5 rounded-xl outline-none cursor-pointer"
-                  >
-                    {ZONAS_HORARIAS_EQUIPO.map((z) => (
-                      <option key={z.id} value={z.id} className="bg-neutral-950 text-white">
-                        🕒 {z.label}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                <div className="flex items-center gap-1 bg-neutral-900/85 p-1 rounded-xl border border-white/15">
-                  <button
-                    type="button"
-                    onClick={() => setSubVistaCalendario('oficial')}
-                    className={`px-3 py-1 rounded-lg font-wrc text-[10px] tracking-wider transition cursor-pointer ${
-                      subVistaCalendario === 'oficial'
-                        ? 'bg-[#38bdf8] text-slate-950 font-black'
-                        : 'text-neutral-300 hover:text-white'
-                    }`}
-                  >
-                    🏁 CALENDARIO OFICIAL ({carrerasOficiales.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSubVistaCalendario('mensual')}
-                    className={`px-3 py-1 rounded-lg font-wrc text-[10px] tracking-wider transition cursor-pointer ${
-                      subVistaCalendario === 'mensual'
-                        ? 'bg-[#38bdf8] text-slate-950 font-black'
-                        : 'text-neutral-300 hover:text-white'
-                    }`}
-                  >
-                    📅 VISTA MENSUAL
-                  </button>
-                </div>
+              <div className="flex items-center gap-1 bg-neutral-900/85 p-1 rounded-xl border border-white/15">
+                <button
+                  type="button"
+                  onClick={() => setSubVistaCalendario('oficial')}
+                  className={`px-3 py-1 rounded-lg font-wrc text-[10px] tracking-wider transition cursor-pointer ${
+                    subVistaCalendario === 'oficial'
+                      ? 'bg-[#38bdf8] text-slate-950 font-black'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
+                >
+                  🏁 CALENDARIO OFICIAL ({carrerasOficiales.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubVistaCalendario('mensual')}
+                  className={`px-3 py-1 rounded-lg font-wrc text-[10px] tracking-wider transition cursor-pointer ${
+                    subVistaCalendario === 'mensual'
+                      ? 'bg-[#38bdf8] text-slate-950 font-black'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
+                >
+                  📅 VISTA MENSUAL
+                </button>
               </div>
             </div>
 
@@ -2164,8 +2167,7 @@ export default function App() {
                       );
                       const infoHora = convertirHorarioDesdeArgentina(
                         carrera.fecha,
-                        carrera.horario,
-                        zonaHorariaPiloto
+                        carrera.horario
                       );
                       const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
 
@@ -2230,6 +2232,13 @@ export default function App() {
 
                             {esAdminEfectivo && (
                               <>
+                                <button
+                                  type="button"
+                                  onClick={() => abrirEditarCarreraOficial(carrera)}
+                                  className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/30 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-1.5 rounded-lg transition cursor-pointer"
+                                >
+                                  EDITAR
+                                </button>
                                 <button
                                   type="button"
                                   onClick={() => setCarreraParticipantesModal(carrera)}
@@ -3069,6 +3078,126 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {carreraEditandoModal && esAdminEfectivo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto normal-case">
+            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+              <div>
+                <span className="text-[10px] text-[#38bdf8] font-bold uppercase">EDITAR CARRERA OFICIAL (ADMIN)</span>
+                <h3 className="font-wrc text-xl text-white uppercase">
+                  {carreraEditandoModal.titulo || 'CARRERA'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCarreraEditandoModal(null)}
+                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleGuardarEdicionCarreraOficial} className="space-y-3">
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Título *</label>
+                <input
+                  type="text"
+                  value={formEditarCarrera.titulo}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, titulo: e.target.value.toUpperCase() })}
+                  required
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Campeonato / Rally</label>
+                  <input
+                    type="text"
+                    value={formEditarCarrera.subtitulo}
+                    onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, subtitulo: e.target.value.toUpperCase() })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Bandera / País</label>
+                  <select
+                    value={formEditarCarrera.pais}
+                    onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, pais: e.target.value })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] cursor-pointer"
+                  >
+                    {PAISES_RALLY_OPCIONES.map((op) => (
+                      <option key={op.codigo} value={op.nombre} className="bg-neutral-950 text-white">
+                        {op.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Fecha *</label>
+                  <input
+                    type="date"
+                    value={formEditarCarrera.fecha}
+                    onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, fecha: e.target.value })}
+                    required
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Hora Argentina (UTC-3)</label>
+                  <input
+                    type="text"
+                    placeholder="EJ: 11:30"
+                    value={formEditarCarrera.horario}
+                    onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, horario: e.target.value.toUpperCase() })}
+                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Descripción / Tramo / Detalles</label>
+                <input
+                  type="text"
+                  value={formEditarCarrera.descripcion}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, descripcion: e.target.value.toUpperCase() })}
+                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Miniatura de la Carrera</label>
+                <SubirImagen
+                  currentUrl={formEditarCarrera.imagen_url}
+                  inicial="R"
+                  onUpload={(img) => setFormEditarCarrera({ ...formEditarCarrera, imagen_url: img })}
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setCarreraEditandoModal(null)}
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoEdicionCarrera}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-5 py-2 rounded-xl cursor-pointer"
+                >
+                  {guardandoEdicionCarrera ? 'Guardando...' : 'Guardar Cambios'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {eventoEditandoModal && esAdminEfectivo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
