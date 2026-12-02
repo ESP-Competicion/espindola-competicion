@@ -1502,14 +1502,13 @@ export default function App() {
               )}
 
               {slidesActivos.length > 0 && slideActualData && (
-                <section className="relative w-full h-[360px] sm:h-[420px] md:h-[460px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
-                  <div
-                    className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-                    style={{
-                      backgroundImage: `url(${slideActualData.imagen_url || '/FondoTaller.png'})`
-                    }}
+                <section className="relative w-full max-w-5xl mx-auto h-[340px] sm:h-[390px] md:h-[420px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
+                  <img
+                    src={slideActualData.imagen_url || '/FondoTaller.png'}
+                    alt={slideActualData.titulo}
+                    className="absolute inset-0 w-full h-full object-cover object-top transition-all duration-700"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/35" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/30" />
 
                   <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
                     {slideActualData.fecha_texto && (
