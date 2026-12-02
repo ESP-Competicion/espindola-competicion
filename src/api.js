@@ -242,7 +242,7 @@ export const api = {
       });
       return { data, error: null };
     } catch (error) {
-      return { data: null, error };
+      return { data, error: null };
     }
   },
 
@@ -256,5 +256,50 @@ export const api = {
     } catch (error) {
       return { data: [], error };
     }
+  }
+};
+
+export const db = {
+  async select(table, params = {}) {
+    const qb = new QueryBuilder(table);
+    if (params && typeof params === 'object') {
+      const { order, limit, ...rest } = params;
+      if (order) qb.order(order);
+      if (limit) qb.limit(limit);
+      const { data, error } = await qb.select(rest);
+      if (error) throw error;
+      return data;
+    }
+    const { data, error } = await qb.select();
+    if (error) throw error;
+    return data;
+  },
+
+  async insert(table, payload) {
+    const { data, error } = await new QueryBuilder(table).insert(payload);
+    if (error) throw error;
+    return data;
+  },
+
+  async update(table, id, payload) {
+    const qb = new QueryBuilder(table);
+    if (id !== undefined && id !== null && typeof id !== 'object') {
+      qb.eq('id', id);
+    }
+    const filters = typeof id === 'object' && id !== null ? id : {};
+    const { data, error } = await qb.update(payload, filters);
+    if (error) throw error;
+    return data;
+  },
+
+  async delete(table, id) {
+    const qb = new QueryBuilder(table);
+    if (id !== undefined && id !== null && typeof id !== 'object') {
+      qb.eq('id', id);
+    }
+    const filters = typeof id === 'object' && id !== null ? id : {};
+    const { data, error } = await qb.delete(filters);
+    if (error) throw error;
+    return data;
   }
 };
