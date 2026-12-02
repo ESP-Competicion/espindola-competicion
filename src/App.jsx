@@ -39,10 +39,10 @@ const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
 
-const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
+const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027';
 const DEFAULT_INICIO_TITULO = '';
 const DEFAULT_FOOTER_TEXTO =
-  'Temporada Oficial 2027 y 10 años construyendo competencia, tramos de rally y comunidad en Espíndola Competición.';
+  '10 años construyendo una gran Familia.';
 
 const leerCache = (clave) => {
   try {
@@ -1006,8 +1006,6 @@ export default function App() {
     return found?.nombre || null;
   };
 
-  const tituloInicioActual = (config.inicio_titulo || '').trim().toUpperCase();
-
   const pilotosOficiales = miembros.filter((m) => Number(m.es_oficial) === 1);
   const pilotosInvitados = miembros.filter((m) => Number(m.es_oficial) !== 1);
 
@@ -1091,6 +1089,53 @@ export default function App() {
       </div>
     );
   };
+
+  const renderIconosRedes = () => (
+    <div className="flex items-center gap-3">
+      {config.instagram && (
+        <a
+          href={config.instagram}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Instagram"
+          title="Instagram"
+          className="text-white/85 hover:text-[#38bdf8] transition transform hover:scale-110"
+        >
+          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+          </svg>
+        </a>
+      )}
+      {config.tiktok && (
+        <a
+          href={config.tiktok}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="TikTok"
+          title="TikTok"
+          className="text-white/85 hover:text-[#38bdf8] transition transform hover:scale-110"
+        >
+          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
+          </svg>
+        </a>
+      )}
+      {config.discord && (
+        <a
+          href={config.discord}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Discord"
+          title="Discord"
+          className="text-white/85 hover:text-[#38bdf8] transition transform hover:scale-110"
+        >
+          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
+            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
+          </svg>
+        </a>
+      )}
+    </div>
+  );
 
   const slideActualData = slidesActivos[slideActual] || null;
 
@@ -1298,152 +1343,145 @@ export default function App() {
 
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-4 py-5 flex-1 w-full">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 py-4 flex-1 w-full flex flex-col justify-between">
 
         {pestanaActiva === 'inicio' && (
-          <div className="space-y-6">
-            <div className="text-center space-y-2 pt-1">
-              {(config.inicio_badge || esAdminEfectivo) && (
-                <span className="inline-block bg-[#38bdf8]/20 text-[#38bdf8] font-wrc text-[11px] tracking-widest px-3 py-1 rounded-full border border-[#38bdf8]/40 uppercase backdrop-blur-md shadow-md">
-                  {config.inicio_badge || DEFAULT_INICIO_BADGE} {esAdminEfectivo && '• MODO ADMIN'}
-                </span>
+          <div className="flex-1 flex flex-col justify-between min-h-[calc(100vh-92px)] space-y-4">
+            <div className="space-y-4 flex-1 flex flex-col justify-center">
+              {esAdminEfectivo && (
+                <div className="flex flex-wrap justify-end gap-2">
+                  {noticias.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleVisibleNoticias(slidesActivos.length === 0)}
+                      className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer border ${
+                        slidesActivos.length > 0
+                          ? 'bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 border-amber-400/40'
+                          : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
+                      }`}
+                    >
+                      {slidesActivos.length > 0
+                        ? '🙈 OCULTAR NOTICIAS AL PÚBLICO'
+                        : `👁️ MOSTRAR NOTICIAS (${noticias.length})`}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={abrirNuevaNoticia}
+                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                  >
+                    + PUBLICAR NOTICIA
+                  </button>
+                </div>
               )}
 
-              {tituloInicioActual && (
-                <h1 className="font-wrc text-2xl md:text-4xl font-black tracking-tight text-white uppercase drop-shadow-[0_3px_15px_rgba(0,0,0,0.95)]">
-                  {tituloInicioActual}
-                </h1>
+              {slidesActivos.length > 0 && slideActualData && (
+                <section className="relative w-full h-[360px] sm:h-[420px] md:h-[460px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
+                  <div
+                    className="absolute inset-0 bg-cover bg-center transition-all duration-700"
+                    style={{
+                      backgroundImage: `url(${slideActualData.imagen_url || '/FondoTaller.png'})`
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/35" />
+
+                  <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
+                    {slideActualData.fecha_texto && (
+                      <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/55 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
+                        {slideActualData.fecha_texto}
+                      </span>
+                    )}
+
+                    <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-3xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
+                      {slideActualData.titulo}
+                    </h2>
+
+                    {slideActualData.resumen && (
+                      <p className="text-neutral-200 text-xs sm:text-sm max-w-xl line-clamp-2 normal-case font-medium drop-shadow">
+                        {slideActualData.resumen}
+                      </p>
+                    )}
+
+                    <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setNoticiaLecturaModal(slideActualData)}
+                        className="bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/60 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
+                      >
+                        LEER NOTICIA
+                      </button>
+
+                      {esAdminEfectivo && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => abrirEditarNoticia(slideActualData)}
+                            className="bg-neutral-900/85 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                          >
+                            EDITAR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEliminarNoticia(slideActualData.id)}
+                            className="bg-red-950/80 hover:bg-red-900/90 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                          >
+                            BORRAR
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {slidesActivos.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => cambiarSlide(-1)}
+                        aria-label="Noticia anterior"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                      >
+                        ←
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => cambiarSlide(1)}
+                        aria-label="Siguiente noticia"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                      >
+                        →
+                      </button>
+
+                      <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                        {slidesActivos.map((item, idx) => (
+                          <button
+                            key={item.id || idx}
+                            type="button"
+                            onClick={() => setSlideActual(idx)}
+                            aria-label={`Ir a noticia ${idx + 1}`}
+                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                              idx === slideActual
+                                ? 'w-7 bg-[#38bdf8]'
+                                : 'w-2.5 bg-white/45 hover:bg-white/75'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </section>
               )}
             </div>
 
-            {esAdminEfectivo && (
-              <div className="flex flex-wrap justify-end gap-2">
-                {noticias.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleToggleVisibleNoticias(slidesActivos.length === 0)}
-                    className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer border ${
-                      slidesActivos.length > 0
-                        ? 'bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 border-amber-400/40'
-                        : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
-                    }`}
-                  >
-                    {slidesActivos.length > 0
-                      ? '🙈 OCULTAR NOTICIAS AL PÚBLICO'
-                      : `👁️ MOSTRAR NOTICIAS (${noticias.length})`}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={abrirNuevaNoticia}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
-                >
-                  + PUBLICAR NOTICIA
-                </button>
-              </div>
-            )}
-
-            {slidesActivos.length > 0 && slideActualData && (
-              <section className="relative w-full h-[380px] sm:h-[440px] md:h-[480px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
-                <div
-                  className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-                  style={{
-                    backgroundImage: `url(${slideActualData.imagen_url || '/FondoTaller.png'})`
-                  }}
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/35" />
-
-                <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
-                  {slideActualData.fecha_texto && (
-                    <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/55 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
-                      {slideActualData.fecha_texto}
-                    </span>
-                  )}
-
-                  <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-3xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
-                    {slideActualData.titulo}
-                  </h2>
-
-                  {slideActualData.resumen && (
-                    <p className="text-neutral-200 text-xs sm:text-sm max-w-xl line-clamp-2 normal-case font-medium drop-shadow">
-                      {slideActualData.resumen}
-                    </p>
-                  )}
-
-                  <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setNoticiaLecturaModal(slideActualData)}
-                      className="bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/60 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
-                    >
-                      LEER NOTICIA
-                    </button>
-
-                    {esAdminEfectivo && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => abrirEditarNoticia(slideActualData)}
-                          className="bg-neutral-900/85 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                        >
-                          EDITAR
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEliminarNoticia(slideActualData.id)}
-                          className="bg-red-950/80 hover:bg-red-900/90 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                        >
-                          BORRAR
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                {slidesActivos.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => cambiarSlide(-1)}
-                      aria-label="Noticia anterior"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
-                    >
-                      ←
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => cambiarSlide(1)}
-                      aria-label="Siguiente noticia"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
-                    >
-                      →
-                    </button>
-
-                    <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-                      {slidesActivos.map((item, idx) => (
-                        <button
-                          key={item.id || idx}
-                          type="button"
-                          onClick={() => setSlideActual(idx)}
-                          aria-label={`Ir a noticia ${idx + 1}`}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            idx === slideActual
-                              ? 'w-7 bg-[#38bdf8]'
-                              : 'w-2.5 bg-white/45 hover:bg-white/75'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
-
-            {/* Espacio inferior limpio para que el taller destaque en pantalla completa antes de bajar con la ruedita */}
-            {slidesActivos.length === 0 && (
-              <div className="h-[340px] sm:h-[420px] md:h-[460px]" />
-            )}
+            {/* Barra inferior de la vista principal: sponsors a la izquierda y redes a la derecha */}
+            <div className="w-full flex items-center justify-between gap-4 pt-3 pb-1">
+              <img
+                src="/sponsor.svg"
+                alt="Sponsors Espíndola Competición"
+                className="h-4 md:h-5 w-auto object-contain opacity-85 hover:opacity-100 transition"
+              />
+              {renderIconosRedes()}
+            </div>
           </div>
         )}
 
@@ -1465,7 +1503,7 @@ export default function App() {
                     onClick={() => setEditandoConfig(true)}
                     className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition cursor-pointer font-black"
                   >
-                    ✏️ EDITAR HISTORIA, REDES Y PORTADA
+                    ✏️ EDITAR HISTORIA, REDES Y PIE
                   </button>
                 )}
               </div>
@@ -1477,28 +1515,16 @@ export default function App() {
               ) : (
                 <form onSubmit={handleGuardarConfig} className="space-y-3">
                   <div className="space-y-2 border-b border-white/10 pb-3">
-                    <p className="text-[10px] text-[#38bdf8] font-wrc">PANTALLA PRINCIPAL (INICIO):</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-[9px] text-neutral-300 mb-1">ETIQUETA SUPERIOR (BADGE)</label>
-                        <input
-                          type="text"
-                          value={config.inicio_badge || ''}
-                          onChange={(e) => setConfig({ ...config, inicio_badge: e.target.value })}
-                          placeholder={DEFAULT_INICIO_BADGE}
-                          className="w-full bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[9px] text-neutral-300 mb-1">TÍTULO PRINCIPAL (VACÍO PARA TALLER LIMPIO)</label>
-                        <input
-                          type="text"
-                          value={config.inicio_titulo || ''}
-                          onChange={(e) => setConfig({ ...config, inicio_titulo: e.target.value })}
-                          placeholder="DEJAR VACÍO PARA NO MOSTRAR TÍTULO SOBRE EL TALLER"
-                          className="w-full bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                        />
-                      </div>
+                    <p className="text-[10px] text-[#38bdf8] font-wrc">TEXTO DE TEMPORADA / ANIVERSARIO (PIE DE PÁGINA):</p>
+                    <div>
+                      <label className="block text-[9px] text-neutral-300 mb-1">ETIQUETA / RESUMEN</label>
+                      <input
+                        type="text"
+                        value={config.inicio_badge || ''}
+                        onChange={(e) => setConfig({ ...config, inicio_badge: e.target.value })}
+                        placeholder={DEFAULT_INICIO_BADGE}
+                        className="w-full bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                      />
                     </div>
                   </div>
 
@@ -2313,71 +2339,34 @@ export default function App() {
 
       </main>
 
-      {/* Pie de página completo al bajar con la ruedita */}
+      {/* Pie de página al bajar con la ruedita: Temporada Oficial 2027, 10 años, logo, redes y secciones */}
       <footer className="relative z-40 w-full bg-[#060606]/95 backdrop-blur-xl border-t border-white/10 mt-10 pt-10 pb-6 normal-case">
         <div className="max-w-6xl mx-auto px-6 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-            <div className="md:col-span-5 space-y-3">
+            <div className="md:col-span-6 space-y-3">
               <img
                 src="/logo.svg"
                 alt="Logo Espíndola Competición"
                 onError={(e) => { e.target.src = 'https://files.catbox.moe/f3xmld.png'; }}
                 className="h-8 w-auto object-contain opacity-95"
               />
+              <p className="text-xs font-wrc tracking-widest text-[#38bdf8] uppercase">
+                {config.inicio_badge || DEFAULT_INICIO_BADGE}
+              </p>
               <p className="text-xs sm:text-sm text-neutral-300 leading-relaxed max-w-md font-normal">
-                {config.inicio_badge || DEFAULT_INICIO_BADGE} — {DEFAULT_FOOTER_TEXTO}
+                {DEFAULT_FOOTER_TEXTO}
               </p>
 
-              <div className="flex items-center gap-3 pt-1">
-                {config.instagram && (
-                  <a
-                    href={config.instagram}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Instagram"
-                    title="Instagram"
-                    className="w-8 h-8 rounded-lg bg-neutral-900 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15 flex items-center justify-center transition"
-                  >
-                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                      <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-                    </svg>
-                  </a>
-                )}
-                {config.tiktok && (
-                  <a
-                    href={config.tiktok}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="TikTok"
-                    title="TikTok"
-                    className="w-8 h-8 rounded-lg bg-neutral-900 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15 flex items-center justify-center transition"
-                  >
-                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                      <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
-                    </svg>
-                  </a>
-                )}
-                {config.discord && (
-                  <a
-                    href={config.discord}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Discord"
-                    title="Discord"
-                    className="w-8 h-8 rounded-lg bg-neutral-900 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15 flex items-center justify-center transition"
-                  >
-                    <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-                      <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
-                    </svg>
-                  </a>
-                )}
+              <div className="pt-1">
+                {renderIconosRedes()}
               </div>
             </div>
 
-            <div className="md:col-span-4 space-y-2.5">
-              <h4 className="font-wrc text-xs tracking-widest text-[#38bdf8]">SECCIONES</h4>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-xs font-medium">
+            <div className="md:col-span-6 space-y-2.5">
+              <h4 className="font-wrc text-xs tracking-widest text-[#38bdf8]">ENLACES Y SECCIONES</h4>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs font-medium">
                 {[
+                  { id: 'inicio', label: 'Inicio' },
                   { id: 'historia', label: 'Historia' },
                   { id: 'eventos', label: 'Eventos' },
                   { id: 'livetiming', label: 'LiveTiming' },
@@ -2398,20 +2387,11 @@ export default function App() {
                 ))}
               </div>
             </div>
-
-            <div className="md:col-span-3 space-y-2.5">
-              <h4 className="font-wrc text-xs tracking-widest text-[#38bdf8]">SPONSORS</h4>
-              <img
-                src="/sponsor.svg"
-                alt="Sponsors Espíndola Competición"
-                className="h-5 w-auto object-contain opacity-85 hover:opacity-100 transition"
-              />
-            </div>
           </div>
 
           <div className="border-t border-white/10 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-neutral-400">
             <span>© 2026–2027 Espíndola Competición. Todos los derechos reservados.</span>
-            <span>Temporada Oficial 2027 • Simracing & Rally</span>
+            <span>Temporada Oficial 2027 • 10 Años de Espíndola Competición</span>
           </div>
         </div>
       </footer>
