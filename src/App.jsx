@@ -1502,13 +1502,30 @@ export default function App() {
               )}
 
               {slidesActivos.length > 0 && slideActualData && (
-                <section className="relative w-full max-w-5xl mx-auto h-[340px] sm:h-[390px] md:h-[420px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
+                <section className="relative w-full max-w-6xl mx-auto h-[400px] sm:h-[460px] md:h-[520px] overflow-hidden bg-transparent select-none">
                   <img
                     src={slideActualData.imagen_url || '/FondoTaller.png'}
                     alt={slideActualData.titulo}
-                    className="absolute inset-0 w-full h-full object-cover object-top transition-all duration-700"
+                    className="w-full h-full object-cover object-top transition-all duration-700"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/30" />
+
+                  {/* Degradado en bordes izquierdo y derecho */}
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, #050505 0%, rgba(5,5,5,0.45) 14%, rgba(5,5,5,0) 32%, rgba(5,5,5,0) 68%, rgba(5,5,5,0.45) 86%, #050505 100%)'
+                    }}
+                  />
+
+                  {/* Degradado en bordes superior e inferior + contraste central */}
+                  <div
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(180deg, #050505 0%, rgba(5,5,5,0.25) 16%, rgba(5,5,5,0.52) 55%, rgba(5,5,5,0.88) 85%, #050505 100%)'
+                    }}
+                  />
 
                   <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
                     {slideActualData.fecha_texto && (
@@ -1517,12 +1534,12 @@ export default function App() {
                       </span>
                     )}
 
-                    <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-3xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
+                    <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-4xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
                       {slideActualData.titulo}
                     </h2>
 
                     {slideActualData.resumen && (
-                      <p className="text-neutral-200 text-xs sm:text-sm max-w-xl line-clamp-2 normal-case font-medium drop-shadow">
+                      <p className="text-neutral-200 text-xs sm:text-sm max-w-2xl line-clamp-2 normal-case font-medium drop-shadow">
                         {slideActualData.resumen}
                       </p>
                     )}

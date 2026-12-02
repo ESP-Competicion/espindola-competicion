@@ -42,7 +42,13 @@ function comprimirImagen(file, maxAncho = 1400, calidad = 0.9) {
   });
 }
 
-export default function SubirImagen({ onUpload, currentUrl, inicial = 'E', maxAncho = 1400, calidad = 0.9 }) {
+export default function SubirImagen({
+  onUpload,
+  currentUrl,
+  inicial = 'E',
+  maxAncho = 1400,
+  calidad = 0.9
+}) {
   const [subiendo, setSubiendo] = useState(false);
 
   const handleFileChange = async (e) => {
