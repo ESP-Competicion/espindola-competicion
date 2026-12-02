@@ -35,74 +35,6 @@ const NOMBRES_PESTANAS = {
 
 const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
-const renderLogoSponsorSvg = (nombre) => {
-  const clave = String(nombre || '').toUpperCase().trim();
-
-  if (clave.includes('ESTANCIA DEL SUR')) {
-    return (
-      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
-        <path d="M4 19L13 7L19 15L23 10L32 19H4Z" stroke="#38bdf8" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M3 20.5H33" stroke="#7dd3fc" strokeWidth="1.4" strokeLinecap="round" />
-      </svg>
-    );
-  }
-
-  if (clave.includes('CORRES')) {
-    return (
-      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
-        <path d="M5 17L12 7H17L10 17H5Z" fill="#38bdf8" />
-        <path d="M13 17L20 7H25L18 17H13Z" fill="#7dd3fc" opacity="0.85" />
-        <path d="M21 17L28 7H32L25 17H21Z" fill="#38bdf8" opacity="0.6" />
-      </svg>
-    );
-  }
-
-  if (clave.includes('LUCAS HUTTER')) {
-    return (
-      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
-        <rect x="4" y="6" width="20" height="12" rx="2.5" stroke="#38bdf8" strokeWidth="1.8" />
-        <path d="M24 10L32 7V17L24 14V10Z" fill="#38bdf8" />
-        <circle cx="11" cy="12" r="2.2" fill="#7dd3fc" />
-      </svg>
-    );
-  }
-
-  if (clave.includes('SALDIVAR')) {
-    return (
-      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
-        <polygon points="18,3 30,8 27,18 18,22 9,18 6,8" stroke="#38bdf8" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M13 12L17 15L24 9" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-
-  if (clave.includes('RACING MOTOS')) {
-    return (
-      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
-        <circle cx="9.5" cy="16" r="4.2" stroke="#38bdf8" strokeWidth="1.8" />
-        <circle cx="26.5" cy="16" r="4.2" stroke="#38bdf8" strokeWidth="1.8" />
-        <path d="M13.5 16L18 10.5H23.5L26.5 16M18 10.5L15.5 7.5H12" stroke="#7dd3fc" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
-      <path d="M6 18L19 5L25 11L12 24L5 25L6 18Z" stroke="#38bdf8" strokeWidth="1.7" strokeLinejoin="round" />
-      <circle cx="27" cy="6" r="2.2" fill="#7dd3fc" />
-    </svg>
-  );
-};
-
-const SPONSORS_LISTA = [
-  { nombre: 'Estancia del Sur' },
-  { nombre: 'Corres' },
-  { nombre: 'Lucas Hutter Racing Films' },
-  { nombre: 'Saldivar Motorsport' },
-  { nombre: 'Racing Motos' },
-  { nombre: 'Graphic Designer' }
-];
-
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
 const IMAGENES_EVENTOS_STORAGE_KEY = 'esp_imagenes_eventos_v1';
@@ -4807,8 +4739,8 @@ export default function App() {
 
       </main>
 
-      <footer className="relative z-10 w-full border-t border-white/10 bg-black/80 backdrop-blur-md mt-8 normal-case">
-        <div className="max-w-[1360px] mx-auto px-4 pt-8 pb-5 space-y-6">
+      <footer className="relative z-10 w-full bg-gradient-to-t from-black via-black/85 to-transparent mt-10 normal-case">
+        <div className="max-w-[1360px] mx-auto px-4 pt-12 pb-6 space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             <div className="lg:col-span-5 space-y-3">
               <img
@@ -4900,23 +4832,12 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-white/10 space-y-2">
-                <h4 className="font-wrc text-[11px] text-neutral-400 tracking-wider">
-                  SPONSORS OFICIALES
-                </h4>
-                <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-                  {SPONSORS_LISTA.map((sp) => (
-                    <div
-                      key={sp.nombre}
-                      className="flex items-center gap-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 rounded-lg px-2.5 py-1.5 transition"
-                    >
-                      {renderLogoSponsorSvg(sp.nombre)}
-                      <span className="font-wrc text-[11px] text-neutral-200 whitespace-nowrap">
-                        {sp.nombre}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+              <div className="pt-3 border-t border-white/10">
+                <img
+                  src="/sponsor.svg"
+                  alt="Sponsors Oficiales Espíndola Competición"
+                  className="h-7 sm:h-9 md:h-10 w-auto max-w-full object-contain opacity-95"
+                />
               </div>
             </div>
           </div>
@@ -5498,15 +5419,10 @@ export default function App() {
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               >
                 <option value={0}>INVITADO / COMUNIDAD</option>
-                <option value={1}>PILOTO OFICIAL</option>
+                <option value={1}>PILOTO OFICIAL DEL EQUIPO</option>
               </select>
             </div>
-            <SubirImagen
-              valorActual={formMiembroAdmin.avatar_url}
-              onImagenSubida={(url) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: url })}
-              carpeta="avatars"
-            />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setMiembroSeleccionadoAdmin(null)}
@@ -5529,8 +5445,8 @@ export default function App() {
       {mostrarPerfilModal && usuario && (
         <PerfilModal
           usuario={usuario}
-          perfil={perfil}
-          onClose={() => setMostrarPerfilModal(false)}
+          perfilActual={perfil}
+          onCerrar={() => setMostrarPerfilModal(false)}
           onGuardado={() => {
             verificarAdminYPerfil(usuario);
             cargarMiembros();
@@ -5540,24 +5456,17 @@ export default function App() {
 
       {mostrarAuthModal && (
         <AuthModal
-          onClose={() => {
-            setMostrarAuthModal(false);
-            setPestanaPendiente(null);
-          }}
-          onSuccess={(userObj) => {
-            setMostrarAuthModal(false);
-            handleSesionConfirmada(userObj);
-          }}
+          onCerrar={() => setMostrarAuthModal(false)}
+          onSesionIniciada={handleSesionConfirmada}
         />
       )}
 
       {mostrarCambiarPasswordModal && usuario && (
         <CambiarPasswordModal
           usuario={usuario}
-          onClose={() => setMostrarCambiarPasswordModal(false)}
+          onCerrar={() => setMostrarCambiarPasswordModal(false)}
         />
       )}
-
     </div>
   );
 }
