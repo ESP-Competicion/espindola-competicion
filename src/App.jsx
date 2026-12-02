@@ -203,6 +203,39 @@ const resolverCodigoIsoPais = (pais) => {
   return 'ar';
 };
 
+const normalizarTextoPais = (paisRaw = '') =>
+  String(paisRaw || '')
+    .replace(/🇦🇷|🇧🇷|🇨🇱|🇺🇾|🇵🇾|🇨🇴|🇲🇽|🇪🇸|🇺🇸|🇮🇹|🇫🇷|🇵🇪|🇮🇨/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+
+const ordenarPorNacionalidad = (lista = []) => {
+  const prioridadPais = (paisNorm) => {
+    if (paisNorm === 'ARGENTINA' || paisNorm === 'AR') return 0;
+    if (paisNorm === 'PERU' || paisNorm === 'PE') return 1;
+    return 2;
+  };
+
+  return [...lista].sort((a, b) => {
+    const paisA = normalizarTextoPais(a.nacionalidad || a.pais_origen);
+    const paisB = normalizarTextoPais(b.nacionalidad || b.pais_origen);
+
+    const prioA = prioridadPais(paisA);
+    const prioB = prioridadPais(paisB);
+    if (prioA !== prioB) return prioA - prioB;
+
+    if (paisA !== paisB) {
+      return paisA.localeCompare(paisB, 'es');
+    }
+
+    const nombreA = String(a.nombre_piloto || '').trim().toUpperCase();
+    const nombreB = String(b.nombre_piloto || '').trim().toUpperCase();
+    return nombreA.localeCompare(nombreB, 'es');
+  });
+};
+
 const renderBanderaRally = (paisOrCodigo) => {
   if (!paisOrCodigo) return null;
   const iso = resolverCodigoIsoPais(paisOrCodigo);
@@ -212,11 +245,11 @@ const renderBanderaRally = (paisOrCodigo) => {
   const etiqueta = opcionMatch ? opcionMatch.nombre : String(paisOrCodigo).toUpperCase().trim();
 
   return (
-    <span className="inline-flex items-center gap-1 bg-black/85 border border-white/25 text-white font-wrc text-[8px] px-1.5 py-0.5 rounded shadow">
+    <span className="inline-flex items-center gap-1 bg-black/85 border border-white/25 text-white font-wrc text-[9px] px-2 py-0.5 rounded shadow">
       <img
         src={`https://flagcdn.com/w40/${iso}.png`}
         alt={etiqueta}
-        className="w-3 h-2 object-cover rounded-[1px] border border-white/20 shrink-0"
+        className="w-3.5 h-2.5 object-cover rounded-[1px] border border-white/20 shrink-0"
       />
       <span>{etiqueta}</span>
     </span>
@@ -1405,8 +1438,12 @@ export default function App() {
     return found?.nombre || null;
   };
 
-  const pilotosOficiales = miembros.filter((m) => Number(m.es_oficial) === 1);
-  const pilotosInvitados = miembros.filter((m) => Number(m.es_oficial) !== 1);
+  const pilotosOficiales = ordenarPorNacionalidad(
+    miembros.filter((m) => Number(m.es_oficial) === 1)
+  );
+  const pilotosInvitados = ordenarPorNacionalidad(
+    miembros.filter((m) => Number(m.es_oficial) !== 1)
+  );
 
   const renderTarjetaMiembro = (m, esOficialTarjeta) => {
     const nombrePiloto = (m.nombre_piloto || 'PILOTO SIN NOMBRE').toUpperCase();
@@ -1465,7 +1502,7 @@ export default function App() {
             </p>
             <p className="text-[10px] font-wrc uppercase truncate">
               <span className="text-[#38bdf8]">PAÍS:</span>{' '}
-              <span className="text-white">{obtenerBanderaPais(m.nacionalidad)}</span>
+              <span className="text-white">{obtenerBanderaPais(m.nacionalidad || m.pais_origen)}</span>
             </p>
             {provinciaTexto && (
               <p className="text-[10px] font-wrc uppercase truncate">
@@ -2007,7 +2044,7 @@ export default function App() {
         )}
 
         {pestanaActiva === 'calendario' && usuario && (
-          <div className="space-y-3.5 max-w-6xl mx-auto">
+          <div className="space-y-4 max-w-6xl mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
@@ -2047,11 +2084,11 @@ export default function App() {
             </div>
 
             {subVistaCalendario === 'oficial' && (
-              <div className="space-y-3.5">
+              <div className="space-y-4">
                 {esAdminEfectivo && (
                   <form
                     onSubmit={handleCrearCarreraOficial}
-                    className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 shadow-xl space-y-2"
+                    className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 shadow-xl space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">
@@ -2155,7 +2192,7 @@ export default function App() {
                     NO HAY CARRERAS CARGADAS EN EL CALENDARIO OFICIAL TODAVÍA.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {carrerasOficiales.map((carrera) => {
                       const listaCarrera = participacionesOficiales.filter(
                         (p) => String(p.carrera_id) === String(carrera.id)
@@ -2174,34 +2211,34 @@ export default function App() {
                       return (
                         <article
                           key={carrera.id}
-                          className="bg-neutral-950/85 backdrop-blur-md border border-white/12 rounded-xl overflow-hidden shadow-md flex flex-col justify-between"
+                          className="bg-neutral-950/85 backdrop-blur-md border border-white/12 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
                         >
                           <div>
-                            <div className="relative h-24 sm:h-28 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
+                            <div className="relative h-32 sm:h-36 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
                               <img
                                 src={carrera.imagen_url || '/FondoTaller.png'}
                                 alt={carrera.titulo}
                                 className="w-full h-full object-cover"
                               />
                               <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/35" />
-                              <div className="absolute top-1.5 left-1.5 flex items-center gap-1 flex-wrap max-w-[92%]">
-                                <span className="bg-black/80 border border-white/20 text-white font-wrc text-[8px] px-1.5 py-0.5 rounded truncate">
+                              <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap max-w-[92%]">
+                                <span className="bg-black/80 border border-white/20 text-white font-wrc text-[9px] px-2 py-0.5 rounded truncate">
                                   {carrera.subtitulo || 'RALLY OFICIAL'}
                                 </span>
                                 {pais && renderBanderaRally(pais)}
                               </div>
                             </div>
 
-                            <div className="p-2.5 space-y-1">
-                              <h3 className="font-wrc text-sm sm:text-base text-white leading-tight truncate">
+                            <div className="p-3 space-y-1.5">
+                              <h3 className="font-wrc text-base sm:text-lg text-white leading-tight truncate">
                                 {carrera.titulo}
                               </h3>
                               {descripcionLimpia && (
-                                <p className="text-[9px] text-neutral-300 font-wrc line-clamp-1">
+                                <p className="text-[10px] text-neutral-300 font-wrc line-clamp-1">
                                   {descripcionLimpia}
                                 </p>
                               )}
-                              <div className="pt-1 flex items-center justify-between gap-1.5 text-[9px] font-mono text-neutral-200 border-t border-white/10">
+                              <div className="pt-1.5 flex items-center justify-between gap-2 text-[10px] font-mono text-neutral-200 border-t border-white/10">
                                 <span>📅 {carrera.fecha}</span>
                                 <div className="text-right leading-none">
                                   <span className="text-[#38bdf8] font-bold">
@@ -2217,11 +2254,11 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="px-2.5 pb-2.5 pt-0.5 flex flex-wrap items-center justify-between gap-1">
+                          <div className="px-3 pb-3 pt-1 flex flex-wrap items-center justify-between gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleToggleParticipoOficial(carrera)}
-                              className={`flex-1 font-wrc text-[10px] font-black py-1 px-2 rounded-lg transition cursor-pointer ${
+                              className={`flex-1 font-wrc text-[10px] font-black py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
                                 yaParticipa
                                   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50'
                                   : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
@@ -2235,21 +2272,21 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => abrirEditarCarreraOficial(carrera)}
-                                  className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/30 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-1.5 rounded-lg transition cursor-pointer"
+                                  className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/30 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1.5 px-2 rounded-lg transition cursor-pointer"
                                 >
                                   EDITAR
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setCarreraParticipantesModal(carrera)}
-                                  className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-1.5 rounded-lg transition cursor-pointer"
+                                  className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1.5 px-2 rounded-lg transition cursor-pointer"
                                 >
                                   VER ({listaCarrera.length})
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleEliminarCarreraOficial(carrera.id)}
-                                  className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[9px] py-1 px-1.5 rounded-lg transition cursor-pointer"
+                                  className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[9px] py-1.5 px-2 rounded-lg transition cursor-pointer"
                                 >
                                   ✕
                                 </button>
@@ -2892,7 +2929,7 @@ export default function App() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">PILOTOS Y MIEMBROS</h2>
-                <p className="text-neutral-300 text-[10px] md:text-[11px] font-wrc">PILOTOS OFICIALES DE ESPÍNDOLA COMPETICIÓN Y PILOTOS INVITADOS.</p>
+                <p className="text-neutral-300 text-[10px] md:text-[11px] font-wrc">PILOTOS OFICIALES DE ESPÍNDOLA COMPETICIÓN Y PILOTOS INVITADOS ORDENADOS POR NACIONALIDAD.</p>
               </div>
               {esAdminEfectivo && (
                 <span className="text-[10px] font-wrc px-3 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8]">
