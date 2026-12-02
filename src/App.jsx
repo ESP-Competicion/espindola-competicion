@@ -13,19 +13,6 @@ const fotosRally = [
   '/FondoTaller.png'
 ];
 
-const NOTICIAS_INICIALES = [
-  {
-    id: 'noticia-demo-1',
-    fecha_texto: 'NOVEDAD DEL EQUIPO',
-    titulo: 'NUEVA INDUMENTARIA OFICIAL DE ESPÍNDOLA COMPETICIÓN',
-    resumen: 'Conocé el nuevo diseño de buzos, remeras y liveries para la temporada.',
-    contenido:
-      'Presentamos la nueva línea de indumentaria y estética oficial de Espíndola Competición. Diseñada para representar al equipo en cada fecha del campeonato y en cada tramo de rally.',
-    imagen_url: '/FondoTaller.png',
-    orden: 1
-  }
-];
-
 const ADMINS_EMAILS = [
   'leosimracingok@gmail.com',
   'lucashutter6@gmail.com'
@@ -137,10 +124,8 @@ export default function App() {
     const u = leerSesionGuardada();
     return Boolean(u?.isAdmin || ADMINS_EMAILS.includes((u?.email || '').toLowerCase().trim()));
   });
-  const [vistaAdminActiva, setVistaAdminActiva] = useState(() => {
-    const u = leerSesionGuardada();
-    return Boolean(u?.isAdmin || ADMINS_EMAILS.includes((u?.email || '').toLowerCase().trim()));
-  });
+  // Siempre inicia en vista piloto al abrir la página
+  const [vistaAdminActiva, setVistaAdminActiva] = useState(false);
 
   const esAdminEfectivo = esAdmin && vistaAdminActiva;
 
@@ -242,7 +227,7 @@ export default function App() {
 
   const totalCampeonatosEquipo = hallFama.reduce((acc, piloto) => acc + (parseInt(piloto.campeonatos, 10) || 0), 0);
 
-  const slidesActivos = noticias.length > 0 ? noticias : NOTICIAS_INICIALES;
+  const slidesActivos = noticias.filter((n) => Number(n.activa ?? 1) === 1);
 
   useEffect(() => {
     const intervaloFondo = setInterval(() => {
@@ -383,7 +368,8 @@ export default function App() {
         resumen: (formNoticia.resumen || '').trim(),
         contenido: (formNoticia.contenido || '').trim() || (formNoticia.resumen || '').trim(),
         imagen_url: (formNoticia.imagen_url || '').trim() || '/FondoTaller.png',
-        orden: parseInt(formNoticia.orden, 10) || 0
+        orden: parseInt(formNoticia.orden, 10) || 0,
+        activa: 1
       };
 
       const { error } = editandoNoticiaId
@@ -420,6 +406,16 @@ export default function App() {
       setNoticiaLecturaModal(null);
     }
     await cargarNoticias();
+  };
+
+  const handleToggleVisibleNoticias = async (mostrar) => {
+    if (!esAdminEfectivo || noticias.length === 0) return;
+    const valor = mostrar ? 1 : 0;
+    for (const n of noticias) {
+      await api.from('noticias').eq('id', n.id).update({ activa: valor });
+    }
+    await cargarNoticias();
+    setSlideActual(0);
   };
 
   const cambiarSlide = (dir) => {
@@ -591,13 +587,7 @@ export default function App() {
     const emailNormalizado = (user.email || '').toLowerCase().trim();
     const tienePermisoAdmin = Boolean(user.isAdmin) || ADMINS_EMAILS.includes(emailNormalizado);
 
-    if (tienePermisoAdmin) {
-      setEsAdmin(true);
-      setVistaAdminActiva(true);
-    } else {
-      setEsAdmin(false);
-      setVistaAdminActiva(false);
-    }
+    setEsAdmin(tienePermisoAdmin);
 
     if (user.id) {
       const { data } = await api
@@ -1101,7 +1091,7 @@ export default function App() {
     );
   };
 
-  const slideActualData = slidesActivos[slideActual] || NOTICIAS_INICIALES[0];
+  const slideActualData = slidesActivos[slideActual] || null;
 
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
@@ -1286,7 +1276,7 @@ export default function App() {
                   onClick={() => { setVistaAdminActiva(!vistaAdminActiva); setMenuUsuarioAbierto(false); }}
                   className="text-xs font-wrc tracking-wider transition text-[#38bdf8] hover:text-sky-200 cursor-pointer"
                 >
-                  {vistaAdminActiva ? 'VER COMO PILOTO' : 'VOLVER A VISTA ADMIN'}
+                  {vistaAdminActiva ? 'VER COMO PILOTO' : 'CAMBIAR A VISTA ADMIN'}
                 </button>
               )}
               <button
@@ -1330,111 +1320,128 @@ export default function App() {
             </div>
 
             {esAdminEfectivo && (
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {noticias.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleToggleVisibleNoticias(slidesActivos.length === 0)}
+                    className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer border ${
+                      slidesActivos.length > 0
+                        ? 'bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 border-amber-400/40'
+                        : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
+                    }`}
+                  >
+                    {slidesActivos.length > 0
+                      ? '🙈 OCULTAR NOTICIAS AL PÚBLICO'
+                      : `👁️ MOSTRAR NOTICIAS (${noticias.length})`}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={abrirNuevaNoticia}
                   className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
                 >
-                  + PUBLICAR NOTICIA EN CARRUSEL
+                  + PUBLICAR NOTICIA
                 </button>
               </div>
             )}
 
-            {/* Carrusel de Noticias Principal */}
-            <section className="relative w-full h-[380px] sm:h-[440px] md:h-[480px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
-              <div
-                className="absolute inset-0 bg-cover bg-center transition-all duration-700"
-                style={{
-                  backgroundImage: `url(${slideActualData.imagen_url || '/FondoTaller.png'})`
-                }}
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/35" />
+            {slidesActivos.length > 0 && slideActualData && (
+              <section className="relative w-full h-[380px] sm:h-[440px] md:h-[480px] rounded-2xl overflow-hidden border border-white/15 shadow-[0_12px_40px_rgba(0,0,0,0.75)] bg-neutral-950">
+                <div
+                  className="absolute inset-0 bg-cover bg-center transition-all duration-700"
+                  style={{
+                    backgroundImage: `url(${slideActualData.imagen_url || '/FondoTaller.png'})`
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/55 to-black/35" />
 
-              <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
-                {slideActualData.fecha_texto && (
-                  <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/55 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
-                    {slideActualData.fecha_texto}
-                  </span>
-                )}
-
-                <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-3xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
-                  {slideActualData.titulo}
-                </h2>
-
-                {slideActualData.resumen && (
-                  <p className="text-neutral-200 text-xs sm:text-sm max-w-xl line-clamp-2 normal-case font-medium drop-shadow">
-                    {slideActualData.resumen}
-                  </p>
-                )}
-
-                <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setNoticiaLecturaModal(slideActualData)}
-                    className="bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/60 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
-                  >
-                    LEER NOTICIA
-                  </button>
-
-                  {esAdminEfectivo && noticias.length > 0 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => abrirEditarNoticia(slideActualData)}
-                        className="bg-neutral-900/85 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                      >
-                        EDITAR
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleEliminarNoticia(slideActualData.id)}
-                        className="bg-red-950/80 hover:bg-red-900/90 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                      >
-                        BORRAR
-                      </button>
-                    </>
+                <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-12 sm:px-16 py-8 space-y-3">
+                  {slideActualData.fecha_texto && (
+                    <span className="font-wrc text-[11px] sm:text-xs tracking-[0.2em] text-[#38bdf8] bg-black/55 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
+                      {slideActualData.fecha_texto}
+                    </span>
                   )}
-                </div>
-              </div>
 
-              {slidesActivos.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => cambiarSlide(-1)}
-                    aria-label="Noticia anterior"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
-                  >
-                    ←
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => cambiarSlide(1)}
-                    aria-label="Siguiente noticia"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
-                  >
-                    →
-                  </button>
+                  <h2 className="font-wrc text-2xl sm:text-4xl md:text-5xl font-black text-white max-w-3xl leading-[1.05] drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
+                    {slideActualData.titulo}
+                  </h2>
 
-                  <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-                    {slidesActivos.map((item, idx) => (
-                      <button
-                        key={item.id || idx}
-                        type="button"
-                        onClick={() => setSlideActual(idx)}
-                        aria-label={`Ir a noticia ${idx + 1}`}
-                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                          idx === slideActual
-                            ? 'w-7 bg-[#38bdf8]'
-                            : 'w-2.5 bg-white/45 hover:bg-white/75'
-                        }`}
-                      />
-                    ))}
+                  {slideActualData.resumen && (
+                    <p className="text-neutral-200 text-xs sm:text-sm max-w-xl line-clamp-2 normal-case font-medium drop-shadow">
+                      {slideActualData.resumen}
+                    </p>
+                  )}
+
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setNoticiaLecturaModal(slideActualData)}
+                      className="bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/60 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
+                    >
+                      LEER NOTICIA
+                    </button>
+
+                    {esAdminEfectivo && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => abrirEditarNoticia(slideActualData)}
+                          className="bg-neutral-900/85 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                        >
+                          EDITAR
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEliminarNoticia(slideActualData.id)}
+                          className="bg-red-950/80 hover:bg-red-900/90 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                        >
+                          BORRAR
+                        </button>
+                      </>
+                    )}
                   </div>
-                </>
-              )}
-            </section>
+                </div>
+
+                {slidesActivos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => cambiarSlide(-1)}
+                      aria-label="Noticia anterior"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cambiarSlide(1)}
+                      aria-label="Siguiente noticia"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-9 h-9 rounded-full bg-black/60 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
+                    >
+                      →
+                    </button>
+
+                    <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                      {slidesActivos.map((item, idx) => (
+                        <button
+                          key={item.id || idx}
+                          type="button"
+                          onClick={() => setSlideActual(idx)}
+                          aria-label={`Ir a noticia ${idx + 1}`}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            idx === slideActual
+                              ? 'w-7 bg-[#38bdf8]'
+                              : 'w-2.5 bg-white/45 hover:bg-white/75'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
           </div>
         )}
 
@@ -2361,7 +2368,6 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Modal Leer Noticia */}
       {noticiaLecturaModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
           <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto normal-case">
@@ -2417,7 +2423,6 @@ export default function App() {
         </div>
       )}
 
-      {/* Modal Crear / Editar Noticia (Admin) */}
       {mostrarFormNoticia && esAdminEfectivo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
           <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-3.5 max-h-[92vh] overflow-y-auto normal-case">
