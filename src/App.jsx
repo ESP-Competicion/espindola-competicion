@@ -39,10 +39,10 @@ const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
 
-const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027';
+const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
 const DEFAULT_INICIO_TITULO = '';
 const DEFAULT_FOOTER_TEXTO =
-  '10 años construyendo una gran Familia.';
+  'Temporada Oficial 2027 • 10 años de Espíndola Competición construyendo competencia, tramos de rally y comunidad.';
 
 const leerCache = (clave) => {
   try {
@@ -1473,14 +1473,19 @@ export default function App() {
               )}
             </div>
 
-            {/* Barra inferior de la vista principal: sponsors a la izquierda y redes a la derecha */}
-            <div className="w-full flex items-center justify-between gap-4 pt-3 pb-1">
-              <img
-                src="/sponsor.svg"
-                alt="Sponsors Espíndola Competición"
-                className="h-4 md:h-5 w-auto object-contain opacity-85 hover:opacity-100 transition"
-              />
-              {renderIconosRedes()}
+            {/* Barra inferior de la vista principal: sponsors centrados y redes a la derecha */}
+            <div className="w-full grid grid-cols-3 items-center gap-2 pt-3 pb-1">
+              <div className="hidden sm:block" />
+              <div className="col-span-2 sm:col-span-1 flex justify-start sm:justify-center">
+                <img
+                  src="/sponsor.svg"
+                  alt="Sponsors Espíndola Competición"
+                  className="h-5 sm:h-6 md:h-7 w-auto object-contain opacity-90 hover:opacity-100 transition"
+                />
+              </div>
+              <div className="flex justify-end">
+                {renderIconosRedes()}
+              </div>
             </div>
           </div>
         )}
