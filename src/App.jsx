@@ -266,7 +266,7 @@ export default function App() {
     }
     const timer = setInterval(() => {
       setSlideActual((prev) => (prev + 1) % slidesActivos.length);
-    }, 6500);
+    }, 12000);
     return () => clearInterval(timer);
   }, [pestanaActiva, slidesActivos.length, noticiaLecturaModal, mostrarFormNoticia]);
 
@@ -2816,51 +2816,51 @@ export default function App() {
       )}
 
       {noticiaLecturaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
-          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden max-h-[90vh] overflow-y-auto normal-case">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-6">
+          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl max-w-5xl w-[96vw] shadow-2xl overflow-hidden max-h-[92vh] overflow-y-auto normal-case">
             {noticiaLecturaModal.imagen_url && (
-              <div className="w-full h-56 sm:h-64 bg-neutral-950 overflow-hidden border-b border-white/10">
+              <div className="w-full h-60 sm:h-80 md:h-96 bg-black/95 flex items-center justify-center overflow-hidden border-b border-white/10 px-2">
                 <img
                   src={noticiaLecturaModal.imagen_url}
                   alt={noticiaLecturaModal.titulo}
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               </div>
             )}
-            <div className="p-6 space-y-3">
-              <div className="flex justify-between items-start gap-3">
+            <div className="p-5 sm:p-8 space-y-3.5">
+              <div className="flex justify-between items-start gap-4">
                 <div>
                   <span className="text-[11px] font-wrc text-[#38bdf8] uppercase tracking-widest">
                     {noticiaLecturaModal.fecha_texto || 'NOVEDAD OFICIAL'}
                   </span>
-                  <h3 className="font-wrc text-2xl sm:text-3xl text-white leading-tight mt-0.5">
+                  <h3 className="font-wrc text-2xl sm:text-4xl text-white leading-tight mt-0.5">
                     {noticiaLecturaModal.titulo}
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setNoticiaLecturaModal(null)}
-                  className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+                  className="text-neutral-400 hover:text-white text-sm px-2.5 py-1 rounded-lg hover:bg-white/5 cursor-pointer shrink-0"
                 >
                   ✕
                 </button>
               </div>
 
               {noticiaLecturaModal.resumen && (
-                <p className="text-sm font-semibold text-sky-200">
+                <p className="text-sm sm:text-base font-semibold text-sky-200">
                   {noticiaLecturaModal.resumen}
                 </p>
               )}
 
-              <p className="text-sm text-neutral-200 leading-relaxed whitespace-pre-line">
+              <p className="text-sm sm:text-base text-neutral-200 leading-relaxed whitespace-pre-line">
                 {noticiaLecturaModal.contenido || noticiaLecturaModal.resumen}
               </p>
 
-              <div className="flex justify-end pt-3 border-t border-white/10">
+              <div className="flex justify-end pt-4 border-t border-white/10">
                 <button
                   type="button"
                   onClick={() => setNoticiaLecturaModal(null)}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-4 py-2 rounded-xl cursor-pointer"
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-5 py-2 rounded-xl cursor-pointer"
                 >
                   CERRAR
                 </button>
