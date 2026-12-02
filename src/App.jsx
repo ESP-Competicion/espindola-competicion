@@ -1,1416 +1,360 @@
-import { useState, useEffect, useCallback } from 'react';
-import { api } from './api';
+import { useState, useEffect } from 'react';
+import { api, db } from './api';
+import PerfilModal from './PerfilModal';
+import AuthModal from './AuthModal';
+import CambiarPasswordModal from './CambiarPasswordModal';
 import LiveTiming from './LiveTiming';
 import ResultadosRallyServer from './ResultadosRallyServer';
 import Campeonatos from './Campeonatos';
+import SubirImagen from './SubirImagen';
+import { descargarImagenSalonFama } from './exportarSalonFama';
 
-const ADMIN_EMAILS = [
-  'espindolacompeticion@gmail.com',
-  'admin@espindolacompeticion.com',
-  'piloto@espindolacompeticion.com'
+const fotosRally = [
+  '/FondoTaller.png'
 ];
 
-const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
-const DEFAULT_FOOTER_TEXTO =
-  'Simracing profesional, rally y competiciones en Assetto Corsa. Diez años construyendo comunidad, precisión y pasión por el motor.';
-const DEFAULT_HISTORIA = `ESPÍNDOLA COMPETICIÓN NACIÓ COMO UN PROYECTO APASIONADO POR EL AUTOMOVILISMO Y EL SIMRACING, CON EL OBJETIVO DE CONSTRUIR UNA COMUNIDAD SERIA, COMPETITIVA Y CERCANA.
-
-CON EL PASO DE LAS TEMPORADAS, EL EQUIPO FUE CRECIENDO EN ORGANIZACIÓN, DESARROLLO DE CAMPEONATOS, TRANSMISIONES, TELEMETRÍA Y TRABAJO EN EQUIPO, CONSOLIDÁNDOSE COMO UN REFERENTE EN EVENTOS DE RALLY Y PISTA DENTRO DE ASSETTO CORSA.
-
-HOY, CELEBRANDO 10 AÑOS DE ESPÍNDOLA COMPETICIÓN Y PROYECTANDO LA TEMPORADA OFICIAL 2027, SEGUIMOS IMPULSANDO NUEVOS DESAFÍOS, FORMANDO PILOTOS Y COMPARTIENDO LA MISMA PASIÓN POR CADA TRAMO Y CADA CURVA.`;
-
-const FOTOS_FALLBACK = [
-  'https://files.catbox.moe/9h1x8t.jpg',
-  'https://files.catbox.moe/5v2k3p.jpg',
-  'https://files.catbox.moe/7n4m8w.jpg',
-  'https://files.catbox.moe/2b6y9z.jpg'
+const ADMINS_EMAILS = [
+  'leosimracingok@gmail.com',
+  'lucashutter6@gmail.com'
 ];
 
-const BANDERAS_POR_PAIS = {
-  ARGENTINA: { codigo: 'AR', nombre: 'ARGENTINA', iso: 'AR' },
-  AR: { codigo: 'AR', nombre: 'ARGENTINA', iso: 'AR' },
-  ARG: { codigo: 'AR', nombre: 'ARGENTINA', iso: 'AR' },
-  URUGUAY: { codigo: 'UY', nombre: 'URUGUAY', iso: 'UY' },
-  UY: { codigo: 'UY', nombre: 'URUGUAY', iso: 'UY' },
-  URU: { codigo: 'UY', nombre: 'URUGUAY', iso: 'UY' },
-  BRASIL: { codigo: 'BR', nombre: 'BRASIL', iso: 'BR' },
-  BRAZIL: { codigo: 'BR', nombre: 'BRASIL', iso: 'BR' },
-  BR: { codigo: 'BR', nombre: 'BRASIL', iso: 'BR' },
-  BRA: { codigo: 'BR', nombre: 'BRASIL', iso: 'BR' },
-  CHILE: { codigo: 'CL', nombre: 'CHILE', iso: 'CL' },
-  CL: { codigo: 'CL', nombre: 'CHILE', iso: 'CL' },
-  CHI: { codigo: 'CL', nombre: 'CHILE', iso: 'CL' },
-  PARAGUAY: { codigo: 'PY', nombre: 'PARAGUAY', iso: 'PY' },
-  PY: { codigo: 'PY', nombre: 'PARAGUAY', iso: 'PY' },
-  PAR: { codigo: 'PY', nombre: 'PARAGUAY', iso: 'PY' },
-  PERU: { codigo: 'PE', nombre: 'PERÚ', iso: 'PE' },
-  PERÚ: { codigo: 'PE', nombre: 'PERÚ', iso: 'PE' },
-  PE: { codigo: 'PE', nombre: 'PERÚ', iso: 'PE' },
-  PER: { codigo: 'PE', nombre: 'PERÚ', iso: 'PE' },
-  BOLIVIA: { codigo: 'BO', nombre: 'BOLIVIA', iso: 'BO' },
-  BO: { codigo: 'BO', nombre: 'BOLIVIA', iso: 'BO' },
-  COLOMBIA: { codigo: 'CO', nombre: 'COLOMBIA', iso: 'CO' },
-  CO: { codigo: 'CO', nombre: 'COLOMBIA', iso: 'CO' },
-  MEXICO: { codigo: 'MX', nombre: 'MÉXICO', iso: 'MX' },
-  MÉXICO: { codigo: 'MX', nombre: 'MÉXICO', iso: 'MX' },
-  MX: { codigo: 'MX', nombre: 'MÉXICO', iso: 'MX' },
-  ESPAÑA: { codigo: 'ES', nombre: 'ESPAÑA', iso: 'ES' },
-  ESPANA: { codigo: 'ES', nombre: 'ESPAÑA', iso: 'ES' },
-  ES: { codigo: 'ES', nombre: 'ESPAÑA', iso: 'ES' },
-  ESP: { codigo: 'ES', nombre: 'ESPAÑA', iso: 'ES' },
-  ITALIA: { codigo: 'IT', nombre: 'ITALIA', iso: 'IT' },
-  IT: { codigo: 'IT', nombre: 'ITALIA', iso: 'IT' },
-  ITA: { codigo: 'IT', nombre: 'ITALIA', iso: 'IT' },
-  ESTADOS_UNIDOS: { codigo: 'US', nombre: 'ESTADOS UNIDOS', iso: 'US' },
-  USA: { codigo: 'US', nombre: 'ESTADOS UNIDOS', iso: 'US' },
-  US: { codigo: 'US', nombre: 'ESTADOS UNIDOS', iso: 'US' },
-  EEUU: { codigo: 'US', nombre: 'ESTADOS UNIDOS', iso: 'US' },
-  PORTUGAL: { codigo: 'PT', nombre: 'PORTUGAL', iso: 'PT' },
-  PT: { codigo: 'PT', nombre: 'PORTUGAL', iso: 'PT' },
-  FRANCIA: { codigo: 'FR', nombre: 'FRANCIA', iso: 'FR' },
-  FR: { codigo: 'FR', nombre: 'FRANCIA', iso: 'FR' },
-  ALEMANIA: { codigo: 'DE', nombre: 'ALEMANIA', iso: 'DE' },
-  DE: { codigo: 'DE', nombre: 'ALEMANIA', iso: 'DE' },
-  REINO_UNIDO: { codigo: 'GB', nombre: 'REINO UNIDO', iso: 'GB' },
-  UK: { codigo: 'GB', nombre: 'REINO UNIDO', iso: 'GB' },
-  GB: { codigo: 'GB', nombre: 'REINO UNIDO', iso: 'GB' },
-  JAPON: { codigo: 'JP', nombre: 'JAPÓN', iso: 'JP' },
-  JAPÓN: { codigo: 'JP', nombre: 'JAPÓN', iso: 'JP' },
-  JP: { codigo: 'JP', nombre: 'JAPÓN', iso: 'JP' },
-  FINLANDIA: { codigo: 'FI', nombre: 'FINLANDIA', iso: 'FI' },
-  FI: { codigo: 'FI', nombre: 'FINLANDIA', iso: 'FI' },
-  SUECIA: { codigo: 'SE', nombre: 'SUECIA', iso: 'SE' },
-  SE: { codigo: 'SE', nombre: 'SUECIA', iso: 'SE' },
-  NORUEGA: { codigo: 'NO', nombre: 'NORUEGA', iso: 'NO' },
-  NO: { codigo: 'NO', nombre: 'NORUEGA', iso: 'NO' },
-  POLONIA: { codigo: 'PL', nombre: 'POLONIA', iso: 'PL' },
-  PL: { codigo: 'PL', nombre: 'POLONIA', iso: 'PL' },
-  GRECIA: { codigo: 'GR', nombre: 'GRECIA', iso: 'GR' },
-  GR: { codigo: 'GR', nombre: 'GRECIA', iso: 'GR' },
-  KENIA: { codigo: 'KE', nombre: 'KENIA', iso: 'KE' },
-  KE: { codigo: 'KE', nombre: 'KENIA', iso: 'KE' },
-  JORDANIA: { codigo: 'JO', nombre: 'JORDANIA', iso: 'JO' },
-  JO: { codigo: 'JO', nombre: 'JORDANIA', iso: 'JO' }
+const PESTANAS_PROTEGIDAS = new Set([
+  'eventos',
+  'livetiming',
+  'resultados',
+  'calendario',
+  'campeonato'
+]);
+
+const NOMBRES_PESTANAS = {
+  eventos: 'EVENTOS',
+  livetiming: 'LIVETIMING',
+  resultados: 'RESULTADOS',
+  calendario: 'CALENDARIO',
+  campeonato: 'PUNTOS CAMPEONATOS'
 };
 
+const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
+
+const CACHE_TTL_MS = 10 * 60 * 1000;
+const SESION_STORAGE_KEY = 'esp_sesion_usuario';
+const IMAGENES_EVENTOS_STORAGE_KEY = 'esp_imagenes_eventos_v1';
+
+const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
+const DEFAULT_INICIO_TITULO = '';
+const DEFAULT_FOOTER_TEXTO =
+  'Temporada Oficial 2027 • 10 años de Espíndola Competición construyendo competencia, tramos de rally y comunidad.';
+
 const PAISES_RALLY_OPCIONES = [
-  { codigo: '', nombre: 'SIN BANDERA / GENERAL' },
+  { codigo: 'ES', nombre: 'ESPAÑA' },
   { codigo: 'AR', nombre: 'ARGENTINA' },
-  { codigo: 'BR', nombre: 'BRASIL' },
-  { codigo: 'UY', nombre: 'URUGUAY' },
-  { codigo: 'CL', nombre: 'CHILE' },
-  { codigo: 'PY', nombre: 'PARAGUAY' },
   { codigo: 'PE', nombre: 'PERÚ' },
-  { codigo: 'BO', nombre: 'BOLIVIA' },
+  { codigo: 'BR', nombre: 'BRASIL' },
+  { codigo: 'CL', nombre: 'CHILE' },
+  { codigo: 'UY', nombre: 'URUGUAY' },
+  { codigo: 'PY', nombre: 'PARAGUAY' },
   { codigo: 'CO', nombre: 'COLOMBIA' },
   { codigo: 'MX', nombre: 'MÉXICO' },
-  { codigo: 'ES', nombre: 'ESPAÑA' },
-  { codigo: 'PT', nombre: 'PORTUGAL' },
+  { codigo: 'IC', nombre: 'ISLAS CANARIAS' },
   { codigo: 'IT', nombre: 'ITALIA' },
   { codigo: 'FR', nombre: 'FRANCIA' },
-  { codigo: 'DE', nombre: 'ALEMANIA' },
-  { codigo: 'GB', nombre: 'REINO UNIDO' },
-  { codigo: 'FI', nombre: 'FINLANDIA' },
-  { codigo: 'SE', nombre: 'SUECIA' },
-  { codigo: 'PL', nombre: 'POLONIA' },
-  { codigo: 'GR', nombre: 'GRECIA' },
-  { codigo: 'KE', nombre: 'KENIA' },
-  { codigo: 'JP', nombre: 'JAPÓN' },
   { codigo: 'US', nombre: 'ESTADOS UNIDOS' }
 ];
 
-function resolverInfoPais(valorPais) {
-  const limpio = String(valorPais || '').trim().toUpperCase();
-  if (!limpio) return null;
+const normalizarUrlImagen = (img) => {
+  if (!img) return '';
+  if (typeof img === 'string') return img.trim();
+  if (typeof img === 'object') {
+    const candidato =
+      img.url ||
+      img.imagen_url ||
+      img.secure_url ||
+      img.publicUrl ||
+      img.public_url ||
+      img.base64 ||
+      img.dataUrl ||
+      img.data ||
+      img.src ||
+      img.preview ||
+      '';
+    return typeof candidato === 'string' ? candidato.trim() : '';
+  }
+  return '';
+};
 
-  if (BANDERAS_POR_PAIS[limpio]) {
-    return BANDERAS_POR_PAIS[limpio];
+const leerMapaImagenesEventos = () => {
+  try {
+    const raw = localStorage.getItem(IMAGENES_EVENTOS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const guardarMapaImagenesEventos = (mapa) => {
+  try {
+    localStorage.setItem(IMAGENES_EVENTOS_STORAGE_KEY, JSON.stringify(mapa));
+  } catch {
+    // ignorar si excede cuota de localStorage (p. ej. base64 muy pesado)
+  }
+};
+
+const extraerHoraMinutos = (horarioTexto) => {
+  if (!horarioTexto) return null;
+  const limpio = String(horarioTexto).trim().toUpperCase();
+  const match = limpio.match(/(\d{1,2})(?::(\d{2}))?/);
+  if (!match) return null;
+  let horas = parseInt(match[1], 10);
+  const minutos = match[2] ? parseInt(match[2], 10) : 0;
+  if (Number.isNaN(horas) || Number.isNaN(minutos) || horas > 23 || minutos > 59) return null;
+
+  if (limpio.includes('PM') && horas < 12) horas += 12;
+  if (limpio.includes('AM') && horas === 12) horas = 0;
+
+  return { horas, minutos };
+};
+
+const obtenerOffsetMinutosEnZona = (dateObj, timeZone) => {
+  try {
+    const partes = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).formatToParts(dateObj);
+
+    const mapa = {};
+    for (const p of partes) {
+      if (p.type !== 'literal') mapa[p.type] = parseInt(p.value, 10);
+    }
+    const horaAjustada = mapa.hour === 24 ? 0 : mapa.hour;
+    const asUtc = Date.UTC(mapa.year, mapa.month - 1, mapa.day, horaAjustada, mapa.minute, mapa.second);
+    return (asUtc - dateObj.getTime()) / 60000;
+  } catch {
+    return null;
+  }
+};
+
+const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto) => {
+  const textoOriginal = (horarioTexto || '21:00 HS').trim().toUpperCase();
+  const hm = extraerHoraMinutos(textoOriginal);
+  if (!hm) {
+    return {
+      horaConvertida: textoOriginal,
+      horaArgentina: textoOriginal,
+      esMismaHora: true
+    };
   }
 
-  const normalizado = limpio.replace(/\s+/g, '_');
-  if (BANDERAS_POR_PAIS[normalizado]) {
-    return BANDERAS_POR_PAIS[normalizado];
+  const zonaDetectada = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Argentina/Buenos_Aires';
+  const zonaArgentina = 'America/Argentina/Buenos_Aires';
+
+  const [yStr, mStr, dStr] = (fechaStr || '').split('-');
+  const anio = parseInt(yStr, 10) || new Date().getFullYear();
+  const mes = (parseInt(mStr, 10) || (new Date().getMonth() + 1)) - 1;
+  const dia = parseInt(dStr, 10) || new Date().getDate();
+
+  const instanteBase = new Date(Date.UTC(anio, mes, dia, hm.horas + 3, hm.minutos, 0));
+  const offsetArgMin = obtenerOffsetMinutosEnZona(instanteBase, zonaArgentina) ?? -180;
+  const instanteRealUtc = new Date(
+    Date.UTC(anio, mes, dia, hm.horas, hm.minutos, 0) - offsetArgMin * 60000
+  );
+
+  const offsetDestinoMin = obtenerOffsetMinutosEnZona(instanteRealUtc, zonaDetectada);
+  const diffMinutos = offsetDestinoMin !== null ? offsetDestinoMin - offsetArgMin : 0;
+
+  let horaFormateada = textoOriginal;
+  try {
+    horaFormateada = new Intl.DateTimeFormat('es-AR', {
+      timeZone: zonaDetectada,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(instanteRealUtc);
+  } catch {
+    const totalMinDestino = (((hm.horas * 60 + hm.minutos + diffMinutos) % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(totalMinDestino / 60)).padStart(2, '0');
+    const mm = String(totalMinDestino % 60).padStart(2, '0');
+    horaFormateada = `${hh}:${mm}`;
   }
 
-  const sinAcentos = limpio.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  if (BANDERAS_POR_PAIS[sinAcentos]) {
-    return BANDERAS_POR_PAIS[sinAcentos];
+  const horaArgFormateada = `${String(hm.horas).padStart(2, '0')}:${String(hm.minutos).padStart(2, '0')}`;
+
+  return {
+    horaConvertida: `${horaFormateada} HS`,
+    horaArgentina: `${horaArgFormateada} HS`,
+    esMismaHora: diffMinutos === 0
+  };
+};
+
+const leerCache = (clave) => {
+  try {
+    const raw = sessionStorage.getItem(clave);
+    if (!raw) return null;
+    const { ts, data } = JSON.parse(raw);
+    if (Date.now() - ts > CACHE_TTL_MS) {
+      sessionStorage.removeItem(clave);
+      return null;
+    }
+    return data;
+  } catch {
+    return null;
   }
+};
 
-  return null;
-}
+const guardarCache = (clave, data) => {
+  try {
+    sessionStorage.setItem(clave, JSON.stringify({ ts: Date.now(), data }));
+  } catch {
+    // ignorar si sessionStorage está lleno o bloqueado
+  }
+};
 
-function renderBanderaRally(valorPais) {
-  const info = resolverInfoPais(valorPais);
-  if (!info) return null;
-  const isoLower = info.iso.toLowerCase();
+const leerSesionGuardada = () => {
+  try {
+    const raw = localStorage.getItem(SESION_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const resolverCodigoIsoPais = (pais) => {
+  if (!pais) return 'ar';
+  const p = String(pais).toUpperCase().trim();
+  if (p.includes('ARGENTINA') || p === 'AR') return 'ar';
+  if (p.includes('PERU') || p.includes('PERÚ') || p === 'PE') return 'pe';
+  if (p.includes('BRASIL') || p.includes('BRAZIL') || p === 'BR') return 'br';
+  if (p.includes('CHILE') || p === 'CL') return 'cl';
+  if (p.includes('URUGUAY') || p === 'UY') return 'uy';
+  if (p.includes('PARAGUAY') || p === 'PY') return 'py';
+  if (p.includes('COLOMBIA') || p === 'CO') return 'co';
+  if (p.includes('MEXICO') || p.includes('MÉXICO') || p === 'MX') return 'mx';
+  if (p.includes('CANARIAS') || p.includes('ISLAS CANARIAS') || p === 'IC') return 'ic';
+  if (p.includes('ESPAÑA') || p.includes('SPAIN') || p === 'ES') return 'es';
+  if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p === 'EEUU' || p === 'US') return 'us';
+  if (p.includes('ITALIA') || p === 'IT') return 'it';
+  if (p.includes('FRANCIA') || p === 'FR') return 'fr';
+  return 'ar';
+};
+
+const normalizarTextoPais = (paisRaw = '') =>
+  String(paisRaw || '')
+    .replace(/🇦🇷|🇧🇷|🇨🇱|🇺🇾|🇵🇾|🇨🇴|🇲🇽|🇪🇸|🇺🇸|🇮🇹|🇫🇷|🇵🇪|🇮🇨/g, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toUpperCase();
+
+const ordenarPorNacionalidad = (lista = []) => {
+  const prioridadPais = (paisNorm) => {
+    if (paisNorm === 'ARGENTINA' || paisNorm === 'AR') return 0;
+    if (paisNorm === 'PERU' || paisNorm === 'PE') return 1;
+    return 2;
+  };
+
+  return [...lista].sort((a, b) => {
+    const paisA = normalizarTextoPais(a.nacionalidad || a.pais_origen);
+    const paisB = normalizarTextoPais(b.nacionalidad || b.pais_origen);
+
+    const prioA = prioridadPais(paisA);
+    const prioB = prioridadPais(paisB);
+    if (prioA !== prioB) return prioA - prioB;
+
+    if (paisA !== paisB) {
+      return paisA.localeCompare(paisB, 'es');
+    }
+
+    const nombreA = String(a.nombre_piloto || '').trim().toUpperCase();
+    const nombreB = String(b.nombre_piloto || '').trim().toUpperCase();
+    return nombreA.localeCompare(nombreB, 'es');
+  });
+};
+
+const renderBanderaRally = (paisOrCodigo) => {
+  if (!paisOrCodigo) return null;
+  const iso = resolverCodigoIsoPais(paisOrCodigo);
+  const opcionMatch = PAISES_RALLY_OPCIONES.find(
+    (op) => op.codigo === iso || op.nombre === String(paisOrCodigo).toUpperCase().trim()
+  );
+  const etiqueta = opcionMatch ? opcionMatch.nombre : String(paisOrCodigo).toUpperCase().trim();
 
   return (
-    <span className="inline-flex items-center gap-1 bg-black/75 border border-white/25 rounded px-1.5 py-0.5 leading-none shrink-0">
+    <span className="inline-flex items-center gap-1 bg-black/85 border border-white/25 text-white font-wrc text-[9px] px-2 py-0.5 rounded shadow">
       <img
-        src={`https://flagcdn.com/w20/${isoLower}.png`}
-        srcSet={`https://flagcdn.com/w40/${isoLower}.png 2x`}
-        alt={info.nombre}
-        className="w-4 h-3 object-cover rounded-[2px] border border-white/20"
-        loading="lazy"
+        src={`https://flagcdn.com/w40/${iso}.png`}
+        alt={etiqueta}
+        className="w-3.5 h-2.5 object-cover rounded-[1px] border border-white/20 shrink-0"
       />
-      <span className="font-wrc text-[9px] text-white tracking-wider">{info.codigo}</span>
+      <span>{etiqueta}</span>
     </span>
   );
-}
+};
 
-function extraerPaisYDescripcionCarrera(carrera) {
-  const descRaw = String(carrera?.descripcion || '').trim();
-  const match = descRaw.match(/^\[PAIS:([^\]]+)\]\s*(.*)$/i);
-  if (match) {
-    return {
-      pais: match[1].trim().toUpperCase(),
-      descripcionLimpia: match[2].trim()
-    };
-  }
-  return {
-    pais: '',
-    descripcionLimpia: descRaw
-  };
-}
+const obtenerBanderaPais = (pais) => {
+  if (!pais) return <span className="inline-flex items-center gap-1.5">ARGENTINA <img src="https://flagcdn.com/w20/ar.png" alt="AR" className="w-4 h-3 object-cover rounded-[2px] shadow-sm inline-block align-middle" /></span>;
 
-function componerDescripcionConPais(pais, descripcion) {
-  const descLimpia = String(descripcion || '').trim();
-  const paisLimpio = String(pais || '').trim().toUpperCase();
-  if (!paisLimpio) return descLimpia;
-  return descLimpia ? `[PAIS:${paisLimpio}] ${descLimpia}` : `[PAIS:${paisLimpio}]`;
-}
+  const p = pais.toUpperCase().trim();
+  const codigoIso = resolverCodigoIsoPais(p);
 
-function extraerPaisEvento(ev) {
-  const modelos = String(ev?.modelos_autos || '').trim();
-  const match = modelos.match(/\[PAIS:([^\]]+)\]/i);
-  if (match) return match[1].trim().toUpperCase();
-  return '';
-}
-
-function componerModelosConPais(modelosAutos, pais) {
-  const sinTag = String(modelosAutos || '').replace(/\[PAIS:[^\]]+\]/gi, '').trim();
-  const paisLimpio = String(pais || '').trim().toUpperCase();
-  if (!paisLimpio) return sinTag;
-  return sinTag ? `${sinTag} [PAIS:${paisLimpio}]` : `[PAIS:${paisLimpio}]`;
-}
-
-function limpiarModelosParaMostrar(modelosAutos) {
-  return String(modelosAutos || '').replace(/\[PAIS:[^\]]+\]/gi, '').trim();
-}
-
-function obtenerBanderaPais(nacionalidad) {
-  const limpio = (nacionalidad || '').toString().trim().toUpperCase();
-  if (!limpio) return '🇦🇷 ARGENTINA';
-  const info = resolverInfoPais(limpio);
-  if (info) {
-    const emojis = {
-      AR: '🇦🇷', UY: '🇺🇾', BR: '🇧🇷', CL: '🇨🇱', PY: '🇵🇾', PE: '🇵🇪',
-      BO: '🇧🇴', CO: '🇨🇴', MX: '🇲🇽', ES: '🇪🇸', IT: '🇮🇹', US: '🇺🇸',
-      PT: '🇵🇹', FR: '🇫🇷', DE: '🇩🇪', GB: '🇬🇧', JP: '🇯🇵', FI: '🇫🇮',
-      SE: '🇸🇪', NO: '🇳🇴', PL: '🇵🇱', GR: '🇬🇷', KE: '🇰🇪', JO: '🇯🇴'
-    };
-    return `${emojis[info.codigo] || '🏁'} ${info.nombre}`;
-  }
-  return `🏁 ${limpio}`;
-}
-
-function esPilotoArgentino(nacionalidad) {
-  const info = resolverInfoPais(nacionalidad);
-  return info?.codigo === 'AR' || !nacionalidad;
-}
-
-function ordenarPorNacionalidad(lista) {
-  return [...lista].sort((a, b) => {
-    const aEsArg = esPilotoArgentino(a.nacionalidad || a.pais_origen);
-    const bEsArg = esPilotoArgentino(b.nacionalidad || b.pais_origen);
-    if (aEsArg && !bEsArg) return -1;
-    if (!aEsArg && bEsArg) return 1;
-    const nacA = (a.nacionalidad || a.pais_origen || 'ARGENTINA').toString().toUpperCase();
-    const nacB = (b.nacionalidad || b.pais_origen || 'ARGENTINA').toString().toUpperCase();
-    const cmpNac = nacA.localeCompare(nacB);
-    if (cmpNac !== 0) return cmpNac;
-    const nomA = (a.nombre_piloto || '').toString().toUpperCase();
-    const nomB = (b.nombre_piloto || '').toString().toUpperCase();
-    return nomA.localeCompare(nomB);
-  });
-}
-
-function normalizarUrlImagen(url) {
-  if (!url || typeof url !== 'string') return '';
-  let clean = url.trim().replace(/^["']|["']$/g, '');
-  if (!clean) return '';
-
-  const driveFileMatch = clean.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
-  if (driveFileMatch?.[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveFileMatch[1]}`;
+  let nombreLimpio = p.replace(/🇦🇷|🇧🇷|🇨🇱|🇺🇾|🇵🇾|🇨🇴|🇲🇽|🇪🇸|🇺🇸|🇮🇹|🇫🇷|🇵🇪|🇮🇨/g, '').trim();
+  if (nombreLimpio === 'AR' || nombreLimpio === '') {
+    nombreLimpio = 'ARGENTINA';
   }
 
-  const driveOpenMatch = clean.match(/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i);
-  if (driveOpenMatch?.[1]) {
-    return `https://drive.google.com/uc?export=view&id=${driveOpenMatch[1]}`;
+  return (
+    <span className="inline-flex items-center gap-1.5 align-middle">
+      <span>{nombreLimpio}</span>
+      <img
+        src={`https://flagcdn.com/w40/${codigoIso}.png`}
+        alt={codigoIso}
+        className="w-4 h-3 object-cover rounded-[2px] shadow-sm inline-block align-middle border border-white/20"
+      />
+    </span>
+  );
+};
+
+const extraerPaisEvento = (ev) => {
+  if (ev?.pais) return String(ev.pais).trim().toUpperCase();
+  const match = String(ev?.descripcion || '').match(/\[PAIS:([^\]]+)\]/i);
+  return match ? match[1].trim().toUpperCase() : 'ARGENTINA';
+};
+
+const obtenerImagenEvento = (ev, mapaLocal = {}) => {
+  const urlServidor = normalizarUrlImagen(ev?.imagen_url || ev?.imagen || ev?.foto || ev?.miniatura);
+  if (urlServidor) return urlServidor;
+  if (ev?.id && mapaLocal[String(ev.id)]) {
+    return mapaLocal[String(ev.id)];
   }
-
-  return clean;
-}
-
-function obtenerFotoFama(piloto) {
-  const inicial = (piloto?.nombre || 'E').charAt(0).toUpperCase();
-  const foto = normalizarUrlImagen(piloto?.foto);
-  if (foto) return foto;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">
-    <rect width="160" height="160" rx="80" fill="#171717"/>
-    <circle cx="80" cy="80" r="74" fill="none" stroke="#38bdf8" stroke-width="4"/>
-    <text x="80" y="98" text-anchor="middle" fill="#38bdf8" font-family="Arial, sans-serif" font-size="60" font-weight="bold">${inicial}</text>
-  </svg>`;
-  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-}
-
-function obtenerImagenEvento(ev, mapaLocal = {}) {
-  if (ev?.id && mapaLocal[ev.id]) {
-    return normalizarUrlImagen(mapaLocal[ev.id]);
-  }
-  const url = normalizarUrlImagen(ev?.imagen_url);
-  if (url) return url;
   return '/FondoTaller.png';
-}
-
-function cargarImagenCanvas(src) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve(img);
-    img.onerror = () => {
-      if (src !== '/FondoTaller.png') {
-        const fallbackImg = new Image();
-        fallbackImg.crossOrigin = 'anonymous';
-        fallbackImg.onload = () => resolve(fallbackImg);
-        fallbackImg.onerror = () => resolve(null);
-        fallbackImg.src = '/FondoTaller.png';
-      } else {
-        resolve(null);
-      }
-    };
-    img.src = src;
-  });
-}
-
-function dibujarImagenCover(ctx, img, x, y, w, h) {
-  if (!img) return;
-  const imgRatio = img.width / img.height;
-  const boxRatio = w / h;
-  let drawW = w;
-  let drawH = h;
-  let offsetX = x;
-  let offsetY = y;
-
-  if (imgRatio > boxRatio) {
-    drawH = h;
-    drawW = h * imgRatio;
-    offsetX = x - (drawW - w) / 2;
-  } else {
-    drawW = w;
-    drawH = w / imgRatio;
-    offsetY = y - (drawH - h) / 2;
-  }
-
-  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
-}
-
-function dibujarTarjetaPodioCanvas(ctx, piloto, puesto, x, y, w, h, imgAvatar) {
-  const esPrimero = puesto === 1;
-  const esSegundo = puesto === 2;
-
-  ctx.save();
-  ctx.fillStyle = esPrimero ? 'rgba(14, 116, 144, 0.28)' : 'rgba(15, 23, 42, 0.85)';
-  ctx.strokeStyle = esPrimero ? '#38bdf8' : esSegundo ? '#cbd5e1' : '#0284c7';
-  ctx.lineWidth = esPrimero ? 3.5 : 2;
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 20);
-  ctx.fill();
-  ctx.stroke();
-
-  const badgeW = esPrimero ? 170 : 150;
-  const badgeH = 30;
-  const badgeX = x + (w - badgeW) / 2;
-  const badgeY = y - badgeH / 2;
-
-  ctx.fillStyle = esPrimero ? '#38bdf8' : esSegundo ? '#e2e8f0' : '#0369a1';
-  ctx.beginPath();
-  ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 15);
-  ctx.fill();
-
-  ctx.fillStyle = esPrimero || esSegundo ? '#090d16' : '#ffffff';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const medalla = puesto === 1 ? '🥇' : puesto === 2 ? '🥈' : '🥉';
-  ctx.fillText(`${medalla} ${puesto}º PUESTO`, x + w / 2, badgeY + badgeH / 2 + 1);
-
-  const radio = esPrimero ? 52 : 44;
-  const cx = x + w / 2;
-  const cy = y + 78;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, radio, 0, Math.PI * 2);
-  ctx.closePath();
-  ctx.clip();
-  if (imgAvatar) {
-    dibujarImagenCover(ctx, imgAvatar, cx - radio, cy - radio, radio * 2, radio * 2);
-  } else {
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(cx - radio, cy - radio, radio * 2, radio * 2);
-  }
-  ctx.restore();
-
-  ctx.strokeStyle = esPrimero ? '#38bdf8' : '#94a3b8';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(cx, cy, radio, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = esPrimero ? '#38bdf8' : '#ffffff';
-  ctx.font = `900 ${esPrimero ? 24 : 20}px Arial, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText(String(piloto.nombre || 'PILOTO').toUpperCase(), cx, cy + radio + 26, w - 24);
-
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = 'bold 12px Arial, sans-serif';
-  ctx.fillText(String(piloto.nacionalidad || 'ARGENTINA').toUpperCase(), cx, cy + radio + 48, w - 24);
-
-  const boxW = w - 36;
-  const boxH = 38;
-  const boxX = x + 18;
-  const boxY = y + h - boxH - 18;
-
-  ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(boxX, boxY, boxW, boxH, 10);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#e0f2fe';
-  ctx.font = 'bold 14px Arial, sans-serif';
-  ctx.fillText(`TÍTULOS: ${piloto.campeonatos || 0} 🏆`, cx, boxY + boxH / 2 + 1, boxW - 12);
-
-  ctx.restore();
-}
-
-async function descargarImagenSalonFama({ hallFama, totalTitulos, obtenerFoto, formato = '16:9' }) {
-  if (!Array.isArray(hallFama) || hallFama.length === 0) return;
-
-  const esVertical = formato === '9:16';
-  const width = esVertical ? 1080 : 1920;
-  const height = esVertical ? 1920 : 1080;
-
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-
-  const [imgFondo, imgLogo, ...imgsPodio] = await Promise.all([
-    cargarImagenCanvas('/FondoTaller.png'),
-    cargarImagenCanvas('/logo.svg'),
-    ...hallFama.slice(0, 3).map((p) => cargarImagenCanvas(obtenerFoto(p)))
-  ]);
-
-  if (imgFondo) {
-    dibujarImagenCover(ctx, imgFondo, 0, 0, width, height);
-  } else {
-    ctx.fillStyle = '#050505';
-    ctx.fillRect(0, 0, width, height);
-  }
-
-  const grad = ctx.createLinearGradient(0, 0, 0, height);
-  grad.addColorStop(0, 'rgba(5, 5, 5, 0.84)');
-  grad.addColorStop(0.5, 'rgba(5, 5, 5, 0.72)');
-  grad.addColorStop(1, 'rgba(5, 5, 5, 0.92)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
-
-  ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(28, 28, width - 56, height - 56);
-
-  if (imgLogo) {
-    const logoH = esVertical ? 54 : 58;
-    const logoW = Math.min(260, (imgLogo.width / (imgLogo.height || 1)) * logoH);
-    ctx.drawImage(imgLogo, 64, 56, logoW, logoH);
-  }
-
-  const badgeTotalW = esVertical ? 280 : 320;
-  const badgeTotalH = 68;
-  const badgeTotalX = width - 64 - badgeTotalW;
-  const badgeTotalY = 52;
-
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(badgeTotalX, badgeTotalY, badgeTotalW, badgeTotalH, 14);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = 'bold 12px Arial, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('CAMPEONATOS EN TOTAL', badgeTotalX + 18, badgeTotalY + 24);
-
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = '900 24px Arial, sans-serif';
-  ctx.fillText(`${totalTitulos} TÍTULOS 🏆`, badgeTotalX + 18, badgeTotalY + 52);
-
-  const tituloY = esVertical ? 175 : 155;
-  ctx.fillStyle = '#38bdf8';
-  ctx.font = `900 ${esVertical ? 46 : 52}px Arial, sans-serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText('SALÓN DE LA FAMA', width / 2, tituloY);
-
-  ctx.fillStyle = '#e2e8f0';
-  ctx.font = `bold ${esVertical ? 18 : 20}px Arial, sans-serif`;
-  ctx.fillText('PODIO DE CAMPEONES • ESPÍNDOLA COMPETICIÓN', width / 2, tituloY + 34);
-
-  const podioTop = esVertical ? 275 : 255;
-
-  if (esVertical) {
-    const cardW = 860;
-    const cardH = 225;
-    const cardX = (width - cardW) / 2;
-
-    hallFama.slice(0, 3).forEach((piloto, idx) => {
-      const yPos = podioTop + idx * (cardH + 34);
-      ctx.save();
-      ctx.fillStyle = idx === 0 ? 'rgba(14, 116, 144, 0.30)' : 'rgba(15, 23, 42, 0.88)';
-      ctx.strokeStyle = idx === 0 ? '#38bdf8' : idx === 1 ? '#cbd5e1' : '#0284c7';
-      ctx.lineWidth = idx === 0 ? 3.5 : 2;
-      ctx.beginPath();
-      ctx.roundRect(cardX, yPos, cardW, cardH, 20);
-      ctx.fill();
-      ctx.stroke();
-
-      const medalla = idx === 0 ? '🥇 1º' : idx === 1 ? '🥈 2º' : '🥉 3º';
-      ctx.fillStyle = idx === 0 ? '#38bdf8' : '#ffffff';
-      ctx.font = '900 24px Arial, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText(medalla, cardX + 28, yPos + 45);
-
-      const radio = 54;
-      const cx = cardX + 175;
-      const cy = yPos + cardH / 2 + 6;
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(cx, cy, radio, 0, Math.PI * 2);
-      ctx.closePath();
-      ctx.clip();
-      if (imgsPodio[idx]) {
-        dibujarImagenCover(ctx, imgsPodio[idx], cx - radio, cy - radio, radio * 2, radio * 2);
-      }
-      ctx.restore();
-
-      ctx.strokeStyle = idx === 0 ? '#38bdf8' : '#94a3b8';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radio, 0, Math.PI * 2);
-      ctx.stroke();
-
-      ctx.fillStyle = idx === 0 ? '#38bdf8' : '#ffffff';
-      ctx.font = '900 32px Arial, sans-serif';
-      ctx.fillText(String(piloto.nombre || 'PILOTO').toUpperCase(), cx + 82, cy - 12, 420);
-
-      ctx.fillStyle = '#cbd5e1';
-      ctx.font = 'bold 18px Arial, sans-serif';
-      ctx.fillText(String(piloto.nacionalidad || 'ARGENTINA').toUpperCase(), cx + 82, cy + 22, 420);
-
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = '900 28px Arial, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(`${piloto.campeonatos || 0} TÍTULOS 🏆`, cardX + cardW - 28, cy + 8);
-      ctx.restore();
-    });
-
-    const extras = hallFama.slice(3, 7);
-    if (extras.length > 0) {
-      const listTop = podioTop + 3 * (225 + 34) + 12;
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = 'bold 20px Arial, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('RANKING COMPLETO', width / 2, listTop);
-
-      extras.forEach((p, i) => {
-        const rowY = listTop + 36 + i * 38;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
-        ctx.fillRect(cardX, rowY - 22, cardW, 32);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(`#${i + 4}`, cardX + 20, rowY);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.fillText(String(p.nombre || '').toUpperCase(), cardX + 80, rowY, 520);
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.textAlign = 'right';
-        ctx.fillText(`${p.campeonatos || 0} TÍTULOS 🏆`, cardX + cardW - 20, rowY);
-      });
-    }
-  } else {
-    const colW = 460;
-    const gap = 36;
-    const totalW = colW * 3 + gap * 2;
-    const startX = (width - totalW) / 2;
-
-    if (hallFama[1]) {
-      dibujarTarjetaPodioCanvas(ctx, hallFama[1], 2, startX, podioTop + 45, colW, 255, imgsPodio[1]);
-    }
-    if (hallFama[0]) {
-      dibujarTarjetaPodioCanvas(ctx, hallFama[0], 1, startX + colW + gap, podioTop + 15, colW, 285, imgsPodio[0]);
-    }
-    if (hallFama[2]) {
-      dibujarTarjetaPodioCanvas(ctx, hallFama[2], 3, startX + (colW + gap) * 2, podioTop + 45, colW, 255, imgsPodio[2]);
-    }
-
-    const extras = hallFama.slice(3, 9);
-    if (extras.length > 0) {
-      const listTop = podioTop + 345;
-      ctx.fillStyle = 'rgba(10, 15, 25, 0.86)';
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(startX, listTop, totalW, 270, 16);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#38bdf8';
-      ctx.font = 'bold 16px Arial, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('RANKING COMPLETO DEL SALÓN DE LA FAMA', startX + 24, listTop + 32);
-
-      extras.forEach((p, i) => {
-        const col = i < 3 ? 0 : 1;
-        const fila = i % 3;
-        const rx = startX + 24 + col * (totalW / 2);
-        const ry = listTop + 72 + fila * 56;
-
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(`#${i + 4}`, rx, ry);
-
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 18px Arial, sans-serif';
-        ctx.fillText(String(p.nombre || '').toUpperCase(), rx + 48, ry, 360);
-
-        ctx.fillStyle = '#7dd3fc';
-        ctx.font = 'bold 16px Arial, sans-serif';
-        ctx.textAlign = 'right';
-        ctx.fillText(`${p.campeonatos || 0} TÍTULOS 🏆`, rx + totalW / 2 - 48, ry);
-      });
-    }
-  }
-
-  ctx.fillStyle = '#94a3b8';
-  ctx.font = '14px Arial, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('ESPÍNDOLA COMPETICIÓN • TEMPORADA OFICIAL 2027', width / 2, height - 48);
-
-  const link = document.createElement('a');
-  const sufijo = esVertical ? '9x16' : '16x9';
-  link.download = `salon-de-la-fama-espindola-${sufijo}.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
-}
-
-function obtenerOffsetHorarioUsuario() {
-  try {
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    if (tz) {
-      const ahora = new Date();
-      const partesArg = new Intl.DateTimeFormat('en-US', {
-        timeZone: 'America/Argentina/Buenos_Aires',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      }).formatToParts(ahora);
-
-      const partesLocal = new Intl.DateTimeFormat('en-US', {
-        timeZone: tz,
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false
-      }).formatToParts(ahora);
-
-      const hArg = Number(partesArg.find((p) => p.type === 'hour')?.value ?? 0);
-      const mArg = Number(partesArg.find((p) => p.type === 'minute')?.value ?? 0);
-      const hLoc = Number(partesLocal.find((p) => p.type === 'hour')?.value ?? 0);
-      const mLoc = Number(partesLocal.find((p) => p.type === 'minute')?.value ?? 0);
-
-      let diffMin = (hLoc * 60 + mLoc) - (hArg * 60 + mArg);
-      if (diffMin > 720) diffMin -= 1440;
-      if (diffMin < -720) diffMin += 1440;
-
-      const sign = diffMin >= 0 ? '+' : '-';
-      const absMin = Math.abs(diffMin);
-      const hrs = Math.floor(absMin / 60);
-      const mins = absMin % 60;
-      const etiqueta =
-        diffMin === 0
-          ? 'HORA ARG'
-          : mins === 0
-            ? `TU HORA (${sign}${hrs}H VS ARG)`
-            : `TU HORA (${sign}${hrs}H${mins}M VS ARG)`;
-
-      return { diffMin, etiqueta };
-    }
-  } catch {
-    // Fallback por offset del navegador respecto a UTC-3
-  }
-
-  const offsetNavegadorMin = -new Date().getTimezoneOffset();
-  const offsetArgMin = -180;
-  const diffMin = offsetNavegadorMin - offsetArgMin;
-  const sign = diffMin >= 0 ? '+' : '-';
-  const absMin = Math.abs(diffMin);
-  const hrs = Math.floor(absMin / 60);
-  const mins = absMin % 60;
-
-  return {
-    diffMin,
-    etiqueta:
-      diffMin === 0
-        ? 'HORA ARG'
-        : mins === 0
-          ? `TU HORA (${sign}${hrs}H VS ARG)`
-          : `TU HORA (${sign}${hrs}H${mins}M VS ARG)`
-  };
-}
-
-function convertirHorarioDesdeArgentina(fechaStr, horarioStr) {
-  const raw = String(horarioStr || '').trim();
-  const { diffMin, etiqueta } = obtenerOffsetHorarioUsuario();
-
-  if (!raw) {
-    return {
-      horaArgentina: 'A CONFIRMAR',
-      horaConvertida: 'A CONFIRMAR',
-      esMismaHora: true,
-      etiquetaZona: etiqueta
-    };
-  }
-
-  const match24 = raw.match(/(\d{1,2})\s*[:.]\s*(\d{2})/);
-  const matchHoraSola = !match24 ? raw.match(/\b(\d{1,2})\s*(?:HS|H|HRS)?\b/i) : null;
-
-  let horas = null;
-  let minutos = 0;
-
-  if (match24) {
-    horas = Number(match24[1]);
-    minutos = Number(match24[2]);
-  } else if (matchHoraSola) {
-    horas = Number(matchHoraSola[1]);
-    minutos = 0;
-  }
-
-  if (horas === null || Number.isNaN(horas) || horas < 0 || horas > 23 || minutos < 0 || minutos > 59) {
-    return {
-      horaArgentina: raw.toUpperCase(),
-      horaConvertida: raw.toUpperCase(),
-      esMismaHora: true,
-      etiquetaZona: etiqueta
-    };
-  }
-
-  const totalMinArg = horas * 60 + minutos;
-  const totalMinLocal = (((totalMinArg + diffMin) % 1440) + 1440) % 1440;
-  const hLocal = Math.floor(totalMinLocal / 60);
-  const mLocal = totalMinLocal % 60;
-
-  const argFormateada = `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')} HS`;
-  const localFormateada = `${String(hLocal).padStart(2, '0')}:${String(mLocal).padStart(2, '0')} HS`;
-
-  return {
-    horaArgentina: argFormateada,
-    horaConvertida: localFormateada,
-    esMismaHora: diffMin === 0,
-    etiquetaZona: etiqueta
-  };
-}
-
-function SubirImagen({ onUpload, currentUrl = '', inicial = 'E' }) {
-  const [subiendo, setSubiendo] = useState(false);
-  const [modoLink, setModoLink] = useState(false);
-  const [linkInput, setLinkInput] = useState(currentUrl || '');
-  const [errorMsg, setErrorMsg] = useState('');
-
-  useEffect(() => {
-    setLinkInput(currentUrl || '');
-  }, [currentUrl]);
-
-  const procesarArchivo = (file) => {
-    if (!file) return;
-    setErrorMsg('');
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 400;
-        let width = img.width;
-        let height = img.height;
-
-        if (width > MAX_WIDTH) {
-          height = (height * MAX_WIDTH) / width;
-          width = MAX_WIDTH;
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
-        onUpload(dataUrl);
-        setLinkInput(dataUrl);
-        setSubiendo(false);
-      };
-      img.onerror = () => {
-        setErrorMsg('No se pudo leer la imagen.');
-        setSubiendo(false);
-      };
-      img.src = event.target.result;
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    setSubiendo(true);
-    procesarArchivo(file);
-  };
-
-  const handlePaste = (e) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const blob = items[i].getAsFile();
-        if (blob) {
-          e.preventDefault();
-          setSubiendo(true);
-          procesarArchivo(blob);
-          return;
-        }
-      }
-    }
-  };
-
-  const handleAplicarLink = () => {
-    const limpia = normalizarUrlImagen(linkInput);
-    if (!limpia) {
-      setErrorMsg('Pegá un link directo o URL de imagen.');
-      return;
-    }
-    setErrorMsg('');
-    onUpload(limpia);
-    setModoLink(false);
-  };
-
-  const vistaPrevia = normalizarUrlImagen(currentUrl);
-
-  return (
-    <div onPaste={handlePaste} className="space-y-1.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-9 h-9 rounded-full bg-neutral-800 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden flex-shrink-0 font-wrc text-[#38bdf8] text-sm">
-          {vistaPrevia ? (
-            <img
-              src={vistaPrevia}
-              alt=""
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-                if (e.currentTarget.nextSibling) {
-                  e.currentTarget.nextSibling.style.display = 'flex';
-                }
-              }}
-              className="w-full h-full object-cover"
-            />
-          ) : null}
-          <span
-            style={{ display: vistaPrevia ? 'none' : 'flex' }}
-            className="w-full h-full items-center justify-center"
-          >
-            {inicial}
-          </span>
-        </div>
-
-        <label className="cursor-pointer bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] text-[10px] font-bold py-1.5 px-3 rounded-lg border border-neutral-700 transition flex items-center gap-1.5 shadow">
-          <span>{subiendo ? 'OPTIMIZANDO...' : '📁 ARCHIVO'}</span>
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            disabled={subiendo}
-            className="hidden"
-          />
-        </label>
-
-        <button
-          type="button"
-          onClick={() => {
-            setModoLink(!modoLink);
-            setErrorMsg('');
-          }}
-          className="cursor-pointer bg-neutral-900 hover:bg-neutral-800 text-sky-300 text-[10px] font-bold py-1.5 px-3 rounded-lg border border-[#38bdf8]/40 transition flex items-center gap-1"
-        >
-          <span>🔗 LINK</span>
-        </button>
-
-        {vistaPrevia && (
-          <button
-            type="button"
-            onClick={() => {
-              onUpload('');
-              setLinkInput('');
-              setErrorMsg('');
-            }}
-            className="text-red-400 hover:text-red-300 text-[10px] px-2 py-1 rounded hover:bg-red-500/10 transition cursor-pointer"
-          >
-            QUITAR
-          </button>
-        )}
-      </div>
-
-      {modoLink && (
-        <div className="flex flex-col sm:flex-row gap-1.5 pt-1">
-          <input
-            type="text"
-            value={linkInput}
-            onChange={(e) => setLinkInput(e.target.value)}
-            placeholder="https://... (o pegá una imagen con Ctrl+V)"
-            className="flex-1 bg-neutral-950 border border-[#38bdf8]/40 rounded-lg px-2.5 py-1 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-          />
-          <button
-            type="button"
-            onClick={handleAplicarLink}
-            className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-[10px] px-3 py-1 rounded-lg cursor-pointer"
-          >
-            USAR LINK
-          </button>
-        </div>
-      )}
-
-      {errorMsg && (
-        <p className="text-[10px] text-red-400 font-medium">{errorMsg}</p>
-      )}
-    </div>
-  );
-}
-
-function AuthModal({ onClose, onSuccess, aviso = '' }) {
-  const [modoRegistro, setModoRegistro] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [nombrePiloto, setNombrePiloto] = useState('');
-  const [equipo, setEquipo] = useState('');
-  const [nacionalidad, setNacionalidad] = useState('ARGENTINA');
-  const [provincia, setProvincia] = useState('');
-  const [steamId, setSteamId] = useState('');
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setLoading(true);
-
-    try {
-      if (modoRegistro) {
-        const { data, error: signUpErr } = await api.auth.signUp({
-          email,
-          password,
-          options: {
-            data: {
-              nombre_piloto: nombrePiloto.toUpperCase()
-            }
-          }
-        });
-
-        if (signUpErr) {
-          setError(signUpErr.message);
-          setLoading(false);
-          return;
-        }
-
-        const userObj = data?.user || { email };
-
-        try {
-          await api.from('perfiles').upsert(
-            [
-              {
-                id: userObj.id || `user_${Date.now()}`,
-                email: email.toLowerCase(),
-                nombre_piloto: (nombrePiloto || email.split('@')[0]).toUpperCase(),
-                equipo: (equipo || 'INVITADO').toUpperCase(),
-                nacionalidad: (nacionalidad || 'ARGENTINA').toUpperCase(),
-                provincia: (provincia || '').toUpperCase(),
-                steam_id: (steamId || '').trim()
-              }
-            ],
-            { onConflict: 'email' }
-          );
-        } catch {
-          // Si no se puede upsertar en perfiles, continuar con el login
-        }
-
-        onSuccess(userObj);
-      } else {
-        const { data, error: signInErr } = await api.auth.signInWithPassword({
-          email,
-          password
-        });
-
-        if (signInErr) {
-          setError(signInErr.message);
-          setLoading(false);
-          return;
-        }
-
-        const userObj = data?.user || { email };
-        onSuccess(userObj);
-      }
-    } catch {
-      setError('Error inesperado al autenticar.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto normal-case">
-        <div className="flex justify-between items-center border-b border-white/10 pb-3">
-          <div>
-            <span className="text-[10px] text-[#38bdf8] font-bold uppercase">ESPÍNDOLA COMPETICIÓN</span>
-            <h3 className="font-wrc text-xl text-white uppercase">
-              {modoRegistro ? 'REGISTRAR PILOTO' : 'INICIAR SESIÓN'}
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-neutral-400 hover:text-white text-sm px-2 py-1 rounded-lg hover:bg-white/5 cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        {aviso && (
-          <div className="bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-sky-200 text-xs px-3 py-2 rounded-xl font-medium">
-            {aviso}
-          </div>
-        )}
-
-        {error && (
-          <div className="bg-red-500/15 border border-red-500/40 text-red-300 text-xs px-3 py-2 rounded-xl">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-3">
-          {modoRegistro && (
-            <>
-              <div>
-                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Nombre y Apellido</label>
-                <input
-                  type="text"
-                  value={nombrePiloto}
-                  onChange={(e) => setNombrePiloto(e.target.value)}
-                  required
-                  placeholder="EJ: LEANDRO ESPÍNDOLA"
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Equipo</label>
-                  <input
-                    type="text"
-                    value={equipo}
-                    onChange={(e) => setEquipo(e.target.value)}
-                    placeholder="ESPÍNDOLA COMPETICIÓN"
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Nacionalidad / País</label>
-                  <input
-                    type="text"
-                    value={nacionalidad}
-                    onChange={(e) => setNacionalidad(e.target.value)}
-                    placeholder="ARGENTINA"
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Provincia</label>
-                  <input
-                    type="text"
-                    value={provincia}
-                    onChange={(e) => setProvincia(e.target.value)}
-                    placeholder="MISIONES"
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Steam ID 64</label>
-                  <input
-                    type="text"
-                    value={steamId}
-                    onChange={(e) => setSteamId(e.target.value)}
-                    placeholder="7656119..."
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          <div>
-            <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Correo Electrónico</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              placeholder="piloto@correo.com"
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white lowercase outline-none focus:border-[#38bdf8]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Contraseña</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              placeholder="••••••••"
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black uppercase text-xs py-2.5 rounded-xl transition shadow cursor-pointer disabled:opacity-50"
-          >
-            {loading ? 'PROCESANDO...' : modoRegistro ? 'CREAR CUENTA' : 'ENTRAR'}
-          </button>
-        </form>
-
-        <div className="text-center pt-2 border-t border-white/10">
-          <button
-            type="button"
-            onClick={() => {
-              setModoRegistro(!modoRegistro);
-              setError('');
-            }}
-            className="text-xs text-neutral-300 hover:text-[#38bdf8] transition cursor-pointer"
-          >
-            {modoRegistro ? '¿Ya tenés cuenta? Iniciá sesión' : '¿Sos nuevo piloto? Registrate acá'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PerfilModal({ usuario, perfil, onClose, onUpdate, onLogout, onOpenCambiarPassword }) {
-  const [nombrePiloto, setNombrePiloto] = useState(perfil?.nombre_piloto || '');
-  const [equipo, setEquipo] = useState(perfil?.equipo || '');
-  const [nacionalidad, setNacionalidad] = useState(perfil?.nacionalidad || 'ARGENTINA');
-  const [provincia, setProvincia] = useState(perfil?.provincia || '');
-  const [steamId, setSteamId] = useState(perfil?.steam_id || '');
-  const [cumpleanos, setCumpleanos] = useState(perfil?.cumpleanos || '');
-  const [avatarUrl, setAvatarUrl] = useState(perfil?.avatar_url || '');
-  const [guardando, setGuardando] = useState(false);
-
-  const handleGuardar = async (e) => {
-    e.preventDefault();
-    setGuardando(true);
-    try {
-      const datosActualizar = {
-        id: perfil?.id || usuario.id || `user_${Date.now()}`,
-        email: usuario.email.toLowerCase(),
-        nombre_piloto: nombrePiloto.toUpperCase(),
-        equipo: equipo.toUpperCase(),
-        nacionalidad: nacionalidad.toUpperCase(),
-        provincia: provincia.toUpperCase(),
-        steam_id: steamId.trim(),
-        cumpleanos: cumpleanos || null,
-        avatar_url: normalizarUrlImagen(avatarUrl)
-      };
-
-      const { data, error } = await api
-        .from('perfiles')
-        .upsert([datosActualizar], { onConflict: 'email' })
-        .select();
-
-      if (error) {
-        alert('Error al guardar perfil: ' + error.message);
-      } else {
-        onUpdate(data?.[0] || datosActualizar);
-        onClose();
-      }
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto normal-case">
-        <div className="flex justify-between items-center border-b border-white/10 pb-3">
-          <div>
-            <span className="text-[10px] text-[#38bdf8] font-bold uppercase">CONFIGURACIÓN DE PILOTO</span>
-            <h3 className="font-wrc text-xl text-white uppercase">EDITAR PERFIL</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-neutral-400 hover:text-white text-sm px-2 py-1 rounded-lg hover:bg-white/5 cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        <form onSubmit={handleGuardar} className="space-y-3">
-          <div>
-            <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Nombre del Piloto</label>
-            <input
-              type="text"
-              value={nombrePiloto}
-              onChange={(e) => setNombrePiloto(e.target.value)}
-              required
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Equipo</label>
-              <input
-                type="text"
-                value={equipo}
-                onChange={(e) => setEquipo(e.target.value)}
-                className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Nacionalidad / País</label>
-              <input
-                type="text"
-                value={nacionalidad}
-                onChange={(e) => setNacionalidad(e.target.value)}
-                className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Provincia</label>
-              <input
-                type="text"
-                value={provincia}
-                onChange={(e) => setProvincia(e.target.value)}
-                placeholder="MISIONES"
-                className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Cumpleaños</label>
-              <input
-                type="date"
-                value={cumpleanos}
-                onChange={(e) => setCumpleanos(e.target.value)}
-                className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Steam ID 64</label>
-            <input
-              type="text"
-              value={steamId}
-              onChange={(e) => setSteamId(e.target.value)}
-              placeholder="7656119..."
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Foto de Perfil</label>
-            <SubirImagen
-              currentUrl={avatarUrl}
-              inicial={(nombrePiloto || usuario?.email || 'E').charAt(0).toUpperCase()}
-              onUpload={(img) => setAvatarUrl(normalizarUrlImagen(img))}
-            />
-          </div>
-
-          <div className="pt-2 border-t border-white/10 flex flex-col gap-2">
-            <button
-              type="submit"
-              disabled={guardando}
-              className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black uppercase text-xs py-2.5 rounded-xl transition shadow cursor-pointer disabled:opacity-50"
-            >
-              {guardando ? 'GUARDANDO...' : 'GUARDAR PERFIL'}
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenCambiarPassword}
-              className="w-full bg-neutral-800 hover:bg-neutral-700 text-sky-300 border border-[#38bdf8]/30 font-bold uppercase text-[11px] py-2 rounded-xl transition cursor-pointer"
-            >
-              CAMBIAR CONTRASEÑA
-            </button>
-
-            <button
-              type="button"
-              onClick={onLogout}
-              className="w-full bg-red-500/15 hover:bg-red-500/25 text-red-300 border border-red-500/30 font-bold uppercase text-[11px] py-2 rounded-xl transition cursor-pointer"
-            >
-              CERRAR SESIÓN
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
-function CambiarPasswordModal({ usuario, onClose }) {
-  const [nuevaPassword, setNuevaPassword] = useState('');
-  const [confirmarPassword, setConfirmarPassword] = useState('');
-  const [guardando, setGuardando] = useState(false);
-
-  const handleCambiar = async (e) => {
-    e.preventDefault();
-    if (nuevaPassword.length < 4) {
-      alert('La contraseña debe tener al menos 4 caracteres.');
-      return;
-    }
-    if (nuevaPassword !== confirmarPassword) {
-      alert('Las contraseñas no coinciden.');
-      return;
-    }
-
-    setGuardando(true);
-    try {
-      const { error } = await api.auth.updateUser({
-        email: usuario?.email,
-        password: nuevaPassword
-      });
-
-      if (error) {
-        alert('No se pudo actualizar la contraseña: ' + error.message);
-      } else {
-        alert('¡Contraseña actualizada correctamente!');
-        onClose();
-      }
-    } finally {
-      setGuardando(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-sm w-full shadow-2xl space-y-4 normal-case">
-        <div className="flex justify-between items-center border-b border-white/10 pb-3">
-          <div>
-            <span className="text-[10px] text-[#38bdf8] font-bold uppercase">SEGURIDAD</span>
-            <h3 className="font-wrc text-xl text-white uppercase">CAMBIAR CONTRASEÑA</h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-neutral-400 hover:text-white text-sm px-2 py-1 rounded-lg hover:bg-white/5 cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        <form onSubmit={handleCambiar} className="space-y-3">
-          <div>
-            <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Nueva Contraseña</label>
-            <input
-              type="password"
-              value={nuevaPassword}
-              onChange={(e) => setNuevaPassword(e.target.value)}
-              required
-              placeholder="••••••••"
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Confirmar Contraseña</label>
-            <input
-              type="password"
-              value={confirmarPassword}
-              onChange={(e) => setConfirmarPassword(e.target.value)}
-              required
-              placeholder="••••••••"
-              className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs px-4 py-2 rounded-xl cursor-pointer"
-            >
-              CANCELAR
-            </button>
-            <button
-              type="submit"
-              disabled={guardando}
-              className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-4 py-2 rounded-xl cursor-pointer"
-            >
-              {guardando ? 'GUARDANDO...' : 'ACTUALIZAR'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
-  );
-}
+};
 
 export default function App() {
-  const [pestanaActiva, setPestanaActiva] = useState('inicio');
-  const [usuario, setUsuario] = useState(null);
+  const [usuario, setUsuario] = useState(() => leerSesionGuardada());
   const [perfil, setPerfil] = useState(null);
-  const [mostrarAuthModal, setMostrarAuthModal] = useState(false);
   const [mostrarPerfilModal, setMostrarPerfilModal] = useState(false);
+  const [mostrarAuthModal, setMostrarAuthModal] = useState(false);
   const [mostrarCambiarPasswordModal, setMostrarCambiarPasswordModal] = useState(false);
+  const [pestanaActiva, setPestanaActiva] = useState('inicio');
   const [pestanaPendiente, setPestanaPendiente] = useState(null);
   const [avisoSesion, setAvisoSesion] = useState('');
-  const [vistaAdminActiva, setVistaAdminActiva] = useState(true);
+  const [esAdmin, setEsAdmin] = useState(() => {
+    const u = leerSesionGuardada();
+    return Boolean(u?.isAdmin || ADMINS_EMAILS.includes((u?.email || '').toLowerCase().trim()));
+  });
+  const [vistaAdminActiva, setVistaAdminActiva] = useState(false);
 
+  const esAdminEfectivo = esAdmin && vistaAdminActiva;
+
+  const [fondoActual, setFondoActual] = useState(0);
   const [menuPrincipalAbierto, setMenuPrincipalAbierto] = useState(false);
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false);
-
-  const [fotosRally, setFotosRally] = useState(FOTOS_FALLBACK);
-  const [fondoActual, setFondoActual] = useState(0);
 
   const [noticias, setNoticias] = useState([]);
   const [slideActual, setSlideActual] = useState(0);
@@ -1424,95 +368,95 @@ export default function App() {
     resumen: '',
     contenido: '',
     imagen_url: '',
-    orden: 1,
-    visible: true
+    orden: 0
   });
 
-  const [config, setConfig] = useState({
-    historia_texto: DEFAULT_HISTORIA,
+  const [config, setConfig] = useState(() => ({
+    instagram: 'https://instagram.com',
+    discord: 'https://discord.gg',
+    tiktok: 'https://tiktok.com',
+    historia_texto: '',
     inicio_badge: DEFAULT_INICIO_BADGE,
-    inicio_subtitulo: '',
-    inicio_descripcion: '',
-    instagram: '',
-    tiktok: '',
-    discord: ''
-  });
+    inicio_titulo: DEFAULT_INICIO_TITULO,
+    ...(leerCache('esp_config') || {})
+  }));
   const [editandoConfig, setEditandoConfig] = useState(false);
 
   const [eventos, setEventos] = useState([]);
+  const [imagenesEventosLocales, setImagenesEventosLocales] = useState(() => leerMapaImagenesEventos());
   const [inscripciones, setInscripciones] = useState([]);
+  const [eventoListaModal, setEventoListaModal] = useState(null);
+  const [eventoHistorialModal, setEventoHistorialModal] = useState(null);
   const [campeonatosDisponibles, setCampeonatosDisponibles] = useState([]);
   const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
-  const [eventoResultadoAbierto, setEventoResultadoAbierto] = useState(null);
-  const [filtroCampeonatoResultado, setFiltroCampeonatoResultado] = useState('TODOS');
-  const [imagenesEventosLocales, setImagenesEventosLocales] = useState({});
   const [eventoEditandoModal, setEventoEditandoModal] = useState(null);
-  const [guardandoEdicionEvento, setGuardandoEdicionEvento] = useState(false);
   const [formEditarEvento, setFormEditarEvento] = useState({
     titulo: '',
-    pais: '',
+    pais: 'ARGENTINA',
     fecha: '',
     horario: '',
     categorias: '',
     modelos_autos: '',
-    imagen_url: '',
     campeonato_id: '',
-    numero_fecha: 1
+    numero_fecha: 1,
+    imagen_url: ''
   });
-  const [nuevoEvento, setNuevoEvento] = useState({
-    titulo: '',
-    pais: '',
-    fecha: '',
-    horario: '',
-    categorias: '',
-    modelos_autos: '',
-    imagen_url: '',
-    campeonato_id: '',
-    numero_fecha: 1
-  });
+  const [guardandoEdicionEvento, setGuardandoEdicionEvento] = useState(false);
 
-  const [eventoModalActivo, setEventoModalActivo] = useState(null);
-  const [eventoListaModal, setEventoListaModal] = useState(null);
-  const [eventoHistorialModal, setEventoHistorialModal] = useState(null);
-  const [formInscripcion, setFormInscripcion] = useState({
-    nombre_piloto: '',
-    categoria_seleccionada: '',
-    auto_seleccionado: '',
-    pais_origen: '',
-    steam_id: ''
-  });
-  const [enviandoInscripcion, setEnviandoInscripcion] = useState(false);
-
-  const [calendario, setCalendario] = useState([]);
   const [subVistaCalendario, setSubVistaCalendario] = useState('oficial');
   const [carrerasOficiales, setCarrerasOficiales] = useState([]);
   const [participacionesOficiales, setParticipacionesOficiales] = useState([]);
   const [carreraParticipantesModal, setCarreraParticipantesModal] = useState(null);
   const [carreraEditandoModal, setCarreraEditandoModal] = useState(null);
-  const [guardandoEdicionCarrera, setGuardandoEdicionCarrera] = useState(false);
   const [formEditarCarrera, setFormEditarCarrera] = useState({
     titulo: '',
     subtitulo: '',
-    pais: '',
+    pais: 'ESPAÑA',
     fecha: '',
     horario: '',
     descripcion: '',
     imagen_url: ''
   });
+  const [guardandoEdicionCarrera, setGuardandoEdicionCarrera] = useState(false);
   const [nuevaCarreraOficial, setNuevaCarreraOficial] = useState({
     titulo: '',
     subtitulo: '',
-    pais: '',
+    pais: 'ESPAÑA',
     fecha: '',
     horario: '',
     descripcion: '',
     imagen_url: ''
   });
+
+  const [calendario, setCalendario] = useState([]);
   const [fechaActualCalendario, setFechaActualCalendario] = useState(new Date(2027, 0, 1));
+
   const [diaSeleccionadoModal, setDiaSeleccionadoModal] = useState(null);
   const [asistentesEvento, setAsistentesEvento] = useState([]);
   const [enviandoParticipacionCalendario, setEnviandoParticipacionCalendario] = useState(false);
+
+  const [eventoModalActivo, setEventoModalActivo] = useState(null);
+  const [formInscripcion, setFormInscripcion] = useState({
+    nombre_piloto: '',
+    categoria_seleccionada: '',
+    auto_seleccionado: '',
+    pais_origen: 'ARGENTINA',
+    steam_id: ''
+  });
+  const [enviandoInscripcion, setEnviandoInscripcion] = useState(false);
+
+  const [nuevoEvento, setNuevoEvento] = useState({
+    titulo: '',
+    pais: 'ARGENTINA',
+    fecha: '',
+    horario: '',
+    categorias: '',
+    modelos_autos: '',
+    campeonato_id: '',
+    numero_fecha: 1,
+    imagen_url: ''
+  });
   const [nuevoCalendario, setNuevoCalendario] = useState({
     titulo: '',
     fecha: '',
@@ -1520,7 +464,6 @@ export default function App() {
   });
 
   const [hallFama, setHallFama] = useState([]);
-  const [totalCampeonatosEquipo, setTotalCampeonatosEquipo] = useState(0);
   const [nuevoPilotoFama, setNuevoPilotoFama] = useState({
     nombre: '',
     nacionalidad: 'ARGENTINA',
@@ -1531,349 +474,181 @@ export default function App() {
 
   const [miembros, setMiembros] = useState([]);
   const [miembroSeleccionadoAdmin, setMiembroSeleccionadoAdmin] = useState(null);
-  const [guardandoMiembroAdmin, setGuardandoMiembroAdmin] = useState(false);
   const [formMiembroAdmin, setFormMiembroAdmin] = useState({
     nombre_piloto: '',
-    equipo: '',
-    es_oficial: 0,
     email: '',
     telefono: '',
     steam_id: '',
     cumpleanos: '',
-    nacionalidad: 'ARGENTINA',
+    nacionalidad: 'ARGENTINA 🇦🇷',
     provincia: '',
+    equipo: 'ESPÍNDOLA COMPETICIÓN',
+    es_oficial: 0,
     avatar_url: ''
   });
+  const [guardandoMiembroAdmin, setGuardandoMiembroAdmin] = useState(false);
 
-  const esAdmin = Boolean(usuario && ADMIN_EMAILS.includes(usuario.email?.toLowerCase()));
-  const esAdminEfectivo = esAdmin && vistaAdminActiva;
-  const slidesActivos = noticias.filter((n) => n.visible !== false);
+  const totalCampeonatosEquipo = hallFama.reduce((acc, piloto) => acc + (parseInt(piloto.campeonatos, 10) || 0), 0);
 
-  const mostrarAvisoTemporal = (mensaje) => {
-    setAvisoSesion(mensaje);
-  };
+  const slidesActivos = noticias.filter((n) => Number(n.activa ?? 1) === 1);
 
   useEffect(() => {
-    if (!avisoSesion) return;
-    const timer = setTimeout(() => setAvisoSesion(''), 4500);
-    return () => clearTimeout(timer);
-  }, [avisoSesion]);
-
-  const cargarPerfil = useCallback(async (email) => {
-    if (!email) return;
-    try {
-      const { data } = await api
-        .from('perfiles')
-        .select('*')
-        .eq('email', email.toLowerCase())
-        .limit(1);
-
-      if (data && data.length > 0) {
-        setPerfil(data[0]);
-      }
-    } catch {
-      // Silenciar error de perfil
-    }
-  }, []);
-
-  useEffect(() => {
-    let montado = true;
-
-    api.auth.getSession().then(({ data }) => {
-      if (!montado) return;
-      if (data?.session?.user) {
-        setUsuario(data.session.user);
-        cargarPerfil(data.session.user.email);
-      }
-    });
-
-    const { data: authListener } = api.auth.onAuthStateChange((_event, session) => {
-      if (!montado) return;
-      if (session?.user) {
-        setUsuario(session.user);
-        cargarPerfil(session.user.email);
-      } else {
-        setUsuario(null);
-        setPerfil(null);
-      }
-    });
-
-    return () => {
-      montado = false;
-      authListener?.subscription?.unsubscribe();
-    };
-  }, [cargarPerfil]);
-
-  useEffect(() => {
-    if (usuario && ADMIN_EMAILS.includes(usuario.email?.toLowerCase())) {
-      setVistaAdminActiva(true);
-    }
-  }, [usuario]);
-
-  useEffect(() => {
-    const cargarFotosFondo = async () => {
-      const { data } = await api.from('fotos_fondo').select('*');
-      if (data && data.length > 0) {
-        const urls = data.map((item) => item.url).filter(Boolean);
-        if (urls.length > 0) {
-          setFotosRally(urls);
-        }
-      }
-    };
-    cargarFotosFondo();
-  }, []);
-
-  useEffect(() => {
-    if (fotosRally.length <= 1) return;
-    const interval = setInterval(() => {
+    const intervaloFondo = setInterval(() => {
       setFondoActual((prev) => (prev + 1) % fotosRally.length);
-    }, 6500);
-    return () => clearInterval(interval);
-  }, [fotosRally]);
+    }, 9000);
+    return () => clearInterval(intervaloFondo);
+  }, []);
 
   useEffect(() => {
-    if (slidesActivos.length === 0) {
-      setSlideActual(0);
+    cargarConfiguracion();
+    cargarNoticias();
+    if (usuario) {
+      verificarAdminYPerfil(usuario);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (pestanaActiva !== 'inicio' || slidesActivos.length <= 1 || noticiaLecturaModal || mostrarFormNoticia) {
       return;
     }
+    const timer = setInterval(() => {
+      setSlideActual((prev) => (prev + 1) % slidesActivos.length);
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [pestanaActiva, slidesActivos.length, noticiaLecturaModal, mostrarFormNoticia]);
+
+  useEffect(() => {
     if (slideActual >= slidesActivos.length) {
       setSlideActual(0);
     }
   }, [slidesActivos.length, slideActual]);
 
   useEffect(() => {
-    if (pestanaActiva !== 'inicio' || slidesActivos.length <= 1) return;
-    const interval = setInterval(() => {
-      setSlideActual((prev) => (prev + 1) % slidesActivos.length);
-    }, 8000);
-    return () => clearInterval(interval);
-  }, [pestanaActiva, slidesActivos.length]);
+    if (!avisoSesion) return;
+    const timer = setTimeout(() => {
+      setAvisoSesion('');
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [avisoSesion]);
 
-  const cargarConfig = async () => {
-    const { data } = await api.from('config_equipo').select('*').limit(1);
-    if (data && data.length > 0) {
-      const fila = data[0];
-      setConfig({
-        historia_texto: fila.historia_texto || DEFAULT_HISTORIA,
-        inicio_badge: fila.inicio_badge || DEFAULT_INICIO_BADGE,
-        inicio_subtitulo: fila.inicio_subtitulo || '',
-        inicio_descripcion: fila.inicio_descripcion || '',
-        instagram: fila.instagram || '',
-        tiktok: fila.tiktok || '',
-        discord: fila.discord || ''
-      });
-    }
-  };
-
-  const cargarNoticias = async () => {
-    const { data, error } = await api.from('noticias').select({ order: 'orden.asc' });
-    if (!error && Array.isArray(data)) {
-      setNoticias(data);
-    }
-  };
-
-  const cargarCampeonatosSelect = async () => {
-    const { data, error } = await api.from('campeonatos').select({ order: 'created_at.desc' });
-    if (!error && Array.isArray(data)) {
-      setCampeonatosDisponibles(data);
-    }
-  };
-
-  const cargarEventos = async () => {
-    const { data, error } = await api.from('eventos').select({ order: 'fecha.asc' });
-    if (!error && Array.isArray(data)) {
-      setEventos(data);
-    }
-  };
-
-  const cargarInscripciones = async () => {
-    const { data, error } = await api.from('inscripciones').select({ order: 'created_at.desc' });
-    if (!error && Array.isArray(data)) {
-      setInscripciones(data);
-    }
-  };
-
-  const cargarCalendario = async () => {
-    const { data, error } = await api.from('calendario_eventos').select({ order: 'fecha.asc' });
-    if (!error && Array.isArray(data)) {
-      setCalendario(data);
-    }
-  };
-
-  const cargarCarrerasOficiales = async () => {
-    const { data, error } = await api.from('calendario_oficial').select({ order: 'fecha.asc' });
-    if (!error && Array.isArray(data)) {
-      setCarrerasOficiales(data);
-    }
-  };
-
-  const cargarParticipacionesOficiales = async () => {
-    const { data, error } = await api
-      .from('calendario_oficial_participantes')
-      .select({ order: 'created_at.asc' });
-    if (!error && Array.isArray(data)) {
-      setParticipacionesOficiales(data);
-    }
-  };
-
-  const cargarAsistentesCalendario = async (eventoCalId) => {
-    if (!eventoCalId) return;
-    const { data, error } = await api
-      .from('calendario_asistentes')
-      .select({ eq_calendario_evento_id: eventoCalId });
-    if (!error && Array.isArray(data)) {
-      setAsistentesEvento(data);
-    }
-  };
-
-  const cargarSalonFama = async () => {
-    const { data, error } = await api.from('salon_fama').select({ order: 'campeonatos.desc' });
-    if (!error && Array.isArray(data)) {
-      const ordenados = [...data].sort((a, b) => (Number(b.campeonatos) || 0) - (Number(a.campeonatos) || 0));
-      setHallFama(ordenados);
-
-      const sumaTotal = ordenados.reduce(
-        (acc, item) => acc + (Number(item.campeonatos) || 0),
-        0
-      );
-      setTotalCampeonatosEquipo(sumaTotal);
-    }
-  };
-
-  const cargarMiembros = async () => {
-    const { data, error } = await api.from('perfiles').select('*');
-    if (!error && Array.isArray(data)) {
-      setMiembros(data);
-    }
-  };
-
-  useEffect(() => {
-    cargarConfig();
-    cargarNoticias();
-    cargarSalonFama();
-  }, []);
-
-  useEffect(() => {
-    if (pestanaActiva === 'historia') cargarConfig();
-    if (pestanaActiva === 'eventos') {
-      cargarEventos();
-      cargarInscripciones();
-      cargarCampeonatosSelect();
-    }
-    if (pestanaActiva === 'resultados') {
-      cargarEventos();
-      cargarInscripciones();
-      cargarCampeonatosSelect();
-    }
-    if (pestanaActiva === 'calendario') {
-      cargarCalendario();
-      cargarCarrerasOficiales();
-      cargarParticipacionesOficiales();
-    }
-    if (pestanaActiva === 'fama') cargarSalonFama();
-    if (pestanaActiva === 'miembros') cargarMiembros();
-    if (pestanaActiva === 'perfil' && usuario) cargarPerfil(usuario.email);
-  }, [pestanaActiva, usuario, cargarPerfil]);
-
-  const irAPestana = (nombrePestana) => {
+  const irAPestana = (idPestana) => {
     setMenuPrincipalAbierto(false);
     setMenuUsuarioAbierto(false);
-    setEventoResultadoAbierto(null);
 
-    const requiereSesion = ['eventos', 'livetiming', 'resultados', 'campeonato', 'calendario', 'perfil'];
-    if (requiereSesion.includes(nombrePestana) && !usuario) {
-      setPestanaPendiente(nombrePestana);
-      mostrarAvisoTemporal('⚠️ Iniciá sesión con tu cuenta de piloto para acceder a esta sección.');
+    if (PESTANAS_PROTEGIDAS.has(idPestana) && !usuario) {
+      const nombreSeccion = NOMBRES_PESTANAS[idPestana] || 'ESTA SECCIÓN';
+      setPestanaPendiente(idPestana);
+      setAvisoSesion(`INICIÁ SESIÓN PARA VER ${nombreSeccion}`);
       setMostrarAuthModal(true);
       return;
     }
-    setPestanaActiva(nombrePestana);
+
+    setPestanaActiva(idPestana);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSesionConfirmada = (userObj) => {
-    if (userObj) {
-      setUsuario(userObj);
-      if (userObj.email) {
-        cargarPerfil(userObj.email);
-      }
+  useEffect(() => {
+    if (PESTANAS_PROTEGIDAS.has(pestanaActiva) && !usuario) {
+      return;
     }
-    if (pestanaPendiente) {
-      setPestanaActiva(pestanaPendiente);
-      setPestanaPendiente(null);
+
+    if (pestanaActiva === 'inicio') {
+      cargarNoticias();
+    } else if (pestanaActiva === 'eventos') {
+      cargarEventos();
+      cargarInscripciones();
+      cargarCampeonatosSelect();
+    } else if (pestanaActiva === 'calendario') {
+      cargarCalendario();
+      cargarCalendarioOficial();
+      cargarParticipacionesOficiales();
+    } else if (pestanaActiva === 'fama') {
+      cargarMiembros();
+      cargarSalonDeLaFama();
+    } else if (pestanaActiva === 'miembros') {
+      cargarMiembros();
+    } else if (pestanaActiva === 'historia') {
+      cargarConfiguracion();
     }
+  }, [pestanaActiva, esAdminEfectivo, usuario]);
+
+  const exigirSesion = (mensaje = 'INICIÁ SESIÓN PARA CONTINUAR') => {
+    if (!usuario) {
+      setAvisoSesion(mensaje);
+      setMostrarAuthModal(true);
+      return false;
+    }
+    return true;
   };
 
-  const handleLogout = async () => {
-    await api.auth.signOut();
-    setUsuario(null);
-    setPerfil(null);
-    setMostrarPerfilModal(false);
-    setEventoResultadoAbierto(null);
-    if (['eventos', 'livetiming', 'resultados', 'campeonato', 'calendario', 'perfil'].includes(pestanaActiva)) {
-      setPestanaActiva('inicio');
+  async function cargarNoticias() {
+    const { data, error } = await api.from('noticias').select({
+      order: 'orden.asc',
+      limit: 20
+    });
+    if (!error && Array.isArray(data)) {
+      setNoticias(data);
     }
-  };
+  }
 
   const abrirNuevaNoticia = () => {
     setEditandoNoticiaId(null);
+    const hoyStr = new Date().toLocaleDateString('es-AR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric'
+    }).toUpperCase();
     setFormNoticia({
       titulo: '',
-      fecha_texto: '',
+      fecha_texto: hoyStr,
       resumen: '',
       contenido: '',
       imagen_url: '',
-      orden: noticias.length + 1,
-      visible: true
+      orden: noticias.length + 1
     });
     setMostrarFormNoticia(true);
   };
 
-  const abrirEditarNoticia = (noticia) => {
-    setEditandoNoticiaId(noticia.id);
+  const abrirEditarNoticia = (item) => {
+    setEditandoNoticiaId(item.id);
     setFormNoticia({
-      titulo: noticia.titulo || '',
-      fecha_texto: noticia.fecha_texto || '',
-      resumen: noticia.resumen || '',
-      contenido: noticia.contenido || '',
-      imagen_url: noticia.imagen_url || '',
-      orden: noticia.orden || 1,
-      visible: noticia.visible !== false
+      titulo: item.titulo || '',
+      fecha_texto: item.fecha_texto || '',
+      resumen: item.resumen || '',
+      contenido: item.contenido || '',
+      imagen_url: item.imagen_url || '',
+      orden: item.orden ?? 0
     });
     setMostrarFormNoticia(true);
   };
 
   const handleGuardarNoticia = async (e) => {
     e.preventDefault();
-    if (!esAdminEfectivo) return;
-    if (!formNoticia.titulo.trim()) {
-      alert('Ingresá un título para la noticia.');
-      return;
-    }
+    if (!esAdminEfectivo || !formNoticia.titulo.trim()) return;
 
     setGuardandoNoticia(true);
     try {
       const payload = {
         titulo: formNoticia.titulo.trim().toUpperCase(),
-        fecha_texto: formNoticia.fecha_texto.trim().toUpperCase(),
-        resumen: formNoticia.resumen.trim(),
-        contenido: formNoticia.contenido.trim(),
+        fecha_texto: (formNoticia.fecha_texto || '').trim().toUpperCase() || 'NOVEDAD OFICIAL',
+        resumen: (formNoticia.resumen || '').trim(),
+        contenido: (formNoticia.contenido || '').trim() || (formNoticia.resumen || '').trim(),
         imagen_url: normalizarUrlImagen(formNoticia.imagen_url),
-        orden: Number(formNoticia.orden) || 1,
-        visible: true
+        orden: parseInt(formNoticia.orden, 10) || 0,
+        activa: 1
       };
 
-      if (editandoNoticiaId) {
-        const { error } = await api.from('noticias').eq('id', editandoNoticiaId).update(payload);
-        if (error) {
-          alert('Error al editar la noticia: ' + error.message);
-          return;
-        }
-      } else {
-        const { error } = await api.from('noticias').insert([payload]);
-        if (error) {
-          alert('Error al publicar la noticia: ' + error.message);
-          return;
-        }
+      const { error } = editandoNoticiaId
+        ? await api.from('noticias').eq('id', editandoNoticiaId).update(payload)
+        : await api.from('noticias').insert([{
+            id: crypto.randomUUID(),
+            ...payload,
+            created_at: new Date().toISOString()
+          }]);
+
+      if (error) {
+        alert('Error al guardar noticia: ' + error.message);
+        return;
       }
 
       setMostrarFormNoticia(false);
@@ -1886,154 +661,600 @@ export default function App() {
   };
 
   const handleEliminarNoticia = async (id) => {
-    if (!esAdminEfectivo || !id) return;
+    if (!esAdminEfectivo) return;
     if (!confirm('¿Eliminar esta noticia del carrusel?')) return;
-
     const { error } = await api.from('noticias').eq('id', id).delete();
     if (error) {
-      alert('Error al eliminar la noticia: ' + error.message);
+      alert('Error al eliminar noticia: ' + error.message);
       return;
     }
+    if (noticiaLecturaModal?.id === id) {
+      setNoticiaLecturaModal(null);
+    }
     await cargarNoticias();
-    setSlideActual(0);
   };
 
-  const handleToggleVisibleNoticias = async (hacerVisibles) => {
+  const handleToggleVisibleNoticias = async (mostrar) => {
     if (!esAdminEfectivo || noticias.length === 0) return;
-
-    for (const item of noticias) {
-      await api.from('noticias').eq('id', item.id).update({ visible: hacerVisibles });
+    const valor = mostrar ? 1 : 0;
+    for (const n of noticias) {
+      await api.from('noticias').eq('id', n.id).update({ activa: valor });
     }
     await cargarNoticias();
     setSlideActual(0);
   };
 
-  const cambiarSlide = (delta) => {
+  const cambiarSlide = (dir) => {
     if (slidesActivos.length <= 1) return;
-    setSlideActual((prev) => (prev + delta + slidesActivos.length) % slidesActivos.length);
+    setSlideActual((prev) => (prev + dir + slidesActivos.length) % slidesActivos.length);
+  };
+
+  async function cargarConfiguracion(forzar = false) {
+    if (!forzar) {
+      const cached = leerCache('esp_config');
+      if (cached) {
+        setConfig(prev => ({ ...prev, ...cached }));
+        return;
+      }
+    }
+
+    const { data } = await api
+      .from('configuracion_equipo')
+      .eq('id', 1)
+      .single()
+      .select();
+
+    if (data) {
+      const nuevaConfig = {
+        instagram: data.instagram || 'https://instagram.com',
+        discord: data.discord || 'https://discord.gg',
+        tiktok: data.tiktok || 'https://tiktok.com',
+        historia_texto: data.historia_texto || '',
+        inicio_badge: data.inicio_badge || DEFAULT_INICIO_BADGE,
+        inicio_titulo: data.inicio_titulo || DEFAULT_INICIO_TITULO
+      };
+      setConfig(nuevaConfig);
+      guardarCache('esp_config', nuevaConfig);
+    }
+  }
+
+  async function cargarEventos() {
+    const mapaGuardado = leerMapaImagenesEventos();
+    const { data } = await api.from('eventos').select({
+      order: 'created_at.desc',
+      limit: 60
+    });
+    if (Array.isArray(data)) {
+      setEventos((prevEventos) => {
+        const mapaPrevio = new Map(prevEventos.map((item) => [String(item.id), item]));
+        return data.map((item) => {
+          const anterior = mapaPrevio.get(String(item.id));
+          const imgServidor = normalizarUrlImagen(item.imagen_url || item.imagen || item.foto || item.miniatura);
+          const imgLocal = item.id ? mapaGuardado[String(item.id)] : '';
+          const imgAnterior = normalizarUrlImagen(anterior?.imagen_url);
+          return {
+            ...anterior,
+            ...item,
+            imagen_url: imgServidor || imgLocal || imgAnterior || ''
+          };
+        });
+      });
+    }
+  }
+
+  async function cargarInscripciones() {
+    const { data } = await api.from('inscripciones').select({
+      order: 'created_at.desc'
+    });
+    if (Array.isArray(data)) setInscripciones(data);
+  }
+
+  async function cargarCampeonatosSelect() {
+    const { data } = await api.from('campeonatos').select({
+      order: 'nombre.asc'
+    });
+    if (Array.isArray(data)) setCampeonatosDisponibles(data);
+  }
+
+  async function cargarCalendario() {
+    const { data } = await api.from('calendario').select({
+      order: 'fecha.asc'
+    });
+    if (Array.isArray(data)) setCalendario(data);
+  }
+
+  async function cargarCalendarioOficial() {
+    const { data, error } = await api.from('calendario_oficial').select({
+      order: 'fecha.asc'
+    });
+    if (!error && Array.isArray(data)) {
+      setCarrerasOficiales(data);
+    }
+  }
+
+  async function cargarParticipacionesOficiales() {
+    const { data, error } = await api.from('participaciones_calendario').select();
+    if (!error && Array.isArray(data)) {
+      setParticipacionesOficiales(data);
+    }
+  }
+
+  const extraerPaisYDescripcionCarrera = (carrera) => {
+    const rawDesc = String(carrera?.descripcion || '');
+    const match = rawDesc.match(/\[PAIS:([^\]]+)\]\s*/i);
+    const pais = match ? match[1].trim().toUpperCase() : (carrera?.pais ? String(carrera.pais).toUpperCase() : 'ESPAÑA');
+    const descripcionLimpia = match ? rawDesc.replace(match[0], '').trim() : rawDesc.trim();
+    return { pais, descripcionLimpia };
+  };
+
+  const handleCrearCarreraOficial = async (e) => {
+    e.preventDefault();
+    if (!esAdminEfectivo || !nuevaCarreraOficial.titulo.trim() || !nuevaCarreraOficial.fecha) return;
+
+    const paisElegido = (nuevaCarreraOficial.pais || 'ESPAÑA').trim().toUpperCase();
+    const descripcionConPais = (nuevaCarreraOficial.descripcion || '').trim().toUpperCase();
+
+    const payload = {
+      id: crypto.randomUUID(),
+      titulo: nuevaCarreraOficial.titulo.trim().toUpperCase(),
+      subtitulo: (nuevaCarreraOficial.subtitulo || 'RALLY OFICIAL').trim().toUpperCase(),
+      fecha: nuevaCarreraOficial.fecha,
+      horario: (nuevaCarreraOficial.horario || '21:00 HS').trim().toUpperCase(),
+      descripcion: descripcionConPais
+        ? `[PAIS:${paisElegido}] ${descripcionConPais}`
+        : `[PAIS:${paisElegido}]`,
+      imagen_url: normalizarUrlImagen(nuevaCarreraOficial.imagen_url)
+    };
+
+    const { error } = await api.from('calendario_oficial').insert([payload]);
+    if (error) {
+      alert('Error al crear carrera oficial: ' + error.message);
+      return;
+    }
+
+    setNuevaCarreraOficial({
+      titulo: '',
+      subtitulo: '',
+      pais: 'ESPAÑA',
+      fecha: '',
+      horario: '',
+      descripcion: '',
+      imagen_url: ''
+    });
+    await cargarCalendarioOficial();
+  };
+
+  const abrirEditarCarreraOficial = (carrera) => {
+    if (!esAdminEfectivo || !carrera) return;
+    const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
+    setCarreraEditandoModal(carrera);
+    setFormEditarCarrera({
+      titulo: (carrera.titulo || '').toUpperCase(),
+      subtitulo: (carrera.subtitulo || 'RALLY OFICIAL').toUpperCase(),
+      pais: pais || 'ESPAÑA',
+      fecha: carrera.fecha || '',
+      horario: (carrera.horario || '21:00 HS').toUpperCase(),
+      descripcion: descripcionLimpia.toUpperCase(),
+      imagen_url: normalizarUrlImagen(carrera.imagen_url)
+    });
+  };
+
+  const handleGuardarEdicionCarreraOficial = async (e) => {
+    e.preventDefault();
+    if (!esAdminEfectivo || !carreraEditandoModal?.id || !formEditarCarrera.titulo.trim() || !formEditarCarrera.fecha) {
+      return;
+    }
+
+    setGuardandoEdicionCarrera(true);
+    try {
+      const paisElegido = (formEditarCarrera.pais || 'ESPAÑA').trim().toUpperCase();
+      const descLimpia = (formEditarCarrera.descripcion || '').trim().toUpperCase();
+
+      const payloadActualizacion = {
+        titulo: formEditarCarrera.titulo.trim().toUpperCase(),
+        subtitulo: (formEditarCarrera.subtitulo || 'RALLY OFICIAL').trim().toUpperCase(),
+        fecha: formEditarCarrera.fecha,
+        horario: (formEditarCarrera.horario || '21:00 HS').trim().toUpperCase(),
+        descripcion: descLimpia ? `[PAIS:${paisElegido}] ${descLimpia}` : `[PAIS:${paisElegido}]`,
+        imagen_url: normalizarUrlImagen(formEditarCarrera.imagen_url)
+      };
+
+      const { error } = await api
+        .from('calendario_oficial')
+        .eq('id', carreraEditandoModal.id)
+        .update(payloadActualizacion);
+
+      if (error) {
+        alert('Error al actualizar carrera oficial: ' + error.message);
+        return;
+      }
+
+      setCarrerasOficiales((prev) =>
+        prev.map((item) => (item.id === carreraEditandoModal.id ? { ...item, ...payloadActualizacion } : item))
+      );
+      setCarreraEditandoModal(null);
+      await cargarCalendarioOficial();
+    } finally {
+      setGuardandoEdicionCarrera(false);
+    }
+  };
+
+  const handleEliminarCarreraOficial = async (id) => {
+    if (!esAdminEfectivo) return;
+    if (!confirm('¿Eliminar esta carrera del Calendario Oficial?')) return;
+    const { error } = await api.from('calendario_oficial').eq('id', id).delete();
+    if (error) {
+      alert('Error al eliminar carrera oficial: ' + error.message);
+      return;
+    }
+    await cargarCalendarioOficial();
+  };
+
+  const handleToggleParticipoOficial = async (carrera) => {
+    if (!exigirSesion('INICIÁ SESIÓN PARA MARCAR PARTICIPACIÓN')) return;
+
+    const pilotoNombre = (
+      perfil?.nombre_piloto ||
+      usuario?.email?.split('@')[0] ||
+      'PILOTO'
+    ).trim().toUpperCase();
+
+    const existente = participacionesOficiales.find(
+      (p) =>
+        String(p.carrera_id) === String(carrera.id) &&
+        String(p.piloto_nombre || '').trim().toUpperCase() === pilotoNombre
+    );
+
+    if (existente) {
+      const { error } = await api
+        .from('participaciones_calendario')
+        .eq('id', existente.id)
+        .delete();
+      if (error) {
+        alert('Error al quitar participación: ' + error.message);
+        return;
+      }
+    } else {
+      const { error } = await api.from('participaciones_calendario').insert([
+        {
+          id: crypto.randomUUID(),
+          carrera_id: carrera.id,
+          piloto_nombre: pilotoNombre,
+          steam_id: perfil?.steam_id || '',
+          pais_origen: perfil?.nacionalidad || 'ARGENTINA',
+          equipo: perfil?.equipo || 'PILOTO INVITADO',
+          email: usuario?.email || '',
+          estado: 'participo',
+          created_at: new Date().toISOString()
+        }
+      ]);
+      if (error) {
+        alert('Error al registrar participación: ' + error.message);
+        return;
+      }
+    }
+
+    await cargarParticipacionesOficiales();
+  };
+
+  async function cargarSalonDeLaFama() {
+    const { data, error } = await api.from('salon_fama').select({
+      order: 'campeonatos.desc'
+    });
+    if (error) {
+      console.error('Error al cargar Salón de la Fama:', error);
+      setHallFama([]);
+      return;
+    }
+    if (Array.isArray(data)) {
+      const listaConPuestos = data.map((p, idx) => ({ ...p, puesto: idx + 1 }));
+      setHallFama(listaConPuestos);
+    }
+  }
+
+  async function cargarMiembros() {
+    const { data } = await api.from('perfiles').select();
+    if (Array.isArray(data)) setMiembros(data);
+  }
+
+  const abrirModalMiembroAdmin = (miembro) => {
+    const esOficialActual = Number(miembro.es_oficial) === 1 ? 1 : 0;
+    setMiembroSeleccionadoAdmin(miembro);
+    setFormMiembroAdmin({
+      nombre_piloto: miembro.nombre_piloto || '',
+      email: miembro.email || '',
+      telefono: miembro.telefono || '',
+      steam_id: miembro.steam_id || '',
+      cumpleanos: miembro.cumpleanos || '',
+      nacionalidad: miembro.nacionalidad || 'ARGENTINA 🇦🇷',
+      provincia: miembro.provincia || '',
+      equipo: miembro.equipo || (esOficialActual === 1 ? 'ESPÍNDOLA COMPETICIÓN' : 'INVITADO'),
+      es_oficial: esOficialActual,
+      avatar_url: miembro.avatar_url || ''
+    });
+  };
+
+  const handleGuardarMiembroAdmin = async (e) => {
+    e.preventDefault();
+    if (!esAdminEfectivo || !miembroSeleccionadoAdmin?.id) return;
+
+    setGuardandoMiembroAdmin(true);
+    try {
+      const nombreLimpio = (formMiembroAdmin.nombre_piloto || '').trim();
+      const emailLimpio = (formMiembroAdmin.email || '').trim().toLowerCase();
+      const fotoLimpia = normalizarUrlImagen(formMiembroAdmin.avatar_url) || null;
+      const esOficialNum = Number(formMiembroAdmin.es_oficial) === 1 ? 1 : 0;
+      const equipoIngresado = (formMiembroAdmin.equipo || '').trim().toUpperCase();
+      const equipoFinal = esOficialNum === 1
+        ? (equipoIngresado || 'ESPÍNDOLA COMPETICIÓN')
+        : (equipoIngresado || 'INVITADO');
+
+      const payloadActualizacion = {
+        nombre_piloto: nombreLimpio,
+        telefono: (formMiembroAdmin.telefono || '').trim(),
+        steam_id: (formMiembroAdmin.steam_id || '').trim(),
+        cumpleanos: (formMiembroAdmin.cumpleanos || '').trim() || null,
+        nacionalidad: (formMiembroAdmin.nacionalidad || '').trim(),
+        provincia: (formMiembroAdmin.provincia || '').trim(),
+        equipo: equipoFinal,
+        es_oficial: esOficialNum,
+        avatar_url: fotoLimpia,
+        updated_at: new Date().toISOString()
+      };
+
+      if (emailLimpio) {
+        payloadActualizacion.email = emailLimpio;
+      }
+
+      const { error } = await api
+        .from('perfiles')
+        .eq('id', miembroSeleccionadoAdmin.id)
+        .update(payloadActualizacion);
+
+      if (error) {
+        alert('Error al actualizar datos del miembro: ' + error.message);
+        return;
+      }
+
+      if (usuario?.id && String(usuario.id) === String(miembroSeleccionadoAdmin.id)) {
+        await verificarAdminYPerfil(usuario);
+      }
+
+      await cargarMiembros();
+      alert('¡Datos del piloto actualizados con éxito!');
+      setMiembroSeleccionadoAdmin(null);
+    } catch (err) {
+      console.error('Error al guardar datos de miembro en vista admin:', err);
+      alert('Ocurrió un error inesperado al guardar los datos.');
+    } finally {
+      setGuardandoMiembroAdmin(false);
+    }
+  };
+
+  async function cargarAsistentesCalendario(calendarioId) {
+    const { data } = await api.from('asistencias_calendario').select({
+      eq_calendario_id: calendarioId
+    });
+    if (Array.isArray(data)) setAsistentesEvento(data);
+  }
+
+  async function verificarAdminYPerfil(user) {
+    if (!user) return null;
+    const emailNormalizado = (user.email || '').toLowerCase().trim();
+    const tienePermisoAdmin = Boolean(user.isAdmin) || ADMINS_EMAILS.includes(emailNormalizado);
+
+    setEsAdmin(tienePermisoAdmin);
+
+    if (user.id) {
+      const { data } = await api
+        .from('perfiles')
+        .eq('id', user.id)
+        .single()
+        .select();
+      if (data) {
+        setPerfil(data);
+        return data;
+      }
+    }
+    return null;
+  }
+
+  const handleSesionConfirmada = (userObj) => {
+    try {
+      localStorage.setItem(SESION_STORAGE_KEY, JSON.stringify(userObj));
+    } catch {
+      // ignorar error de storage
+    }
+    setUsuario(userObj);
+    setAvisoSesion('');
+    verificarAdminYPerfil(userObj);
+
+    if (pestanaPendiente) {
+      setPestanaActiva(pestanaPendiente);
+      setPestanaPendiente(null);
+    }
+  };
+
+  const handleLogout = () => {
+    if (typeof api.logout === 'function') {
+      api.logout();
+    }
+    try {
+      localStorage.removeItem(SESION_STORAGE_KEY);
+    } catch {
+      // ignorar error de storage
+    }
+    setUsuario(null);
+    setPerfil(null);
+    setEsAdmin(false);
+    setVistaAdminActiva(false);
+    setPestanaPendiente(null);
+
+    if (PESTANAS_PROTEGIDAS.has(pestanaActiva) || pestanaActiva === 'perfil') {
+      setPestanaActiva('inicio');
+    }
   };
 
   const handleGuardarConfig = async (e) => {
     e.preventDefault();
-    if (!esAdminEfectivo) return;
-
-    const payload = {
-      historia_texto: config.historia_texto,
-      inicio_badge: config.inicio_badge || DEFAULT_INICIO_BADGE,
-      inicio_subtitulo: config.inicio_subtitulo || '',
-      inicio_descripcion: config.inicio_descripcion || '',
-      instagram: config.instagram || '',
-      tiktok: config.tiktok || '',
-      discord: config.discord || ''
+    const normalizarUrl = (url) => {
+      const limpio = (url || '').trim();
+      if (!limpio) return '';
+      if (limpio.startsWith('http://') || limpio.startsWith('https://')) return limpio;
+      return `https://${limpio}`;
     };
 
-    const { data: existentes } = await api.from('config_equipo').select('*').limit(1);
+    const configLimpia = {
+      instagram: normalizarUrl(config.instagram),
+      discord: normalizarUrl(config.discord),
+      tiktok: normalizarUrl(config.tiktok),
+      historia_texto: config.historia_texto,
+      inicio_badge: (config.inicio_badge || '').trim().toUpperCase() || DEFAULT_INICIO_BADGE,
+      inicio_titulo: (config.inicio_titulo || '').trim().toUpperCase()
+    };
 
-    let res;
-    if (existentes && existentes.length > 0) {
-      res = await api.from('config_equipo').eq('id', existentes[0].id).update(payload);
+    const payload = {
+      id: 1,
+      ...configLimpia,
+      updated_at: new Date().toISOString()
+    };
+
+    const { error } = await api.from('configuracion_equipo').insert(payload, { upsert: true });
+
+    if (error) {
+      alert('Error al guardar configuración: ' + error.message);
     } else {
-      res = await api.from('config_equipo').insert([payload]);
+      setConfig(configLimpia);
+      guardarCache('esp_config', configLimpia);
+      alert('¡Cambios guardados exitosamente!');
+      setEditandoConfig(false);
     }
-
-    if (res?.error) {
-      alert('Error al guardar: ' + res.error.message);
-      return;
-    }
-
-    setEditandoConfig(false);
-    alert('¡Cambios guardados exitosamente!');
-    await cargarConfig();
   };
 
   const handleCrearEvento = async (e) => {
     e.preventDefault();
-    if (!esAdminEfectivo) return;
+    if (!nuevoEvento.titulo || !nuevoEvento.fecha) return;
 
-    const urlFinal = normalizarUrlImagen(nuevoEvento.imagen_url);
-    const modelosConPais = componerModelosConPais(nuevoEvento.modelos_autos, nuevoEvento.pais);
-    const payloadBase = {
-      titulo: nuevoEvento.titulo.toUpperCase(),
+    const paisElegido = (nuevoEvento.pais || 'ARGENTINA').trim().toUpperCase();
+    const imagenElegida = normalizarUrlImagen(nuevoEvento.imagen_url);
+    const idNuevoEvento = crypto.randomUUID();
+
+    const datosInsertar = {
+      id: idNuevoEvento,
+      titulo: nuevoEvento.titulo.trim().toUpperCase(),
+      pais: paisElegido,
       fecha: nuevoEvento.fecha,
-      horario: nuevoEvento.horario.toUpperCase(),
-      categorias: nuevoEvento.categorias.toUpperCase(),
-      modelos_autos: modelosConPais.toUpperCase(),
-      imagen_url: urlFinal,
-      campeonato_id: nuevoEvento.campeonato_id || null,
-      numero_fecha: nuevoEvento.campeonato_id ? (Number(nuevoEvento.numero_fecha) || 1) : null,
+      horario: (nuevoEvento.horario || '21:00 HS').trim().toUpperCase(),
+      categorias: (nuevoEvento.categorias || '').trim().toUpperCase(),
+      modelos_autos: (nuevoEvento.modelos_autos || '').trim().toUpperCase(),
+      campeonato_id: nuevoEvento.campeonato_id ? nuevoEvento.campeonato_id : null,
+      numero_fecha: nuevoEvento.campeonato_id ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : null,
+      imagen_url: imagenElegida,
       archivado: 0
     };
 
-    const { data: insertados, error } = await api.from('eventos').insert([payloadBase]).select();
+    const { error } = await api.from('eventos').insert([datosInsertar]);
+
     if (error) {
-      alert('Error al crear evento: ' + error.message);
+      alert('Error al guardar el evento en la base de datos: ' + error.message);
       return;
     }
 
-    const creado = Array.isArray(insertados) ? insertados[0] : null;
-    if (creado?.id && urlFinal) {
-      setImagenesEventosLocales((prev) => ({ ...prev, [creado.id]: urlFinal }));
-    }
+    setImagenesEventosLocales((prev) => {
+      const siguiente = { ...prev };
+      if (imagenElegida) {
+        siguiente[String(idNuevoEvento)] = imagenElegida;
+      } else {
+        delete siguiente[String(idNuevoEvento)];
+      }
+      guardarMapaImagenesEventos(siguiente);
+      return siguiente;
+    });
 
+    setEventos((prev) => [datosInsertar, ...prev]);
     setNuevoEvento({
       titulo: '',
-      pais: '',
+      pais: 'ARGENTINA',
       fecha: '',
       horario: '',
       categorias: '',
       modelos_autos: '',
-      imagen_url: '',
       campeonato_id: '',
-      numero_fecha: 1
+      numero_fecha: 1,
+      imagen_url: ''
     });
     setSubVistaEventos('activos');
     await cargarEventos();
   };
 
   const abrirEditarEvento = (ev) => {
+    if (!esAdminEfectivo || !ev) return;
     setEventoEditandoModal(ev);
+    const fotoActual = obtenerImagenEvento(ev, imagenesEventosLocales);
     setFormEditarEvento({
-      titulo: ev.titulo || '',
+      titulo: (ev.titulo || '').toUpperCase(),
       pais: extraerPaisEvento(ev),
       fecha: ev.fecha || '',
-      horario: ev.horario || '',
-      categorias: ev.categorias || '',
-      modelos_autos: limpiarModelosParaMostrar(ev.modelos_autos || ''),
-      imagen_url: obtenerImagenEvento(ev, imagenesEventosLocales),
-      campeonato_id: ev.campeonato_id || '',
-      numero_fecha: ev.numero_fecha || 1
+      horario: (ev.horario || '').toUpperCase(),
+      categorias: (ev.categorias || '').toUpperCase(),
+      modelos_autos: (ev.modelos_autos || '').toUpperCase(),
+      campeonato_id: ev.campeonato_id ? String(ev.campeonato_id) : '',
+      numero_fecha: ev.numero_fecha || 1,
+      imagen_url: fotoActual === '/FondoTaller.png' ? '' : fotoActual
     });
   };
 
   const handleGuardarEdicionEvento = async (e) => {
     e.preventDefault();
-    if (!esAdminEfectivo || !eventoEditandoModal?.id) return;
+    if (!esAdminEfectivo || !eventoEditandoModal?.id || !formEditarEvento.titulo.trim() || !formEditarEvento.fecha) {
+      return;
+    }
 
     setGuardandoEdicionEvento(true);
     try {
-      const urlFinal = normalizarUrlImagen(formEditarEvento.imagen_url);
-      const modelosConPais = componerModelosConPais(formEditarEvento.modelos_autos, formEditarEvento.pais);
-      const payload = {
+      const paisElegido = (formEditarEvento.pais || 'ARGENTINA').trim().toUpperCase();
+      const imagenElegida = normalizarUrlImagen(formEditarEvento.imagen_url);
+
+      const payloadActualizacion = {
         titulo: formEditarEvento.titulo.trim().toUpperCase(),
+        pais: paisElegido,
         fecha: formEditarEvento.fecha,
-        horario: formEditarEvento.horario.trim().toUpperCase(),
-        categorias: formEditarEvento.categorias.trim().toUpperCase(),
-        modelos_autos: modelosConPais.toUpperCase(),
-        imagen_url: urlFinal,
-        campeonato_id: formEditarEvento.campeonato_id || null,
-        numero_fecha: formEditarEvento.campeonato_id ? (Number(formEditarEvento.numero_fecha) || 1) : null
+        horario: (formEditarEvento.horario || '').trim().toUpperCase(),
+        categorias: (formEditarEvento.categorias || '').trim().toUpperCase(),
+        modelos_autos: (formEditarEvento.modelos_autos || '').trim().toUpperCase(),
+        campeonato_id: formEditarEvento.campeonato_id ? formEditarEvento.campeonato_id : null,
+        numero_fecha: formEditarEvento.campeonato_id ? (parseInt(formEditarEvento.numero_fecha, 10) || 1) : null,
+        imagen_url: imagenElegida
       };
 
-      const { error } = await api.from('eventos').eq('id', eventoEditandoModal.id).update(payload);
+      const { error } = await api
+        .from('eventos')
+        .eq('id', eventoEditandoModal.id)
+        .update(payloadActualizacion);
+
       if (error) {
-        alert('Error al editar evento: ' + error.message);
+        alert('Error al actualizar el evento: ' + error.message);
         return;
       }
 
-      if (urlFinal) {
-        setImagenesEventosLocales((prev) => ({ ...prev, [eventoEditandoModal.id]: urlFinal }));
-      }
+      setImagenesEventosLocales((prev) => {
+        const siguiente = { ...prev };
+        if (imagenElegida) {
+          siguiente[String(eventoEditandoModal.id)] = imagenElegida;
+        } else {
+          delete siguiente[String(eventoEditandoModal.id)];
+        }
+        guardarMapaImagenesEventos(siguiente);
+        return siguiente;
+      });
 
+      setEventos((prev) =>
+        prev.map((item) =>
+          String(item.id) === String(eventoEditandoModal.id)
+            ? { ...item, ...payloadActualizacion }
+            : item
+        )
+      );
       setEventoEditandoModal(null);
       await cargarEventos();
     } finally {
@@ -2042,9 +1263,12 @@ export default function App() {
   };
 
   const handleToggleArchivarEvento = async (ev) => {
-    if (!esAdminEfectivo || !ev?.id) return;
+    if (!esAdminEfectivo) return;
     const nuevoEstado = Number(ev.archivado) === 1 ? 0 : 1;
-    const { error } = await api.from('eventos').eq('id', ev.id).update({ archivado: nuevoEstado });
+    const { error } = await api
+      .from('eventos')
+      .eq('id', ev.id)
+      .update({ archivado: nuevoEstado });
     if (error) {
       alert('Error al actualizar estado del evento: ' + error.message);
       return;
@@ -2053,279 +1277,124 @@ export default function App() {
     await cargarEventos();
   };
 
-  const handleFinalizarEvento = async (ev) => {
-    if (!esAdminEfectivo || !ev?.id) return;
-    if (!confirm(`¿Finalizar "${ev.titulo}" y moverlo a RESULTADOS?`)) return;
-
-    const { error } = await api.from('eventos').eq('id', ev.id).update({ archivado: 1 });
-    if (error) {
-      alert('Error al finalizar el evento: ' + error.message);
-      return;
-    }
-
-    setEventos((prev) => prev.map((item) => (item.id === ev.id ? { ...item, archivado: 1 } : item)));
-    setEventoResultadoAbierto(null);
-    setPestanaActiva('resultados');
-    await cargarEventos();
-    await cargarCampeonatosSelect();
-  };
-
   const handleEliminarEvento = async (id) => {
-    if (!esAdminEfectivo) return;
-    if (!confirm('¿Seguro que querés eliminar este evento?')) return;
-    const { error } = await api.from('eventos').eq('id', id).delete();
+    if (!confirm('¿Seguro de eliminar este evento?')) return;
+    const { error } = await api
+      .from('eventos')
+      .eq('id', id)
+      .delete();
     if (error) {
       alert('Error al eliminar evento: ' + error.message);
       return;
     }
+    setImagenesEventosLocales((prev) => {
+      const siguiente = { ...prev };
+      delete siguiente[String(id)];
+      guardarMapaImagenesEventos(siguiente);
+      return siguiente;
+    });
+    setEventos((prev) => prev.filter((item) => item.id !== id));
     await cargarEventos();
   };
 
-  const abrirModalEvento = (ev) => {
-    setEventoModalActivo(ev);
-    const opcionesCat = (ev.categorias || '')
-      .split(',')
-      .map((c) => c.trim().toUpperCase())
-      .filter(Boolean);
-    const opcionesAuto = (ev.modelos_autos || '')
-      .split(',')
-      .map((a) => a.trim().toUpperCase())
-      .filter(Boolean);
+  const abrirModalEvento = async (ev) => {
+    if (!exigirSesion('INICIÁ SESIÓN PARA INSCRIBIRTE AL EVENTO')) {
+      return;
+    }
 
+    let perfilActual = perfil;
+    if (!perfilActual && usuario) {
+      perfilActual = await verificarAdminYPerfil(usuario);
+    }
+
+    const categoriasLista = ev.categorias
+      ? ev.categorias.split(',').map((c) => c.trim().toUpperCase()).filter(Boolean)
+      : [];
+    const autosLista = ev.modelos_autos
+      ? ev.modelos_autos.split(',').map((m) => m.trim().toUpperCase()).filter(Boolean)
+      : [];
+
+    const nombrePerfil = (perfilActual?.nombre_piloto || usuario?.email?.split('@')[0] || '').trim().toUpperCase();
+    const paisPerfil = (perfilActual?.nacionalidad || perfilActual?.pais_origen || 'ARGENTINA').trim().toUpperCase();
+    const steamPerfil = (perfilActual?.steam_id || '').trim();
+
+    setEventoModalActivo(ev);
     setFormInscripcion({
-      nombre_piloto: (perfil?.nombre_piloto || usuario?.email?.split('@')[0] || '').toUpperCase(),
-      categoria_seleccionada: opcionesCat[0] || '',
-      auto_seleccionado: opcionesAuto[0] || '',
-      pais_origen: (perfil?.nacionalidad || 'ARGENTINA').toUpperCase(),
-      steam_id: perfil?.steam_id || ''
+      nombre_piloto: nombrePerfil,
+      categoria_seleccionada: categoriasLista[0] || '',
+      auto_seleccionado: autosLista[0] || '',
+      pais_origen: paisPerfil,
+      steam_id: steamPerfil
     });
   };
 
   const handleEnviarInscripcion = async (e) => {
     e.preventDefault();
-    if (!eventoModalActivo || !usuario) return;
+    if (!exigirSesion('INICIÁ SESIÓN PARA CONFIRMAR LA INSCRIPCIÓN')) {
+      return;
+    }
+    if (!eventoModalActivo || !formInscripcion.nombre_piloto.trim()) return;
+    setEnviandoInscripcion(true);
 
-    const nombreFinal = (perfil?.nombre_piloto || formInscripcion.nombre_piloto || '').trim().toUpperCase();
+    const nombreFinal = (perfil?.nombre_piloto || formInscripcion.nombre_piloto).trim().toUpperCase();
     const paisFinal = (perfil?.nacionalidad || formInscripcion.pais_origen || 'ARGENTINA').trim().toUpperCase();
     const steamFinal = (perfil?.steam_id || formInscripcion.steam_id || '').trim();
 
-    setEnviandoInscripcion(true);
-    try {
-      const { error } = await api.from('inscripciones').insert([
-        {
-          evento_id: eventoModalActivo.id,
-          user_id: usuario.id,
-          nombre_piloto: nombreFinal,
-          categoria_seleccionada: formInscripcion.categoria_seleccionada.trim().toUpperCase(),
-          auto_seleccionado: formInscripcion.auto_seleccionado.trim().toUpperCase(),
-          pais_origen: paisFinal,
-          steam_id: steamFinal
-        }
-      ]);
-
-      if (error) {
-        alert('Error al inscribirse: ' + error.message);
-      } else {
-        alert('¡Inscripción confirmada correctamente!');
-        setEventoModalActivo(null);
-        await cargarInscripciones();
-      }
-    } finally {
-      setEnviandoInscripcion(false);
-    }
-  };
-
-  const handleCrearCalendario = async (e) => {
-    e.preventDefault();
-    if (!esAdminEfectivo) return;
-    const { error } = await api.from('calendario_eventos').insert([
-      {
-        titulo: nuevoCalendario.titulo.toUpperCase(),
-        fecha: nuevoCalendario.fecha,
-        descripcion: nuevoCalendario.descripcion.toUpperCase()
-      }
-    ]);
+    const { error } = await api.from('inscripciones').insert([{
+      evento_id: eventoModalActivo.id,
+      nombre_piloto: nombreFinal,
+      categoria_seleccionada: (formInscripcion.categoria_seleccionada || 'GENERAL').trim().toUpperCase(),
+      auto_seleccionado: (formInscripcion.auto_seleccionado || 'LIBRE').trim().toUpperCase(),
+      pais_origen: paisFinal,
+      steam_id: steamFinal
+    }]);
+    setEnviandoInscripcion(false);
     if (error) {
-      alert('Error al crear fecha en calendario: ' + error.message);
-      return;
+      alert('Error al inscribirse: ' + error.message);
+    } else {
+      alert('¡Inscripción confirmada con éxito! 🏁');
+      setEventoModalActivo(null);
+      await cargarInscripciones();
     }
-    setNuevoCalendario({ titulo: '', fecha: '', descripcion: '' });
-    await cargarCalendario();
-  };
-
-  const handleEliminarCalendario = async (id) => {
-    if (!esAdminEfectivo) return;
-    const { error } = await api.from('calendario_eventos').eq('id', id).delete();
-    if (error) {
-      alert('Error al eliminar fecha del calendario: ' + error.message);
-      return;
-    }
-    await cargarCalendario();
-  };
-
-  const handleCrearCarreraOficial = async (e) => {
-    e.preventDefault();
-    if (!esAdminEfectivo) return;
-    const descripcionCompuesta = componerDescripcionConPais(
-      nuevaCarreraOficial.pais,
-      nuevaCarreraOficial.descripcion
-    );
-    const { error } = await api.from('calendario_oficial').insert([
-      {
-        titulo: nuevaCarreraOficial.titulo.trim().toUpperCase(),
-        subtitulo: nuevaCarreraOficial.subtitulo.trim().toUpperCase(),
-        fecha: nuevaCarreraOficial.fecha,
-        horario: nuevaCarreraOficial.horario.trim().toUpperCase(),
-        descripcion: descripcionCompuesta.toUpperCase(),
-        imagen_url: normalizarUrlImagen(nuevaCarreraOficial.imagen_url)
-      }
-    ]);
-    if (error) {
-      alert('Error al agregar carrera oficial: ' + error.message);
-      return;
-    }
-    setNuevaCarreraOficial({
-      titulo: '',
-      subtitulo: '',
-      pais: '',
-      fecha: '',
-      horario: '',
-      descripcion: '',
-      imagen_url: ''
-    });
-    await cargarCarrerasOficiales();
-  };
-
-  const abrirEditarCarreraOficial = (carrera) => {
-    const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
-    setCarreraEditandoModal(carrera);
-    setFormEditarCarrera({
-      titulo: carrera.titulo || '',
-      subtitulo: carrera.subtitulo || '',
-      pais,
-      fecha: carrera.fecha || '',
-      horario: carrera.horario || '',
-      descripcion: descripcionLimpia,
-      imagen_url: normalizarUrlImagen(carrera.imagen_url)
-    });
-  };
-
-  const handleGuardarEdicionCarreraOficial = async (e) => {
-    e.preventDefault();
-    if (!esAdminEfectivo || !carreraEditandoModal?.id) return;
-
-    setGuardandoEdicionCarrera(true);
-    try {
-      const descripcionCompuesta = componerDescripcionConPais(
-        formEditarCarrera.pais,
-        formEditarCarrera.descripcion
-      );
-      const { error } = await api
-        .from('calendario_oficial')
-        .eq('id', carreraEditandoModal.id)
-        .update({
-          titulo: formEditarCarrera.titulo.trim().toUpperCase(),
-          subtitulo: formEditarCarrera.subtitulo.trim().toUpperCase(),
-          fecha: formEditarCarrera.fecha,
-          horario: formEditarCarrera.horario.trim().toUpperCase(),
-          descripcion: descripcionCompuesta.toUpperCase(),
-          imagen_url: normalizarUrlImagen(formEditarCarrera.imagen_url)
-        });
-
-      if (error) {
-        alert('Error al editar carrera oficial: ' + error.message);
-        return;
-      }
-
-      setCarreraEditandoModal(null);
-      await cargarCarrerasOficiales();
-    } finally {
-      setGuardandoEdicionCarrera(false);
-    }
-  };
-
-  const handleEliminarCarreraOficial = async (id) => {
-    if (!esAdminEfectivo) return;
-    if (!confirm('¿Eliminar esta carrera del calendario oficial?')) return;
-    const { error } = await api.from('calendario_oficial').eq('id', id).delete();
-    if (error) {
-      alert('Error al eliminar carrera oficial: ' + error.message);
-      return;
-    }
-    await cargarCarrerasOficiales();
-    await cargarParticipacionesOficiales();
-  };
-
-  const handleToggleParticipoOficial = async (carrera) => {
-    if (!usuario) {
-      mostrarAvisoTemporal('⚠️ Iniciá sesión para confirmar tu participación.');
-      setMostrarAuthModal(true);
-      return;
-    }
-
-    const nombrePiloto = (perfil?.nombre_piloto || usuario.email?.split('@')[0] || 'PILOTO').trim().toUpperCase();
-    const yaEsta = participacionesOficiales.some(
-      (p) =>
-        String(p.carrera_id) === String(carrera.id) &&
-        String(p.piloto_nombre || '').trim().toUpperCase() === nombrePiloto
-    );
-
-    if (yaEsta) {
-      const registro = participacionesOficiales.find(
-        (p) =>
-          String(p.carrera_id) === String(carrera.id) &&
-          String(p.piloto_nombre || '').trim().toUpperCase() === nombrePiloto
-      );
-      if (registro?.id) {
-        await api.from('calendario_oficial_participantes').eq('id', registro.id).delete();
-      }
-      await cargarParticipacionesOficiales();
-      return;
-    }
-
-    const { error } = await api.from('calendario_oficial_participantes').insert([
-      {
-        carrera_id: carrera.id,
-        user_id: usuario.id,
-        piloto_nombre: nombrePiloto,
-        equipo: (perfil?.equipo || '').toUpperCase(),
-        pais_origen: (perfil?.nacionalidad || 'ARGENTINA').toUpperCase(),
-        steam_id: (perfil?.steam_id || '').trim()
-      }
-    ]);
-
-    if (error) {
-      alert('Error al confirmar participación: ' + error.message);
-      return;
-    }
-    await cargarParticipacionesOficiales();
   };
 
   const handleToggleParticipoCalendario = async () => {
-    if (!diaSeleccionadoModal) return;
-    if (!usuario) {
-      mostrarAvisoTemporal('⚠️ Iniciá sesión para marcar que participás.');
-      setMostrarAuthModal(true);
+    if (!exigirSesion('INICIÁ SESIÓN PARA MARCAR PARTICIPACIÓN')) {
       return;
     }
+    if (!diaSeleccionadoModal) return;
 
-    const nombrePiloto = (perfil?.nombre_piloto || usuario.email?.split('@')[0] || 'PILOTO').trim().toUpperCase();
-    const existente = asistentesEvento.find(
-      (a) => String(a.piloto_nombre || '').trim().toUpperCase() === nombrePiloto
+    const nombrePilotoActual = (
+      perfil?.nombre_piloto ||
+      usuario?.email?.split('@')[0] ||
+      'PILOTO'
+    ).trim().toUpperCase();
+
+    const yaParticipa = asistentesEvento.find(
+      (a) => String(a.piloto_nombre || '').trim().toUpperCase() === nombrePilotoActual
     );
 
     setEnviandoParticipacionCalendario(true);
     try {
-      if (existente?.id) {
-        await api.from('calendario_asistentes').eq('id', existente.id).delete();
+      if (yaParticipa) {
+        const { error } = await api
+          .from('asistencias_calendario')
+          .eq('id', yaParticipa.id)
+          .delete();
+        if (error) {
+          alert('No se pudo quitar la participación: ' + error.message);
+          return;
+        }
       } else {
-        await api.from('calendario_asistentes').insert([
-          {
-            calendario_evento_id: diaSeleccionadoModal.id,
-            user_id: usuario.id,
-            piloto_nombre: nombrePiloto
-          }
-        ]);
+        const { error } = await api.from('asistencias_calendario').insert([{
+          calendario_id: diaSeleccionadoModal.id,
+          piloto_nombre: nombrePilotoActual,
+          estado: 'participo'
+        }]);
+        if (error) {
+          alert('No se pudo registrar la participación: ' + error.message);
+          return;
+        }
       }
       await cargarAsistentesCalendario(diaSeleccionadoModal.id);
     } finally {
@@ -2333,114 +1402,119 @@ export default function App() {
     }
   };
 
-  const handleGuardarPilotoFama = async (e) => {
+  const handleCrearCalendario = async (e) => {
     e.preventDefault();
-    if (!esAdminEfectivo) return;
+    if (!nuevoCalendario.titulo || !nuevoCalendario.fecha) return;
 
-    const payload = {
-      nombre: nuevoPilotoFama.nombre.toUpperCase(),
-      nacionalidad: nuevoPilotoFama.nacionalidad.toUpperCase(),
-      campeonatos: Number(nuevoPilotoFama.campeonatos) || 0,
-      foto: normalizarUrlImagen(nuevoPilotoFama.foto)
-    };
+    const { error } = await api.from('calendario').insert([nuevoCalendario]);
 
-    if (editandoId !== null) {
-      await api.from('salon_fama').eq('id', editandoId).update(payload);
-      setEditandoId(null);
+    if (error) {
+      alert('Error al crear fecha de calendario: ' + error.message);
     } else {
-      await api.from('salon_fama').insert([payload]);
+      setNuevoCalendario({ titulo: '', fecha: '', descripcion: '' });
+      await cargarCalendario();
+    }
+  };
+
+  const handleEliminarCalendario = async (id) => {
+    if (!confirm('¿Eliminar esta fecha del calendario?')) return;
+    const { error } = await api
+      .from('calendario')
+      .eq('id', id)
+      .delete();
+    if (error) {
+      alert('Error al eliminar fecha del calendario: ' + error.message);
+      return;
+    }
+    setCalendario((prev) => prev.filter((item) => item.id !== id));
+    await cargarCalendario();
+  };
+
+  const obtenerFotoFama = (piloto) => {
+    const fotoGuardada = String(piloto?.foto || '').trim();
+    const esFotoManual = fotoGuardada && fotoGuardada !== FOTO_DEFAULT_FAMA;
+
+    if (esFotoManual) return fotoGuardada;
+
+    const nombreBuscado = String(piloto?.nombre || '').trim().toUpperCase();
+    if (nombreBuscado) {
+      const miembroMatch = miembros.find(
+        (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreBuscado
+      );
+      if (miembroMatch?.avatar_url) return miembroMatch.avatar_url;
     }
 
+    return FOTO_DEFAULT_FAMA;
+  };
+
+  const handleGuardarPilotoFama = async (e) => {
+    e.preventDefault();
+    if (!nuevoPilotoFama.nombre.trim()) return;
+
+    const nombreLimpio = nuevoPilotoFama.nombre.trim().toUpperCase();
+    const fotoIngresada = normalizarUrlImagen(nuevoPilotoFama.foto);
+    const miembroMatch = miembros.find(
+      (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreLimpio
+    );
+
+    const esIgualAPerfil = miembroMatch?.avatar_url && fotoIngresada === miembroMatch.avatar_url;
+    const fotoParaGuardar =
+      !fotoIngresada || fotoIngresada === FOTO_DEFAULT_FAMA || esIgualAPerfil
+        ? ''
+        : fotoIngresada;
+
+    const datosPiloto = {
+      nombre: nombreLimpio,
+      nacionalidad: (nuevoPilotoFama.nacionalidad || 'ARGENTINA').trim().toUpperCase(),
+      campeonatos: parseInt(nuevoPilotoFama.campeonatos, 10) || 0,
+      foto: fotoParaGuardar
+    };
+
+    const { error } = editandoId !== null
+      ? await api.from('salon_fama').eq('id', editandoId).update(datosPiloto)
+      : await api.from('salon_fama').insert([datosPiloto]);
+
+    if (error) {
+      alert('Error al guardar en Salón de la Fama: ' + error.message);
+      return;
+    }
+
+    setEditandoId(null);
     setNuevoPilotoFama({ nombre: '', nacionalidad: 'ARGENTINA', campeonatos: '', foto: '' });
-    await cargarSalonFama();
+    await cargarSalonDeLaFama();
   };
 
   const handleEditarPilotoFama = (piloto) => {
-    if (!esAdminEfectivo) return;
     setEditandoId(piloto.id);
+    const fotoGuardada = String(piloto?.foto || '').trim();
     setNuevoPilotoFama({
       nombre: piloto.nombre || '',
       nacionalidad: piloto.nacionalidad || 'ARGENTINA',
-      campeonatos: piloto.campeonatos || '',
-      foto: piloto.foto || ''
+      campeonatos: piloto.campeonatos ?? '',
+      foto: fotoGuardada !== FOTO_DEFAULT_FAMA ? fotoGuardada : ''
     });
+    window.scrollTo({ top: 300, behavior: 'smooth' });
   };
 
   const handleEliminarPilotoFama = async (id) => {
-    if (!esAdminEfectivo) return;
-    if (!confirm('¿Eliminar piloto del salón de la fama?')) return;
-    await api.from('salon_fama').eq('id', id).delete();
-    await cargarSalonFama();
-  };
-
-  const abrirModalMiembroAdmin = (m) => {
-    const oficialVal = Number(m.es_oficial) === 1 ? 1 : 0;
-    setMiembroSeleccionadoAdmin(m);
-    setFormMiembroAdmin({
-      nombre_piloto: m.nombre_piloto || '',
-      equipo: m.equipo || (oficialVal === 1 ? 'ESPÍNDOLA COMPETICIÓN' : 'INVITADO'),
-      es_oficial: oficialVal,
-      email: m.email || '',
-      telefono: m.telefono || '',
-      steam_id: m.steam_id || '',
-      cumpleanos: m.cumpleanos || '',
-      nacionalidad: m.nacionalidad || m.pais_origen || 'ARGENTINA',
-      provincia: m.provincia || '',
-      avatar_url: m.avatar_url || ''
-    });
-  };
-
-  const handleGuardarMiembroAdmin = async (e) => {
-    e.preventDefault();
-    if (!esAdminEfectivo || !miembroSeleccionadoAdmin) return;
-
-    setGuardandoMiembroAdmin(true);
-    try {
-      const oficialVal = Number(formMiembroAdmin.es_oficial) === 1 ? 1 : 0;
-      const equipoLimpio =
-        (formMiembroAdmin.equipo || '').trim().toUpperCase() ||
-        (oficialVal === 1 ? 'ESPÍNDOLA COMPETICIÓN' : 'INVITADO');
-
-      const datosActualizados = {
-        nombre_piloto: (formMiembroAdmin.nombre_piloto || '').trim().toUpperCase(),
-        equipo: equipoLimpio,
-        es_oficial: oficialVal,
-        email: (formMiembroAdmin.email || '').trim().toLowerCase(),
-        telefono: (formMiembroAdmin.telefono || '').trim(),
-        steam_id: (formMiembroAdmin.steam_id || '').trim(),
-        cumpleanos: formMiembroAdmin.cumpleanos || null,
-        nacionalidad: (formMiembroAdmin.nacionalidad || 'ARGENTINA').trim().toUpperCase(),
-        provincia: (formMiembroAdmin.provincia || '').trim().toUpperCase(),
-        avatar_url: normalizarUrlImagen(formMiembroAdmin.avatar_url)
-      };
-
-      const { error } = await api
-        .from('perfiles')
-        .eq('id', miembroSeleccionadoAdmin.id)
-        .update(datosActualizados);
-
-      if (error) {
-        alert('Error al actualizar miembro: ' + error.message);
-        return;
-      }
-
-      if (
-        perfil &&
-        (String(perfil.id) === String(miembroSeleccionadoAdmin.id) ||
-          perfil.email?.toLowerCase() === miembroSeleccionadoAdmin.email?.toLowerCase())
-      ) {
-        setPerfil({ ...perfil, ...datosActualizados });
-      }
-
-      setMiembroSeleccionadoAdmin(null);
-      await cargarMiembros();
-    } finally {
-      setGuardandoMiembroAdmin(false);
+    if (!confirm('¿Eliminar del Salón de la Fama?')) return;
+    const { error } = await api
+      .from('salon_fama')
+      .eq('id', id)
+      .delete();
+    if (error) {
+      alert('Error al eliminar del Salón de la Fama: ' + error.message);
+      return;
     }
+    await cargarSalonDeLaFama();
   };
 
-  const cambiarMes = (delta) => {
-    setFechaActualCalendario((prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1));
+  const cambiarMes = (direccion) => {
+    const nuevo = new Date(fechaActualCalendario);
+    nuevo.setMonth(nuevo.getMonth() + direccion);
+    if (nuevo.getFullYear() >= 2027) {
+      setFechaActualCalendario(nuevo);
+    }
   };
 
   const obtenerDiasDelMes = () => {
@@ -2458,7 +1532,7 @@ export default function App() {
       const diaStr = String(d).padStart(2, '0');
       const fechaFormato = `${año}-${mesStr}-${diaStr}`;
 
-      const eventosDelDia = calendario.filter((c) => c.fecha === fechaFormato);
+      const eventosDelDia = calendario.filter(c => c.fecha === fechaFormato);
       dias.push({ dia: d, fecha: fechaFormato, eventos: eventosDelDia });
     }
     return dias;
@@ -2832,29 +1906,20 @@ export default function App() {
               </button>
               {esAdmin && (
                 <button
-                  onClick={() => {
-                    setVistaAdminActiva(!vistaAdminActiva);
-                    setMenuUsuarioAbierto(false);
-                  }}
+                  onClick={() => { setVistaAdminActiva(!vistaAdminActiva); setMenuUsuarioAbierto(false); }}
                   className="text-xs font-wrc tracking-wider transition text-[#38bdf8] hover:text-sky-200 cursor-pointer"
                 >
                   {vistaAdminActiva ? 'VER COMO PILOTO' : 'CAMBIAR A VISTA ADMIN'}
                 </button>
               )}
               <button
-                onClick={() => {
-                  setMostrarPerfilModal(true);
-                  setMenuUsuarioAbierto(false);
-                }}
+                onClick={() => { setMostrarPerfilModal(true); setMenuUsuarioAbierto(false); }}
                 className="text-xs font-wrc tracking-wider transition text-white hover:text-sky-300 cursor-pointer"
               >
                 CONFIGURACION
               </button>
               <button
-                onClick={() => {
-                  handleLogout();
-                  setMenuUsuarioAbierto(false);
-                }}
+                onClick={() => { handleLogout(); setMenuUsuarioAbierto(false); }}
                 className="text-xs font-wrc tracking-wider transition text-red-400 hover:text-red-300 cursor-pointer"
               >
                 SALIR
@@ -3017,172 +2082,7 @@ export default function App() {
         )}
 
         {pestanaActiva === 'resultados' && usuario && (
-          eventoResultadoAbierto ? (
-            <div className="space-y-4 w-full max-w-[1360px] mx-auto">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/35 rounded-2xl px-4 py-3">
-                <div>
-                  <span className="text-[10px] font-wrc text-[#38bdf8] tracking-widest block">
-                    RESULTADOS OFICIALES DEL EVENTO
-                  </span>
-                  <h2 className="font-wrc text-xl md:text-2xl text-white">
-                    {eventoResultadoAbierto.titulo}
-                  </h2>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setEventoResultadoAbierto(null)}
-                  className="bg-neutral-950 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/50 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer"
-                >
-                  ← VOLVER A RESULTADOS
-                </button>
-              </div>
-
-              <ResultadosRallyServer
-                esAdmin={esAdminEfectivo}
-                eventoId={eventoResultadoAbierto.id}
-                campeonatoId={eventoResultadoAbierto.campeonato_id}
-                numeroFecha={eventoResultadoAbierto.numero_fecha}
-                tituloEvento={eventoResultadoAbierto.titulo}
-              />
-            </div>
-          ) : (
-            <div className="space-y-4 w-full max-w-[1360px] mx-auto">
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-                <div>
-                  <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
-                    RESULTADOS DE EVENTOS FINALIZADOS
-                  </h2>
-                  <p className="text-neutral-300 text-[10px] md:text-xs font-wrc">
-                    SELECCIONÁ UN EVENTO PARA VER CLASIFICACIÓN POR CATEGORÍA, GENERAL, ESTADÍSTICAS Y SANCIONES.
-                  </p>
-                </div>
-
-                <select
-                  value={filtroCampeonatoResultado}
-                  onChange={(e) => setFiltroCampeonatoResultado(e.target.value)}
-                  className="bg-neutral-950 border border-[#38bdf8]/40 text-[#38bdf8] text-[10px] font-wrc rounded-lg px-3 py-1.5 outline-none cursor-pointer"
-                >
-                  <option value="TODOS">CAMPEONATO: TODOS</option>
-                  <option value="SIN_CAMPEONATO">EVENTOS SUELTOS</option>
-                  {campeonatosDisponibles.map((camp) => (
-                    <option key={camp.id} value={camp.id}>{camp.nombre}</option>
-                  ))}
-                </select>
-              </div>
-
-              {(() => {
-                const listaResultados = eventosArchivados.filter((ev) => {
-                  if (filtroCampeonatoResultado === 'TODOS') return true;
-                  if (filtroCampeonatoResultado === 'SIN_CAMPEONATO') return !ev.campeonato_id;
-                  return String(ev.campeonato_id) === String(filtroCampeonatoResultado);
-                });
-
-                if (listaResultados.length === 0) {
-                  return (
-                    <div className="bg-neutral-900/50 border border-white/10 rounded-xl p-6 text-center text-neutral-400 font-wrc text-xs">
-                      NO HAY EVENTOS FINALIZADOS EN RESULTADOS TODAVÍA.
-                    </div>
-                  );
-                }
-
-                return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {listaResultados.map((ev) => {
-                      const cantidadInscriptos = inscripciones.filter(
-                        (ins) => String(ins.evento_id) === String(ev.id)
-                      ).length;
-                      const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
-                      const infoHora = convertirHorarioDesdeArgentina(ev.fecha, ev.horario);
-                      const paisEvento = extraerPaisEvento(ev);
-                      const etiquetaInsignia = nombreCamp
-                        ? `${nombreCamp}${ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}`
-                        : 'EVENTO OFICIAL';
-
-                      return (
-                        <article
-                          key={ev.id}
-                          className="bg-neutral-950/90 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
-                        >
-                          <div>
-                            <div className="relative h-28 sm:h-32 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
-                              <img
-                                src={obtenerImagenEvento(ev, imagenesEventosLocales)}
-                                alt={ev.titulo}
-                                className="w-full h-full object-cover"
-                              />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/30" />
-                              <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap max-w-[92%]">
-                                <span className="bg-black/80 border border-white/20 text-white font-wrc text-[9px] px-2 py-0.5 rounded truncate">
-                                  {etiquetaInsignia}
-                                </span>
-                                {paisEvento && renderBanderaRally(paisEvento)}
-                              </div>
-                            </div>
-
-                            <div className="px-3 py-2.5 space-y-1">
-                              <div className="flex items-baseline justify-between gap-2">
-                                <h3 className="font-wrc text-sm sm:text-base text-white leading-tight truncate">
-                                  {ev.titulo}
-                                </h3>
-                                <span className="text-[10px] font-mono text-neutral-300 shrink-0">
-                                  📅 {ev.fecha}
-                                </span>
-                              </div>
-
-                              <div className="flex items-center justify-between gap-2 text-[10px]">
-                                <span className="text-neutral-300 font-wrc truncate">
-                                  CAT: {ev.categorias || 'GENERAL'}
-                                </span>
-                                <div className="text-right leading-none shrink-0 font-mono">
-                                  <span className="text-[#38bdf8] font-bold">
-                                    🕒 {infoHora.horaConvertida}
-                                  </span>
-                                  {!infoHora.esMismaHora && (
-                                    <span className="block text-[8px] text-neutral-400 mt-0.5">
-                                      ARG: {infoHora.horaArgentina}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="px-3 pb-2.5 pt-1 flex flex-wrap items-center justify-between gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setEventoResultadoAbierto(ev)}
-                              className="flex-1 bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black py-1 px-2.5 rounded-lg transition cursor-pointer uppercase"
-                            >
-                              VER RESULTADOS
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setEventoListaModal(ev)}
-                              className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-2 rounded-lg transition cursor-pointer uppercase"
-                            >
-                              VER ({cantidadInscriptos})
-                            </button>
-
-                            {esAdminEfectivo && (
-                              <button
-                                type="button"
-                                onClick={() => handleToggleArchivarEvento(ev)}
-                                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/15 font-wrc text-[9px] py-1 px-2 rounded-lg transition cursor-pointer"
-                              >
-                                RESTAURAR
-                              </button>
-                            )}
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                );
-              })()}
-            </div>
-          )
+          <ResultadosRallyServer esAdmin={esAdminEfectivo} />
         )}
 
         {pestanaActiva === 'campeonato' && usuario && (
@@ -3209,7 +2109,7 @@ export default function App() {
             <div className="bg-neutral-900/65 backdrop-blur-md border border-white/10 rounded-xl p-4 sm:p-6 shadow-xl">
               {!editandoConfig ? (
                 <div className="text-neutral-200 text-[11px] md:text-xs leading-relaxed font-sans font-medium whitespace-pre-line space-y-2.5">
-                  {config.historia_texto || 'HISTORIA NO DEFINIDA. PUEDES AGREGARLA DESDE EL PANEL DE ADMINISTRACIÓN.'}
+                  {config.historia_texto || "HISTORIA NO DEFINIDA. PUEDES AGREGARLA DESDE EL PANEL DE ADMINISTRACIÓN."}
                 </div>
               ) : (
                 <form onSubmit={handleGuardarConfig} className="space-y-3">
@@ -3955,15 +2855,6 @@ export default function App() {
                             >
                               EDITAR
                             </button>
-                            {!estaArchivado && (
-                              <button
-                                type="button"
-                                onClick={() => handleFinalizarEvento(ev)}
-                                className="bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/40 font-wrc text-[9px] font-black py-1 px-2 rounded-lg transition cursor-pointer"
-                              >
-                                🏁 FINALIZAR EVENTO
-                              </button>
-                            )}
                             <button
                               type="button"
                               onClick={() => handleToggleArchivarEvento(ev)}
@@ -5058,7 +3949,7 @@ export default function App() {
                     type="text"
                     value={formMiembroAdmin.steam_id}
                     onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, steam_id: e.target.value })}
-                    placeholder="7656119..."
+                    placeholder="76561199..."
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
                   />
                 </div>
@@ -5075,12 +3966,11 @@ export default function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Nacionalidad / País</label>
+                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">País</label>
                   <input
                     type="text"
                     value={formMiembroAdmin.nacionalidad}
                     onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nacionalidad: e.target.value })}
-                    placeholder="ARGENTINA"
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                 </div>
@@ -5090,7 +3980,6 @@ export default function App() {
                     type="text"
                     value={formMiembroAdmin.provincia}
                     onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, provincia: e.target.value })}
-                    placeholder="MISIONES"
                     className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                 </div>
@@ -5101,7 +3990,7 @@ export default function App() {
                 <SubirImagen
                   currentUrl={formMiembroAdmin.avatar_url}
                   inicial={(formMiembroAdmin.nombre_piloto || 'E').charAt(0).toUpperCase()}
-                  onUpload={(img) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: normalizarUrlImagen(img) })}
+                  onUpload={(base64) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: normalizarUrlImagen(base64) })}
                 />
               </div>
 
@@ -5126,194 +4015,20 @@ export default function App() {
         </div>
       )}
 
-      {eventoModalActivo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4 normal-case">
-            <div className="flex justify-between items-center border-b border-white/10 pb-3">
-              <div>
-                <span className="text-[10px] text-[#38bdf8] font-bold uppercase">FORMULARIO DE INSCRIPCIÓN</span>
-                <h3 className="font-wrc text-xl text-white uppercase">{eventoModalActivo.titulo}</h3>
-              </div>
-              <button
-                onClick={() => setEventoModalActivo(null)}
-                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <form onSubmit={handleEnviarInscripcion} className="space-y-3">
-              <div>
-                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Nombre del Piloto *</label>
-                <input
-                  type="text"
-                  value={formInscripcion.nombre_piloto}
-                  onChange={(e) => setFormInscripcion({ ...formInscripcion, nombre_piloto: e.target.value })}
-                  required
-                  className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Categoría Seleccionada *</label>
-                {eventoModalActivo.categorias ? (
-                  <select
-                    value={formInscripcion.categoria_seleccionada}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })}
-                    required
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  >
-                    {eventoModalActivo.categorias.split(',').map((c, idx) => {
-                      const val = c.trim().toUpperCase();
-                      return <option key={idx} value={val}>{val}</option>;
-                    })}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    value={formInscripcion.categoria_seleccionada}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })}
-                    placeholder="EJ: RC2"
-                    required
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                )}
-              </div>
-
-              <div>
-                <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Auto Seleccionado *</label>
-                {eventoModalActivo.modelos_autos ? (
-                  <select
-                    value={formInscripcion.auto_seleccionado}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })}
-                    required
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  >
-                    {eventoModalActivo.modelos_autos.split(',').map((a, idx) => {
-                      const val = a.trim().toUpperCase();
-                      return <option key={idx} value={val}>{val}</option>;
-                    })}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    value={formInscripcion.auto_seleccionado}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })}
-                    placeholder="EJ: SKODA FABIA R5"
-                    required
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">País de Origen *</label>
-                  <input
-                    type="text"
-                    value={formInscripcion.pais_origen}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, pais_origen: e.target.value })}
-                    required
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-neutral-300 font-bold uppercase mb-1">Steam ID 64</label>
-                  <input
-                    type="text"
-                    value={formInscripcion.steam_id}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })}
-                    placeholder="7656119..."
-                    className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
-                <button
-                  type="button"
-                  onClick={() => setEventoModalActivo(null)}
-                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs px-4 py-2 rounded-xl cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={enviandoInscripcion}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-5 py-2 rounded-xl transition cursor-pointer disabled:opacity-50"
-                >
-                  {enviandoInscripcion ? 'Inscribiendo...' : 'Confirmar Inscripción'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {eventoListaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
-            <div className="flex justify-between items-center border-b border-white/10 pb-3">
-              <div>
-                <span className="text-[10px] text-[#38bdf8] font-bold">PILOTOS INSCRIPTOS ({inscriptosModalEvento.length})</span>
-                <h3 className="font-wrc text-xl text-white">{eventoListaModal.titulo}</h3>
-              </div>
-              <button
-                onClick={() => setEventoListaModal(null)}
-                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            {inscriptosModalEvento.length === 0 ? (
-              <p className="text-xs text-neutral-400 font-wrc py-4 text-center">NO HAY PILOTOS INSCRIPTOS EN ESTE EVENTO TODAVÍA.</p>
-            ) : (
-              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                {inscriptosModalEvento.map((ins, idx) => (
-                  <div
-                    key={ins.id}
-                    className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className="text-[#38bdf8] font-wrc text-xs">#{idx + 1}</span>
-                      <span className="font-wrc text-sm text-white">{ins.nombre_piloto}</span>
-                    </div>
-                    <div className="text-[10px] text-sky-300 font-mono flex flex-wrap gap-2">
-                      {ins.categoria_seleccionada && <span>CAT: {ins.categoria_seleccionada}</span>}
-                      {ins.auto_seleccionado && <span className="text-neutral-300">• {ins.auto_seleccionado}</span>}
-                      {ins.pais_origen && <span className="text-white">• {ins.pais_origen}</span>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="flex justify-end pt-3 border-t border-white/10">
-              <button
-                onClick={() => setEventoListaModal(null)}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-4 py-1.5 rounded-xl cursor-pointer"
-              >
-                CERRAR
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {eventoHistorialModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
-          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-5xl w-full shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-6xl w-full max-h-[90vh] overflow-y-auto shadow-2xl p-4 sm:p-6 space-y-4">
             <div className="flex justify-between items-center border-b border-white/10 pb-3">
               <div>
-                <span className="text-[10px] text-[#38bdf8] font-bold">HISTORIAL Y TIEMPOS DEL EVENTO</span>
-                <h3 className="font-wrc text-xl text-white">{eventoHistorialModal.titulo}</h3>
+                <span className="text-[10px] text-[#38bdf8] font-wrc tracking-widest">HISTORIAL DE RALLY DEL EVENTO</span>
+                <h3 className="font-wrc text-xl sm:text-2xl text-white">{eventoHistorialModal.titulo}</h3>
               </div>
               <button
+                type="button"
                 onClick={() => setEventoHistorialModal(null)}
-                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+                className="bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs font-black px-3 py-1.5 rounded-xl border border-white/10 cursor-pointer"
               >
-                ✕
+                ✕ CERRAR
               </button>
             </div>
 
@@ -5328,12 +4043,233 @@ export default function App() {
         </div>
       )}
 
+      {eventoListaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+              <div>
+                <span className="text-[10px] text-[#38bdf8] font-bold">LISTA DE INSCRIPTOS ({inscriptosModalEvento.length})</span>
+                <h3 className="font-wrc text-xl text-white">{eventoListaModal.titulo}</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEventoListaModal(null)}
+                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {inscriptosModalEvento.length === 0 ? (
+              <p className="text-xs text-neutral-400 font-wrc py-4 text-center">
+                AÚN NO HAY PILOTOS INSCRIPTOS EN ESTE EVENTO.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {inscriptosModalEvento.map((ins, idx) => (
+                  <div
+                    key={ins.id}
+                    className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-[#38bdf8] font-wrc text-xs">#{idx + 1}</span>
+                      <span className="font-wrc text-sm text-white">{ins.nombre_piloto}</span>
+                    </div>
+                    <div className="text-[10px] text-sky-300 font-mono flex flex-wrap gap-2">
+                      {ins.categoria_seleccionada && <span>{ins.categoria_seleccionada}</span>}
+                      {ins.auto_seleccionado && <span className="text-white">• {ins.auto_seleccionado}</span>}
+                      {ins.pais_origen && <span className="text-neutral-400">• {ins.pais_origen}</span>}
+                      {ins.steam_id && <span className="text-sky-400">• ID: {ins.steam_id}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end pt-3 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setEventoListaModal(null)}
+                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-4 py-1.5 rounded-xl cursor-pointer"
+              >
+                CERRAR
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {eventoModalActivo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+              <div>
+                <span className="text-[10px] text-[#38bdf8] font-bold">INSCRIPCIÓN A EVENTO</span>
+                <h3 className="font-wrc text-xl text-white">{eventoModalActivo.titulo}</h3>
+              </div>
+              <button
+                onClick={() => setEventoModalActivo(null)}
+                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleEnviarInscripcion} className="space-y-3">
+              <div>
+                <label className="block text-[10px] text-neutral-300 mb-1">
+                  NOMBRE DEL PILOTO {perfil?.nombre_piloto ? '(SEGÚN TU PERFIL)' : ''}
+                </label>
+                <input
+                  type="text"
+                  value={formInscripcion.nombre_piloto}
+                  readOnly={Boolean(perfil?.nombre_piloto)}
+                  onChange={(e) => setFormInscripcion({ ...formInscripcion, nombre_piloto: e.target.value })}
+                  required
+                  className={`w-full bg-neutral-950 border rounded-xl px-3 py-2 text-xs text-white outline-none ${
+                    perfil?.nombre_piloto ? 'border-[#38bdf8]/35 text-sky-200 cursor-not-allowed' : 'border-neutral-800 focus:border-[#38bdf8]'
+                  }`}
+                />
+              </div>
+
+              {(() => {
+                const opcionesCategoria = (eventoModalActivo.categorias || '')
+                  .split(',')
+                  .map((c) => c.trim().toUpperCase())
+                  .filter(Boolean);
+
+                return (
+                  <div>
+                    <label className="block text-[10px] text-neutral-300 mb-1">CATEGORÍA</label>
+                    {opcionesCategoria.length > 0 ? (
+                      <select
+                        value={formInscripcion.categoria_seleccionada}
+                        onChange={(e) =>
+                          setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })
+                        }
+                        required
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] cursor-pointer"
+                      >
+                        {opcionesCategoria.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={formInscripcion.categoria_seleccionada}
+                        onChange={(e) =>
+                          setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })
+                        }
+                        required
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
+
+              {(() => {
+                const opcionesAuto = (eventoModalActivo.modelos_autos || '')
+                  .split(',')
+                  .map((a) => a.trim().toUpperCase())
+                  .filter(Boolean);
+
+                return (
+                  <div>
+                    <label className="block text-[10px] text-neutral-300 mb-1">AUTO / MODELO</label>
+                    {opcionesAuto.length > 0 ? (
+                      <select
+                        value={formInscripcion.auto_seleccionado}
+                        onChange={(e) =>
+                          setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })
+                        }
+                        required
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] cursor-pointer"
+                      >
+                        {opcionesAuto.map((auto) => (
+                          <option key={auto} value={auto}>
+                            {auto}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={formInscripcion.auto_seleccionado}
+                        onChange={(e) =>
+                          setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })
+                        }
+                        required
+                        className="w-full bg-neutral-950 border border-neutral-800 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
+                    )}
+                  </div>
+                );
+              })()}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[10px] text-neutral-300 mb-1">
+                    PAÍS DE ORIGEN {perfil?.nacionalidad ? '(DE TU PERFIL)' : ''}
+                  </label>
+                  <input
+                    type="text"
+                    value={formInscripcion.pais_origen}
+                    readOnly={Boolean(perfil?.nacionalidad)}
+                    onChange={(e) => setFormInscripcion({ ...formInscripcion, pais_origen: e.target.value })}
+                    required
+                    className={`w-full bg-neutral-950 border rounded-xl px-3 py-2 text-xs text-white outline-none ${
+                      perfil?.nacionalidad ? 'border-[#38bdf8]/35 text-sky-200 cursor-not-allowed' : 'border-neutral-800 focus:border-[#38bdf8]'
+                    }`}
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-neutral-300 mb-1">
+                    STEAM ID 64 {perfil?.steam_id ? '(DE TU PERFIL)' : ''}
+                  </label>
+                  <input
+                    type="text"
+                    value={formInscripcion.steam_id}
+                    readOnly={Boolean(perfil?.steam_id)}
+                    onChange={(e) => setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })}
+                    placeholder="7656119..."
+                    className={`w-full bg-neutral-950 border rounded-xl px-3 py-2 text-xs font-mono outline-none ${
+                      perfil?.steam_id ? 'border-[#38bdf8]/35 text-sky-300 cursor-not-allowed' : 'border-neutral-800 text-white focus:border-[#38bdf8]'
+                    }`}
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setEventoModalActivo(null)}
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  CANCELAR
+                </button>
+                <button
+                  type="submit"
+                  disabled={enviandoInscripcion}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-5 py-2 rounded-xl cursor-pointer"
+                >
+                  {enviandoInscripcion ? 'ENVIANDO...' : 'CONFIRMAR INSCRIPCIÓN'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {diaSeleccionadoModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
           <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex justify-between items-center border-b border-white/10 pb-3">
               <div>
-                <span className="text-[10px] text-[#38bdf8] font-bold">DETALLE DEL DÍA • {diaSeleccionadoModal.fecha}</span>
+                <span className="text-[10px] text-[#38bdf8] font-bold">{diaSeleccionadoModal.fecha}</span>
                 <h3 className="font-wrc text-xl text-white">{diaSeleccionadoModal.titulo}</h3>
               </div>
               <button
@@ -5345,61 +4281,77 @@ export default function App() {
             </div>
 
             {diaSeleccionadoModal.descripcion && (
-              <p className="text-xs text-neutral-300 font-wrc">{diaSeleccionadoModal.descripcion}</p>
+              <p className="text-neutral-300 text-xs leading-relaxed">
+                {diaSeleccionadoModal.descripcion}
+              </p>
             )}
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] font-wrc text-[#38bdf8]">
-                  PILOTOS CONFIRMADOS ({asistentesEvento.length})
-                </span>
-                <button
-                  type="button"
-                  disabled={enviandoParticipacionCalendario}
-                  onClick={handleToggleParticipoCalendario}
-                  className={`font-wrc text-[10px] font-black px-3 py-1 rounded-lg transition cursor-pointer ${
-                    usuarioYaParticipaEnDia
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
-                      : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
-                  }`}
-                >
-                  {enviandoParticipacionCalendario
-                    ? 'GUARDANDO...'
-                    : usuarioYaParticipaEnDia
-                      ? '✓ PARTICIPO'
-                      : 'PARTICIPO'}
-                </button>
-              </div>
+            <div className="flex items-center justify-between pt-2">
+              <button
+                type="button"
+                onClick={handleToggleParticipoCalendario}
+                disabled={enviandoParticipacionCalendario}
+                className={`text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer ${
+                  usuarioYaParticipaEnDia
+                    ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50'
+                    : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
+                }`}
+              >
+                {enviandoParticipacionCalendario
+                  ? 'GUARDANDO...'
+                  : usuarioYaParticipaEnDia
+                    ? '✓ PARTICIPO'
+                    : 'PARTICIPO'}
+              </button>
 
+              <button
+                type="button"
+                onClick={() => setDiaSeleccionadoModal(null)}
+                className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 text-xs px-4 py-2 rounded-xl cursor-pointer"
+              >
+                CERRAR
+              </button>
+            </div>
+
+            <div className="border-t border-white/10 pt-3">
+              <h4 className="font-wrc text-xs text-[#38bdf8] mb-2">
+                PILOTOS CONFIRMADOS ({asistentesEvento.length})
+              </h4>
               {asistentesEvento.length === 0 ? (
-                <p className="text-[11px] text-neutral-400 font-wrc py-2">
-                  NADIE CONFIRMÓ PARTICIPACIÓN PARA ESTA FECHA TODAVÍA.
-                </p>
+                <p className="text-neutral-400 text-[11px] font-wrc">AÚN NO HAY PILOTOS CONFIRMADOS.</p>
               ) : (
-                <div className="space-y-1 max-h-40 overflow-y-auto">
-                  {asistentesEvento.map((as, idx) => (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {asistentesEvento.map((a) => (
                     <div
-                      key={as.id}
-                      className="bg-neutral-950 border border-white/10 rounded-lg px-3 py-1.5 flex items-center gap-2 text-xs"
+                      key={a.id}
+                      className="flex justify-between items-center bg-neutral-950 px-3 py-1.5 rounded-lg border border-white/5 text-xs"
                     >
-                      <span className="text-[#38bdf8] font-wrc text-[10px]">#{idx + 1}</span>
-                      <span className="font-wrc text-white">{as.piloto_nombre}</span>
+                      <span className="font-wrc text-white">{a.piloto_nombre}</span>
+                      <span className="text-[#38bdf8] text-[10px] font-bold">PARTICIPO</span>
                     </div>
                   ))}
                 </div>
               )}
             </div>
-
-            <div className="flex justify-end pt-3 border-t border-white/10">
-              <button
-                onClick={() => setDiaSeleccionadoModal(null)}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-4 py-1.5 rounded-xl cursor-pointer"
-              >
-                CERRAR
-              </button>
-            </div>
           </div>
         </div>
+      )}
+
+      {mostrarPerfilModal && usuario && (
+        <PerfilModal
+          usuario={usuario}
+          perfil={perfil}
+          onClose={() => setMostrarPerfilModal(false)}
+          onOpenCambiarPassword={() => {
+            setMostrarPerfilModal(false);
+            setMostrarCambiarPasswordModal(true);
+          }}
+          onUpdate={(nuevoPerfil) => {
+            setPerfil(nuevoPerfil);
+            cargarMiembros();
+          }}
+          onLogout={handleLogout}
+        />
       )}
 
       {mostrarAuthModal && (
@@ -5408,29 +4360,10 @@ export default function App() {
           onClose={() => {
             setMostrarAuthModal(false);
             setPestanaPendiente(null);
-            setAvisoSesion('');
           }}
           onSuccess={(userObj) => {
             setMostrarAuthModal(false);
-            setAvisoSesion('');
             handleSesionConfirmada(userObj);
-          }}
-        />
-      )}
-
-      {mostrarPerfilModal && usuario && (
-        <PerfilModal
-          usuario={usuario}
-          perfil={perfil}
-          onClose={() => setMostrarPerfilModal(false)}
-          onUpdate={(nuevoPerfil) => {
-            setPerfil(nuevoPerfil);
-            cargarMiembros();
-          }}
-          onLogout={handleLogout}
-          onOpenCambiarPassword={() => {
-            setMostrarPerfilModal(false);
-            setMostrarCambiarPasswordModal(true);
           }}
         />
       )}
