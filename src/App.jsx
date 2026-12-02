@@ -456,11 +456,11 @@ const renderBanderaRally = (paisOrCodigo) => {
   const etiqueta = opcionMatch ? opcionMatch.nombre : String(paisOrCodigo).toUpperCase().trim();
 
   return (
-    <span className="inline-flex items-center gap-1 bg-black/85 border border-white/25 text-white font-wrc text-[9px] px-2 py-0.5 rounded shadow">
+    <span className="inline-flex items-center gap-1 bg-black/85 border border-white/25 text-white font-wrc text-[9px] px-1.5 py-0.5 rounded shadow">
       <img
         src={`https://flagcdn.com/w40/${iso}.png`}
         alt={etiqueta}
-        className="w-3.5 h-2.5 object-cover rounded-[1px] border border-white/20 shrink-0"
+        className="w-3 h-2 object-cover rounded-[1px] border border-white/20 shrink-0"
       />
       <span>{etiqueta}</span>
     </span>
@@ -559,6 +559,9 @@ export default function App() {
   const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
   const [menuCategoriasResultadoAbierto, setMenuCategoriasResultadoAbierto] = useState(false);
   const [filtroCategoriaResultado, setFiltroCategoriaResultado] = useState('GENERAL');
+  const [modoFuenteResultado, setModoFuenteResultado] = useState('RALLY');
+  const [panelAdminResultadoActivo, setPanelAdminResultadoActivo] = useState('sanciones');
+  const [estadoGuardadoAdminResultado, setEstadoGuardadoAdminResultado] = useState('');
   const [formSancionAdmin, setFormSancionAdmin] = useState({
     pilotoId: '',
     tramo: 'TRAMO 1',
@@ -1496,6 +1499,7 @@ export default function App() {
     });
 
     setFormSancionAdmin((prev) => ({ ...prev, motivo: '' }));
+    setEstadoGuardadoAdminResultado('SANCIÓN APLICADA Y GUARDADA');
   };
 
   const handleAjustarPenalizacionRapida = (eventoId, pilotoId, deltaSeg, tramoLabel = 'TRAMO GENERAL') => {
@@ -1537,6 +1541,7 @@ export default function App() {
         sanciones: nuevasSanciones
       };
     });
+    setEstadoGuardadoAdminResultado('PENALIZACIÓN ACTUALIZADA');
   };
 
   const handleEditarTramoPiloto = (eventoId, pilotoId, tramoIdx, nuevoTiempoStr) => {
@@ -1568,6 +1573,7 @@ export default function App() {
         clasificacion: nuevaClasificacion
       };
     });
+    setEstadoGuardadoAdminResultado('TIEMPO DE TRAMO ACTUALIZADO');
   };
 
   const handleAgregarPilotoResultado = (e, eventoId) => {
@@ -1596,6 +1602,102 @@ export default function App() {
     });
 
     setFormAgregarPilotoResultado((prev) => ({ ...prev, piloto: '', auto: '' }));
+    setEstadoGuardadoAdminResultado('TIEMPO MANUAL AGREGADO');
+  };
+
+  const handleForzarGuardadoSesionResultado = (ev, datosResultado) => {
+    if (!esAdminEfectivo || !ev) return;
+    const evId = String(ev.id);
+    setResultadosEventos((prev) => {
+      const siguiente = {
+        ...prev,
+        [evId]: {
+          ...datosResultado,
+          forzadoGuardadoEn: new Date().toISOString()
+        }
+      };
+      guardarMapaResultadosEventos(siguiente);
+      return siguiente;
+    });
+    setEstadoGuardadoAdminResultado('SESIÓN FORZADA Y GUARDADA EN LOCAL');
+  };
+
+  const handleResetearResultadoEvento = (ev) => {
+    if (!esAdminEfectivo || !ev) return;
+    if (!confirm(`¿Resetear todos los tiempos, sanciones y registros de "${ev.titulo}" a los valores iniciales?`)) {
+      return;
+    }
+    const evId = String(ev.id);
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+    const inicial = crearDatosResultadoInicialEvento(ev, insEv, miembros);
+
+    setResultadosEventos((prev) => {
+      const siguiente = {
+        ...prev,
+        [evId]: inicial
+      };
+      guardarMapaResultadosEventos(siguiente);
+      return siguiente;
+    });
+    setEstadoGuardadoAdminResultado('RESULTADOS RESETEADOS');
+  };
+
+  const handleDescargarPdfResultado = (ev, filas, categoriaActiva) => {
+    if (!ev) return;
+    const filasHtml = (filas || [])
+      .map(
+        (f, i) => `
+          <tr>
+            <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-weight:bold;">#${i + 1}</td>
+            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.piloto}</td>
+            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.categoria || 'GENERAL'}</td>
+            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.auto || '-'}</td>
+            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">+${parseFloat(f.penalizacionSeg) || 0}s</td>
+            <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-weight:bold;">${formatearTiempoRally(f.tiempoTotalSeg)}</td>
+          </tr>
+        `
+      )
+      .join('');
+
+    const ventana = window.open('', '_blank', 'width=860,height=680');
+    if (!ventana) {
+      alert('Permití las ventanas emergentes para descargar/imprimir el PDF.');
+      return;
+    }
+    ventana.document.write(`
+      <html>
+        <head>
+          <title>${ev.titulo} - Resultados (${categoriaActiva})</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 24px; color: #111; }
+            h1 { margin: 0 0 6px; font-size: 22px; }
+            p { margin: 0 0 16px; color: #555; font-size: 13px; }
+            table { width: 100%; border-collapse: collapse; font-size: 13px; }
+            th { text-align: left; padding: 8px; background: #111; color: #fff; }
+          </style>
+        </head>
+        <body>
+          <h1>${ev.titulo} — ${categoriaActiva}</h1>
+          <p>Fecha: ${ev.fecha || '-'} • Modo: ${modoFuenteResultado}</p>
+          <table>
+            <thead>
+              <tr>
+                <th>POS</th>
+                <th>PILOTO</th>
+                <th>CAT.</th>
+                <th>AUTO</th>
+                <th>PEN.</th>
+                <th>TOTAL</th>
+              </tr>
+            </thead>
+            <tbody>${filasHtml}</tbody>
+          </table>
+        </body>
+      </html>
+    `);
+    ventana.document.close();
+    ventana.focus();
+    ventana.print();
   };
 
   const handleEnviarPuntosCampeonato = async (ev, datosResultado) => {
@@ -2085,6 +2187,9 @@ export default function App() {
     setSeccionIzquierdaResultado('pilotos');
     setFiltroCategoriaResultado('GENERAL');
     setMenuCategoriasResultadoAbierto(false);
+    setModoFuenteResultado('RALLY');
+    setPanelAdminResultadoActivo('sanciones');
+    setEstadoGuardadoAdminResultado('');
     setFormSancionAdmin({
       pilotoId: datoRes.clasificacion?.[0]?.id || '',
       tramo: 'TRAMO 1',
@@ -2645,10 +2750,11 @@ export default function App() {
                   );
                   const base = sumaTramos > 0 ? sumaTramos : (parseFloat(p.tiempoBaseSeg) || 0);
                   const pen = parseFloat(p.penalizacionSeg) || 0;
+                  const factorModo = modoFuenteResultado === 'SERVER' ? 1.015 : 1;
                   return {
                     ...p,
                     tramosArr,
-                    tiempoTotalSeg: base + pen
+                    tiempoTotalSeg: (base + pen) * factorModo
                   };
                 })
                 .sort((a, b) => a.tiempoTotalSeg - b.tiempoTotalSeg);
@@ -2802,6 +2908,200 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+
+                  {esAdminEfectivo && (
+                    <div className="rounded-2xl border border-white/15 bg-[#0a0f18]/95 p-3.5 shadow-2xl space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setModoFuenteResultado('SERVER')}
+                            className={`font-wrc text-xs font-black px-4 py-2 rounded-xl border transition cursor-pointer ${
+                              modoFuenteResultado === 'SERVER'
+                                ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8]'
+                                : 'bg-neutral-900 text-neutral-200 border-white/15 hover:border-[#38bdf8]/40'
+                            }`}
+                          >
+                            RESULTADOS SERVER
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setModoFuenteResultado('RALLY')}
+                            className={`font-wrc text-xs font-black px-4 py-2 rounded-xl border transition cursor-pointer ${
+                              modoFuenteResultado === 'RALLY'
+                                ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8]'
+                                : 'bg-neutral-900 text-neutral-200 border-white/15 hover:border-[#38bdf8]/40'
+                            }`}
+                          >
+                            RESULTADOS RALLY
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleDescargarPdfResultado(evAbierto, filasFiltradasCategoria, filtroCategoriaResultado)
+                            }
+                            className="bg-sky-950/70 hover:bg-sky-900 text-sky-200 border border-sky-400/35 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer"
+                          >
+                            📄 DESCARGAR PDF
+                          </button>
+                        </div>
+
+                        {estadoGuardadoAdminResultado && (
+                          <span className="font-wrc text-[10px] text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-3 py-1 rounded-full">
+                            ✓ {estadoGuardadoAdminResultado}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-white/10">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPanelAdminResultadoActivo(
+                              panelAdminResultadoActivo === 'sanciones' ? null : 'sanciones'
+                            )
+                          }
+                          className={`font-wrc text-xs font-black px-3.5 py-2 rounded-xl border transition cursor-pointer ${
+                            panelAdminResultadoActivo === 'sanciones'
+                              ? 'bg-amber-400 text-slate-950 border-amber-300'
+                              : 'bg-amber-950/50 hover:bg-amber-900/60 text-amber-200 border-amber-500/40'
+                          }`}
+                        >
+                          ⚖️ EDITAR RESULTADOS
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPanelAdminResultadoActivo(
+                              panelAdminResultadoActivo === 'manual' ? null : 'manual'
+                            )
+                          }
+                          className={`font-wrc text-xs font-black px-3.5 py-2 rounded-xl border transition cursor-pointer ${
+                            panelAdminResultadoActivo === 'manual'
+                              ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8]'
+                              : 'bg-sky-950/60 hover:bg-sky-900/70 text-sky-200 border-sky-400/40'
+                          }`}
+                        >
+                          ✍️ CARGAR TIEMPO MANUAL
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleForzarGuardadoSesionResultado(evAbierto, datosRes)}
+                          className="bg-red-950/75 hover:bg-red-900/85 text-red-200 border border-red-500/45 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer"
+                        >
+                          ⚡ FORZAR GUARDADO DE SESIÓN
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleResetearResultadoEvento(evAbierto)}
+                          className="bg-neutral-900 hover:bg-red-950/70 text-red-300 border border-red-500/35 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer"
+                        >
+                          🗑️ RESETEAR TODO
+                        </button>
+                      </div>
+
+                      {panelAdminResultadoActivo === 'sanciones' && (
+                        <form
+                          onSubmit={(e) => handleAplicarSancionResultado(e, evAbierto.id)}
+                          className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2 border-t border-white/10"
+                        >
+                          <select
+                            value={formSancionAdmin.pilotoId}
+                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, pilotoId: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                          >
+                            {(datosRes.clasificacion || []).map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.piloto}
+                              </option>
+                            ))}
+                          </select>
+
+                          <select
+                            value={formSancionAdmin.tramo}
+                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, tramo: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                          >
+                            {tramosLabels.map((tr) => (
+                              <option key={tr} value={tr}>
+                                {tr}
+                              </option>
+                            ))}
+                          </select>
+
+                          <input
+                            type="number"
+                            placeholder="SEGUNDOS (EJ: 10)"
+                            value={formSancionAdmin.segundos}
+                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, segundos: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                            required
+                          />
+
+                          <input
+                            type="text"
+                            placeholder="MOTIVO DE SANCIÓN"
+                            value={formSancionAdmin.motivo}
+                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, motivo: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                          />
+
+                          <button
+                            type="submit"
+                            className="bg-amber-400 hover:bg-amber-300 text-slate-950 font-wrc text-[10px] font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
+                          >
+                            + APLICAR SANCIÓN
+                          </button>
+                        </form>
+                      )}
+
+                      {panelAdminResultadoActivo === 'manual' && (
+                        <form
+                          onSubmit={(e) => handleAgregarPilotoResultado(e, evAbierto.id)}
+                          className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2 border-t border-white/10"
+                        >
+                          <input
+                            type="text"
+                            placeholder="PILOTO"
+                            value={formAgregarPilotoResultado.piloto}
+                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, piloto: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                            required
+                          />
+                          <input
+                            type="text"
+                            placeholder="CATEGORÍA"
+                            value={formAgregarPilotoResultado.categoria}
+                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, categoria: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                          />
+                          <input
+                            type="text"
+                            placeholder="AUTO"
+                            value={formAgregarPilotoResultado.auto}
+                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, auto: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                          />
+                          <input
+                            type="text"
+                            placeholder="TIEMPO (MM:SS.mmm)"
+                            value={formAgregarPilotoResultado.tiempo}
+                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, tiempo: e.target.value })}
+                            className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white font-mono outline-none focus:border-[#38bdf8]"
+                          />
+                          <button
+                            type="submit"
+                            className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
+                          >
+                            + AGREGAR TIEMPO
+                          </button>
+                        </form>
+                      )}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
                     <div className="lg:col-span-4 space-y-2.5">
@@ -3127,7 +3427,7 @@ export default function App() {
                               <span className="text-[#38bdf8]">{filtroCategoriaResultado}</span>
                             </h3>
                             <p className="text-[10px] text-neutral-400">
-                              Tiempos por tramo seguidos de la sumatoria total general.
+                              Tiempos por tramo seguidos de la sumatoria total general ({modoFuenteResultado}).
                             </p>
                           </div>
 
@@ -3314,126 +3614,30 @@ export default function App() {
                           </table>
                         </div>
                       </div>
-
-                      {esAdminEfectivo && (
-                        <div className="rounded-xl border border-[#38bdf8]/40 bg-[#0d1420]/95 p-3.5 space-y-3 shadow-lg">
-                          <h3 className="font-wrc text-xs text-[#38bdf8]">
-                            ⚙️ HERRAMIENTAS RÁPIDAS DE ADMIN • SANCIONES Y TIEMPOS
-                          </h3>
-
-                          <form onSubmit={(e) => handleAplicarSancionResultado(e, evAbierto.id)} className="grid grid-cols-1 sm:grid-cols-5 gap-2">
-                            <select
-                              value={formSancionAdmin.pilotoId}
-                              onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, pilotoId: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                            >
-                              {(datosRes.clasificacion || []).map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.piloto}
-                                </option>
-                              ))}
-                            </select>
-
-                            <select
-                              value={formSancionAdmin.tramo}
-                              onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, tramo: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                            >
-                              {tramosLabels.map((tr) => (
-                                <option key={tr} value={tr}>
-                                  {tr}
-                                </option>
-                              ))}
-                            </select>
-
-                            <input
-                              type="number"
-                              placeholder="SEGUNDOS (EJ: 10)"
-                              value={formSancionAdmin.segundos}
-                              onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, segundos: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                              required
-                            />
-
-                            <input
-                              type="text"
-                              placeholder="MOTIVO DE SANCIÓN"
-                              value={formSancionAdmin.motivo}
-                              onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, motivo: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                            />
-
-                            <button
-                              type="submit"
-                              className="bg-red-500/25 hover:bg-red-500/40 text-red-200 border border-red-500/50 font-wrc text-[10px] font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
-                            >
-                              + APLICAR SANCIÓN
-                            </button>
-                          </form>
-
-                          <form onSubmit={(e) => handleAgregarPilotoResultado(e, evAbierto.id)} className="grid grid-cols-1 sm:grid-cols-5 gap-2 pt-2.5 border-t border-white/10">
-                            <input
-                              type="text"
-                              placeholder="PILOTO"
-                              value={formAgregarPilotoResultado.piloto}
-                              onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, piloto: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                              required
-                            />
-                            <input
-                              type="text"
-                              placeholder="CATEGORÍA"
-                              value={formAgregarPilotoResultado.categoria}
-                              onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, categoria: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                            />
-                            <input
-                              type="text"
-                              placeholder="AUTO"
-                              value={formAgregarPilotoResultado.auto}
-                              onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, auto: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                            />
-                            <input
-                              type="text"
-                              placeholder="TIEMPO (MM:SS.mmm)"
-                              value={formAgregarPilotoResultado.tiempo}
-                              onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, tiempo: e.target.value })}
-                              className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white font-mono outline-none focus:border-[#38bdf8]"
-                            />
-                            <button
-                              type="submit"
-                              className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
-                            >
-                              + AGREGAR TIEMPO
-                            </button>
-                          </form>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </section>
               );
             })() : (
-              <div className="w-full max-w-6xl mx-auto space-y-4">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2.5">
+              <div className="w-full max-w-6xl mx-auto space-y-3">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
                   <div>
-                    <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
+                    <h2 className="font-wrc text-lg md:text-xl text-[#38bdf8] tracking-wide">
                       RESULTADOS DE EVENTOS FINALIZADOS
                     </h2>
-                    <p className="text-neutral-300 text-[11px] font-wrc">
+                    <p className="text-neutral-300 text-[10px] font-wrc">
                       SELECCIONÁ UN EVENTO FINALIZADO PARA VER SU CLASIFICACIÓN POR TRAMOS, PODIO, RÉCORDS Y SANCIONES.
                     </p>
                   </div>
                   {esAdminEfectivo && (
-                    <span className="text-[10px] font-wrc px-3 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8]">
-                      ⚙️ MODO ADMIN ACTIVO • PENALIZACIONES Y PUNTOS
+                    <span className="text-[10px] font-wrc px-2.5 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8]">
+                      ⚙️ MODO ADMIN ACTIVO
                     </span>
                   )}
                 </div>
 
                 {eventosFinalizados.length === 0 ? (
-                  <div className="bg-neutral-900/60 border border-white/10 rounded-xl p-8 text-center space-y-1.5">
+                  <div className="bg-neutral-900/60 border border-white/10 rounded-xl p-6 text-center space-y-1">
                     <p className="font-wrc text-xs text-neutral-300">
                       NO HAY EVENTOS FINALIZADOS TODAVÍA.
                     </p>
@@ -3444,7 +3648,7 @@ export default function App() {
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                     {eventosFinalizados.map((ev) => {
                       const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
                       const datosEvRes = resultadosEventos[String(ev.id)];
@@ -3453,57 +3657,59 @@ export default function App() {
                       return (
                         <div
                           key={ev.id}
-                          className="bg-neutral-900/70 backdrop-blur-md border border-white/15 hover:border-[#38bdf8]/45 rounded-xl overflow-hidden shadow-xl flex flex-col justify-between transition"
+                          className="bg-neutral-900/75 backdrop-blur-md border border-white/15 hover:border-[#38bdf8]/45 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between transition"
                         >
                           <div>
-                            <div className="relative h-32 bg-neutral-950 overflow-hidden">
+                            <div className="relative h-24 bg-neutral-950 overflow-hidden">
                               <img
                                 src={obtenerImagenEvento(ev, imagenesEventosLocales)}
                                 alt={ev.titulo}
                                 className="w-full h-full object-cover opacity-85"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
-                              <div className="absolute top-2 left-2 flex flex-wrap gap-1">
-                                <span className="bg-emerald-500 text-slate-950 font-wrc text-[9px] font-black px-2 py-0.5 rounded">
+                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent" />
+                              <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
+                                <span className="bg-emerald-500 text-slate-950 font-wrc text-[8px] font-black px-1.5 py-0.5 rounded">
                                   FINALIZADO
                                 </span>
                                 {nombreCamp && (
-                                  <span className="bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
+                                  <span className="bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[8px] px-1.5 py-0.5 rounded">
                                     {nombreCamp}{ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}
                                   </span>
                                 )}
                               </div>
-                              <div className="absolute bottom-2 left-3 right-3">
-                                <h3 className="font-wrc text-base text-white truncate">{ev.titulo}</h3>
-                                <p className="text-[10px] font-wrc text-sky-300">
+                              <div className="absolute bottom-1.5 left-2.5 right-2.5">
+                                <h3 className="font-wrc text-sm text-white truncate leading-tight">
+                                  {ev.titulo}
+                                </h3>
+                                <p className="text-[9px] font-wrc text-sky-300">
                                   {ev.fecha} {ev.horario ? `• ${ev.horario}` : ''}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="p-3 space-y-1.5 text-[10px] font-wrc text-neutral-300">
-                              <div className="flex items-center justify-between gap-2">
+                            <div className="p-2.5 space-y-1 text-[9px] font-wrc text-neutral-300">
+                              <div className="flex items-center justify-between gap-1.5">
                                 <span className="text-[#38bdf8]">PAÍS:</span>
                                 {renderBanderaRally(extraerPaisEvento(ev))}
                               </div>
                               {ev.categorias && (
                                 <p className="truncate">
-                                  <span className="text-[#38bdf8]">CATEGORÍAS:</span> {ev.categorias}
+                                  <span className="text-[#38bdf8]">CAT:</span> {ev.categorias}
                                 </p>
                               )}
                               {cantidadPilotosRes > 0 && (
                                 <p className="text-neutral-400">
-                                  <span className="text-emerald-400">{cantidadPilotosRes}</span> PILOTOS REGISTRADOS
+                                  <span className="text-emerald-400">{cantidadPilotosRes}</span> PILOTOS
                                 </p>
                               )}
                             </div>
                           </div>
 
-                          <div className="p-3 pt-0">
+                          <div className="p-2.5 pt-0">
                             <button
                               type="button"
                               onClick={() => abrirVistaResultadoEvento(ev)}
-                              className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black py-2 rounded-lg transition cursor-pointer"
+                              className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
                             >
                               Ver Resultado
                             </button>
