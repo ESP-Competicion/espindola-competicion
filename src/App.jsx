@@ -387,6 +387,7 @@ export default function App() {
   const [inscripciones, setInscripciones] = useState([]);
   const [eventoListaModal, setEventoListaModal] = useState(null);
   const [eventoHistorialModal, setEventoHistorialModal] = useState(null);
+  const [eventoResultadoPestana, setEventoResultadoPestana] = useState(null);
   const [campeonatosDisponibles, setCampeonatosDisponibles] = useState([]);
   const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
@@ -541,6 +542,10 @@ export default function App() {
       setAvisoSesion(`INICIÁ SESIÓN PARA VER ${nombreSeccion}`);
       setMostrarAuthModal(true);
       return;
+    }
+
+    if (idPestana !== 'resultados') {
+      setEventoResultadoPestana(null);
     }
 
     setPestanaActiva(idPestana);
@@ -1089,6 +1094,7 @@ export default function App() {
     setEsAdmin(false);
     setVistaAdminActiva(false);
     setPestanaPendiente(null);
+    setEventoResultadoPestana(null);
 
     if (PESTANAS_PROTEGIDAS.has(pestanaActiva) || pestanaActiva === 'perfil') {
       setPestanaActiva('inicio');
@@ -2082,7 +2088,14 @@ export default function App() {
         )}
 
         {pestanaActiva === 'resultados' && usuario && (
-          <ResultadosRallyServer esAdmin={esAdminEfectivo} />
+          <ResultadosRallyServer
+            esAdmin={esAdminEfectivo}
+            eventoId={eventoResultadoPestana?.id || null}
+            campeonatoId={eventoResultadoPestana?.campeonato_id || null}
+            numeroFecha={eventoResultadoPestana?.numero_fecha || null}
+            tituloEvento={eventoResultadoPestana?.titulo || ''}
+            onVolver={eventoResultadoPestana ? () => setEventoResultadoPestana(null) : null}
+          />
         )}
 
         {pestanaActiva === 'campeonato' && usuario && (

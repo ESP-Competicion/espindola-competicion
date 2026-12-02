@@ -150,10 +150,11 @@ export default function ResultadosRallyServer({
   eventoId = null,
   campeonatoId = null,
   numeroFecha = null,
-  tituloEvento = ''
+  tituloEvento = '',
+  onVolver = null
 }) {
   const [vistaPrincipal, setVistaPrincipal] = useState('rally');
-  const [subVistaRally, setSubVistaRally] = useState('tramo1');
+  const [subVistaRally, setSubVistaRally] = useState('general');
   const [categoriaSeleccionada, setCategoriaSeleccionada] = useState('TODAS');
 
   const [sesionesServidor, setSesionesServidor] = useState([]);
@@ -277,16 +278,63 @@ export default function ResultadosRallyServer({
 
   const sesionesCronologicas = useMemo(() => [...sesionesServidor].reverse(), [sesionesServidor]);
 
-  // Estadísticas del Rally: récord de cada tramo y máximo ganador de tramos
-  const estadisticasRally = useMemo(() => {
-    if (sesionesCronologicas.length === 0) {
-      return {
-        recordsTramos: [],
-        maxGanadoresTramos: [],
-        maxVictorias: 0
-      };
-    }
+  const rankingConTramos = useMemo(() => {
+    if (sesionesCronologicas.length === 0) return [];
 
+    const acumulados = {};
+    sesionesCronologicas.slice(0, 4).forEach((ses, sIdx) => {
+      if (ses && Array.isArray(ses.datos_json)) {
+        ses.datos_json.forEach((j) => {
+          const nombre = String(j.nombre || j.driver || j.name || '').trim().toUpperCase();
+          if (!nombre || nombre === 'PILOTO') return;
+
+          const { auto, categoria: cat } = resolverAutoYCategoria(j, nombre);
+          const ms = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
+          const sanc = Number(j.sancionSegundos) || 0;
+
+          if (!acumulados[nombre]) {
+            acumulados[nombre] = {
+              piloto: nombre,
+              auto,
+              categoria: cat,
+              tramosMs: [0, 0, 0, 0],
+              totalMs: 0,
+              tramosConTiempo: 0,
+              sancionTotalSeg: 0
+            };
+          }
+
+          if (ms > 0) {
+            acumulados[nombre].tramosMs[sIdx] = ms;
+            acumulados[nombre].totalMs += ms;
+            acumulados[nombre].tramosConTiempo += 1;
+          }
+          acumulados[nombre].sancionTotalSeg += sanc;
+        });
+      }
+    });
+
+    const ordenados = Object.values(acumulados)
+      .filter((p) => p.tramosConTiempo > 0)
+      .sort((a, b) => a.totalMs - b.totalMs);
+
+    return ordenados.map((p, idx) => {
+      const totalSeg = convertirMsASegundos(p.totalMs);
+      const liderSeg = ordenados.length > 0 ? convertirMsASegundos(ordenados[0].totalMs) : 0;
+      const difLider = idx === 0 ? '0.0' : `+${(totalSeg - liderSeg).toFixed(2)}`;
+
+      return {
+        ...p,
+        pos: idx + 1,
+        tramosStr: p.tramosMs.map((m) => formatearMilisegundos(m)),
+        tiempoTotal: formatearMilisegundos(p.totalMs),
+        difLider
+      };
+    });
+  }, [sesionesCronologicas, mapaInscripciones]);
+
+  // Estadísticas completas del rally: ganador general, podios por categoría, récord por tramo y máximo ganador de tramos
+  const estadisticasRally = useMemo(() => {
     const recordsTramos = [];
     const victoriasMap = new Map();
 
@@ -348,12 +396,34 @@ export default function ResultadosRallyServer({
     const maxVictorias = rankingVictorias.length > 0 ? rankingVictorias[0].victorias : 0;
     const maxGanadoresTramos = rankingVictorias.filter((p) => p.victorias === maxVictorias);
 
+    const ganadorGeneral = rankingConTramos.length > 0 ? rankingConTramos[0] : null;
+
+    const gruposPorCategoria = new Map();
+    rankingConTramos.forEach((p) => {
+      const cat = p.categoria || 'GENERAL';
+      if (!gruposPorCategoria.has(cat)) gruposPorCategoria.set(cat, []);
+      gruposPorCategoria.get(cat).push(p);
+    });
+
+    const podiosPorCategoria = Array.from(gruposPorCategoria.entries()).map(([cat, pilotosCat]) => {
+      const ordenadosCat = [...pilotosCat].sort((a, b) => a.totalMs - b.totalMs);
+      return {
+        categoria: cat,
+        podio: ordenadosCat.slice(0, 3).map((pil, idx) => ({
+          ...pil,
+          puestoCat: idx + 1
+        }))
+      };
+    });
+
     return {
+      ganadorGeneral,
+      podiosPorCategoria,
       recordsTramos,
       maxGanadoresTramos,
       maxVictorias
     };
-  }, [sesionesCronologicas, categoriaSeleccionada, mapaInscripciones]);
+  }, [sesionesCronologicas, categoriaSeleccionada, mapaInscripciones, rankingConTramos]);
 
   const pilotosDisponiblesEvento = useMemo(() => {
     const setPilotos = new Set();
@@ -375,61 +445,6 @@ export default function ResultadosRallyServer({
       setFormSancion((prev) => ({ ...prev, piloto: pilotosDisponiblesEvento[0] }));
     }
   }, [pilotosDisponiblesEvento, formSancion.piloto]);
-
-  const rankingConTramos = useMemo(() => {
-    if (sesionesCronologicas.length === 0) return [];
-
-    const acumulados = {};
-    sesionesCronologicas.slice(0, 4).forEach((ses, sIdx) => {
-      if (ses && Array.isArray(ses.datos_json)) {
-        ses.datos_json.forEach((j) => {
-          const nombre = String(j.nombre || j.driver || j.name || '').trim().toUpperCase();
-          if (!nombre || nombre === 'PILOTO') return;
-
-          const { auto, categoria: cat } = resolverAutoYCategoria(j, nombre);
-          const ms = Number(j.bestLapMs || j.bestLap || j.tiempoMs || j.lastLapMs || 0);
-          const sanc = Number(j.sancionSegundos) || 0;
-
-          if (!acumulados[nombre]) {
-            acumulados[nombre] = {
-              piloto: nombre,
-              auto,
-              categoria: cat,
-              tramosMs: [0, 0, 0, 0],
-              totalMs: 0,
-              tramosConTiempo: 0,
-              sancionTotalSeg: 0
-            };
-          }
-
-          if (ms > 0) {
-            acumulados[nombre].tramosMs[sIdx] = ms;
-            acumulados[nombre].totalMs += ms;
-            acumulados[nombre].tramosConTiempo += 1;
-          }
-          acumulados[nombre].sancionTotalSeg += sanc;
-        });
-      }
-    });
-
-    const ordenados = Object.values(acumulados)
-      .filter((p) => p.tramosConTiempo > 0)
-      .sort((a, b) => a.totalMs - b.totalMs);
-
-    return ordenados.map((p, idx) => {
-      const totalSeg = convertirMsASegundos(p.totalMs);
-      const liderSeg = ordenados.length > 0 ? convertirMsASegundos(ordenados[0].totalMs) : 0;
-      const difLider = idx === 0 ? '0.0' : `+${(totalSeg - liderSeg).toFixed(2)}`;
-
-      return {
-        ...p,
-        pos: idx + 1,
-        tramosStr: p.tramosMs.map((m) => formatearMilisegundos(m)),
-        tiempoTotal: formatearMilisegundos(p.totalMs),
-        difLider
-      };
-    });
-  }, [sesionesCronologicas, mapaInscripciones]);
 
   const sancionesDetalladas = useMemo(() => {
     const lista = [];
@@ -1460,11 +1475,22 @@ export default function ResultadosRallyServer({
   return (
     <div className="max-w-6xl mx-auto space-y-6 font-wrc text-white uppercase p-4">
 
-      {eventoId && (
-        <div className="bg-[#38bdf8]/10 border border-[#38bdf8]/40 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-[10px] text-[#38bdf8] tracking-widest block">HISTORIAL DE TIEMPOS DEL EVENTO</span>
-            <h3 className="text-base md:text-lg text-white font-black">{tituloEvento || `EVENTO #${eventoId}`}</h3>
+      {(eventoId || typeof onVolver === 'function') && (
+        <div className="bg-[#38bdf8]/10 border border-[#38bdf8]/40 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            {typeof onVolver === 'function' && (
+              <button
+                type="button"
+                onClick={onVolver}
+                className="bg-neutral-950/90 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/50 font-black text-xs px-3.5 py-2 rounded-xl transition cursor-pointer shrink-0"
+              >
+                ← VOLVER A RESULTADOS
+              </button>
+            )}
+            <div>
+              <span className="text-[10px] text-[#38bdf8] tracking-widest block">RESULTADO OFICIAL DEL EVENTO</span>
+              <h3 className="text-base md:text-xl text-white font-black">{tituloEvento || `EVENTO #${eventoId}`}</h3>
+            </div>
           </div>
           <span className="text-[10px] font-mono text-sky-300">
             TRAMOS GUARDADOS: {sesionesCronologicas.length}
@@ -1823,7 +1849,7 @@ export default function ResultadosRallyServer({
       )}
 
       {vistaPrincipal === 'rally' && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="bg-neutral-950/90 border border-[#38bdf8]/40 rounded-2xl shadow-2xl overflow-hidden backdrop-blur-md">
             <div className="bg-neutral-900/90 p-3 border-b border-white/10 flex flex-wrap justify-between items-center gap-2">
 
@@ -1924,7 +1950,7 @@ export default function ResultadosRallyServer({
               <div className="p-4 space-y-3 bg-neutral-900/40">
                 <div className="flex justify-between items-center border-b border-[#38bdf8]/30 pb-2">
                   <h4 className="text-[#38bdf8] text-xs font-black">
-                    🏆 CLASIFICACIÓN GENERAL ACUMULADA
+                    🏆 TABLA DE TIEMPO TOTAL (CLASIFICACIÓN GENERAL)
                   </h4>
                   <span className="text-[10px] text-neutral-400">
                     {subVistaRally === 'general' ? 'TOTAL FINAL' : `HASTA ${subVistaRally.toUpperCase()}`}
@@ -1986,13 +2012,13 @@ export default function ResultadosRallyServer({
             </div>
           </div>
 
-          {/* ESTADÍSTICAS DEL RALLY: MÁS GANADOR DE TRAMOS Y RÉCORD DE CADA TRAMO */}
+          {/* ESTADÍSTICAS DEL RALLY: GANADOR GENERAL, PODIOS POR CATEGORÍA, RÉCORDS DE TRAMO Y MÁS GANADOR */}
           <div className="bg-neutral-950/90 border border-[#38bdf8]/35 rounded-2xl p-4 shadow-2xl space-y-4 backdrop-blur-md">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
               <div>
-                <span className="text-[10px] text-[#38bdf8] tracking-widest block">ESTADÍSTICAS DEL EVENTO</span>
+                <span className="text-[10px] text-[#38bdf8] tracking-widest block">ESTADÍSTICAS DEL RALLY</span>
                 <h4 className="text-sm md:text-base font-black text-white">
-                  ⚡ MÁS GANADOR DE TRAMOS & RÉCORD DE CADA TRAMO
+                  🏆 GANADOR DEL RALLY, PODIOS POR CATEGORÍA & RÉCORDS DE TRAMO
                 </h4>
               </div>
               <span className="text-[10px] font-mono text-neutral-400">
@@ -2000,78 +2026,205 @@ export default function ResultadosRallyServer({
               </span>
             </div>
 
-            {estadisticasRally.recordsTramos.length === 0 ? (
+            {rankingConTramos.length === 0 && estadisticasRally.recordsTramos.length === 0 ? (
               <p className="text-center py-6 text-neutral-500 text-xs">
                 AÚN NO HAY TIEMPOS REGISTRADOS PARA CALCULAR ESTADÍSTICAS.
               </p>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                <div className="bg-gradient-to-b from-[#38bdf8]/15 to-neutral-900/70 border border-[#38bdf8]/40 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-[#38bdf8] font-black tracking-wider">
-                      👑 MÁS GANADOR DE TRAMOS
-                    </span>
-                    <span className="text-[10px] font-mono bg-[#38bdf8] text-slate-950 font-black px-2 py-0.5 rounded-full">
-                      {estadisticasRally.maxVictorias} {estadisticasRally.maxVictorias === 1 ? 'TRAMO' : 'TRAMOS'}
-                    </span>
-                  </div>
-
-                  <div className="space-y-2">
-                    {estadisticasRally.maxGanadoresTramos.map((ganador) => (
-                      <div
-                        key={ganador.piloto}
-                        className="bg-neutral-950/80 border border-white/10 rounded-xl p-3 space-y-1"
-                      >
-                        <p className="text-base font-black text-white">{ganador.piloto}</p>
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  {/* GANADOR DEL RALLY + MÁS GANADOR DE TRAMOS */}
+                  <div className="space-y-3">
+                    {estadisticasRally.ganadorGeneral && (
+                      <div className="bg-gradient-to-r from-[#38bdf8]/20 via-neutral-900/85 to-neutral-900/70 border border-[#38bdf8]/50 rounded-xl p-4 space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-[#38bdf8] font-black tracking-wider">
+                            🥇 GANADOR DEL RALLY (CLASIFICACIÓN GENERAL)
+                          </span>
+                          <span className="text-[10px] font-mono bg-[#38bdf8] text-slate-950 font-black px-2 py-0.5 rounded-full">
+                            {estadisticasRally.ganadorGeneral.tiempoTotal}
+                          </span>
+                        </div>
+                        <p className="text-lg font-black text-white">{estadisticasRally.ganadorGeneral.piloto}</p>
                         <p className="text-[10px] text-[#38bdf8]">
-                          {ganador.auto} — [{ganador.categoria}]
-                        </p>
-                        <p className="text-[10px] font-mono text-sky-200 pt-1">
-                          TRAMOS GANADOS: {ganador.tramosGanados.join(', ')}
+                          {estadisticasRally.ganadorGeneral.auto} — [{estadisticasRally.ganadorGeneral.categoria}]
                         </p>
                       </div>
-                    ))}
+                    )}
+
+                    {estadisticasRally.recordsTramos.length > 0 && (
+                      <div className="bg-neutral-900/70 border border-white/10 rounded-xl p-4 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-[#38bdf8] font-black tracking-wider">
+                            👑 MÁS GANADOR DE TRAMOS
+                          </span>
+                          <span className="text-[10px] font-mono bg-sky-500/20 text-sky-300 border border-sky-400/40 font-black px-2 py-0.5 rounded-full">
+                            {estadisticasRally.maxVictorias} {estadisticasRally.maxVictorias === 1 ? 'TRAMO' : 'TRAMOS'}
+                          </span>
+                        </div>
+                        <div className="space-y-2">
+                          {estadisticasRally.maxGanadoresTramos.map((ganador) => (
+                            <div
+                              key={ganador.piloto}
+                              className="bg-neutral-950/85 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="text-sm font-black text-white truncate">{ganador.piloto}</p>
+                                <p className="text-[9px] text-[#38bdf8] truncate">
+                                  {ganador.auto} — [{ganador.categoria}]
+                                </p>
+                              </div>
+                              <span className="text-[10px] font-mono text-sky-200 shrink-0">
+                                {ganador.tramosGanados.join(', ')}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* RÉCORD DE TIEMPO EN LOS TRAMOS */}
+                  <div className="bg-neutral-900/50 border border-white/10 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <h5 className="text-xs font-black text-[#38bdf8] tracking-wider">
+                        🏁 RÉCORD DE TIEMPO EN LOS TRAMOS
+                      </h5>
+                      <span className="text-[10px] font-mono text-neutral-400">
+                        {estadisticasRally.recordsTramos.length} ESPECIALES
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      {estadisticasRally.recordsTramos.map((rec) => (
+                        <div
+                          key={rec.tramoLabel}
+                          className="bg-neutral-950/85 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <span className="text-[10px] font-black text-[#38bdf8] block">
+                              {rec.tramoLabel}
+                            </span>
+                            <p className="text-xs sm:text-sm font-black text-white truncate">
+                              {rec.piloto}
+                            </p>
+                            <p className="text-[9px] text-neutral-400 truncate">
+                              {rec.auto} — [{rec.categoria}]
+                            </p>
+                          </div>
+
+                          <div className="text-right font-mono shrink-0">
+                            <span className="text-xs sm:text-sm font-black text-emerald-400 block">
+                              {rec.tiempoStr}
+                            </span>
+                            <span className="text-[8px] text-neutral-500">RÉCORD TRAMO</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
-                <div className="lg:col-span-2 bg-neutral-900/50 border border-white/10 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                    <h5 className="text-xs font-black text-[#38bdf8] tracking-wider">
-                      🏁 RÉCORD DE TRAMO (TIEMPO MÁS RÁPIDO POR ESPECIAL)
-                    </h5>
-                    <span className="text-[10px] font-mono text-neutral-400">
-                      {estadisticasRally.recordsTramos.length} ESPECIALES
-                    </span>
+                {/* PODIO DE CADA CATEGORÍA */}
+                {estadisticasRally.podiosPorCategoria.length > 0 && (
+                  <div className="bg-neutral-900/50 border border-white/10 rounded-xl p-4 space-y-3">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <h5 className="text-xs font-black text-[#38bdf8] tracking-wider">
+                        🏅 PODIO DE CADA CATEGORÍA
+                      </h5>
+                      <span className="text-[10px] font-mono text-neutral-400">
+                        {estadisticasRally.podiosPorCategoria.length} {estadisticasRally.podiosPorCategoria.length === 1 ? 'CATEGORÍA' : 'CATEGORÍAS'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {estadisticasRally.podiosPorCategoria.map((grupo) => (
+                        <div
+                          key={grupo.categoria}
+                          className="bg-neutral-950/85 border border-white/10 rounded-xl p-3 space-y-2"
+                        >
+                          <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                            <span className="text-xs font-black text-[#38bdf8]">
+                              CAT: {grupo.categoria}
+                            </span>
+                            <span className="text-[9px] font-mono text-neutral-400">TOP {grupo.podio.length}</span>
+                          </div>
+
+                          <div className="space-y-1.5">
+                            {grupo.podio.map((pil) => {
+                              const medalla = pil.puestoCat === 1 ? '🥇' : pil.puestoCat === 2 ? '🥈' : '🥉';
+                              return (
+                                <div
+                                  key={`${grupo.categoria}-${pil.piloto}`}
+                                  className="flex items-center justify-between gap-2 text-xs bg-neutral-900/60 rounded-lg px-2.5 py-1.5"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-white truncate">
+                                      <span className="mr-1">{medalla}</span>
+                                      #{pil.puestoCat} {pil.piloto}
+                                    </p>
+                                    <p className="text-[9px] text-neutral-400 truncate">{pil.auto}</p>
+                                  </div>
+                                  <span className="font-mono text-[11px] text-sky-300 font-bold shrink-0">
+                                    {pil.tiempoTotal}
+                                  </span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
+                )}
+              </div>
+            )}
+          </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {estadisticasRally.recordsTramos.map((rec) => (
-                      <div
-                        key={rec.tramoLabel}
-                        className="bg-neutral-950/85 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-black text-[#38bdf8] block">
-                            {rec.tramoLabel}
-                          </span>
-                          <p className="text-xs sm:text-sm font-black text-white truncate">
-                            {rec.piloto}
-                          </p>
-                          <p className="text-[9px] text-neutral-400 truncate">
-                            {rec.auto} — [{rec.categoria}]
-                          </p>
-                        </div>
+          {/* APARTADO DE SANCIONES REGISTRADAS */}
+          <div className="bg-neutral-950/90 border border-amber-400/35 rounded-2xl p-4 shadow-2xl space-y-3 backdrop-blur-md">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <div>
+                <span className="text-[10px] text-amber-300 tracking-widest block">CONTROL DE CARRERA</span>
+                <h4 className="text-sm font-black text-white">
+                  ⚖️ SANCIONES REGISTRADAS EN EL EVENTO
+                </h4>
+              </div>
+              <span className="text-[10px] font-mono text-amber-300">
+                TOTAL: {sancionesDetalladas.length}
+              </span>
+            </div>
 
-                        <div className="text-right font-mono shrink-0">
-                          <span className="text-xs sm:text-sm font-black text-emerald-400 block">
-                            {rec.tiempoStr}
-                          </span>
-                          <span className="text-[8px] text-neutral-500">RÉCORD TRAMO</span>
-                        </div>
-                      </div>
+            {sancionesDetalladas.length === 0 ? (
+              <p className="text-center py-4 text-neutral-400 text-xs">
+                NO SE REGISTRARON SANCIONES EN ESTE EVENTO.
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="text-neutral-400 border-b border-white/10 text-[10px]">
+                      <th className="py-2 px-2">PILOTO</th>
+                      <th className="py-2 px-2">CATEGORÍA</th>
+                      <th className="py-2 px-2 text-center">TRAMO</th>
+                      <th className="py-2 px-2 text-center font-mono">SANCIÓN</th>
+                      <th className="py-2 px-2">MOTIVO</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/5 font-mono">
+                    {sancionesDetalladas.map((s, idx) => (
+                      <tr key={`${s.piloto}-${s.tramo}-${idx}`} className="hover:bg-white/5">
+                        <td className="py-2 px-2 font-bold text-white">{s.piloto}</td>
+                        <td className="py-2 px-2 text-sky-300">{s.categoria}</td>
+                        <td className="py-2 px-2 text-center text-neutral-300">{s.tramo}</td>
+                        <td className="py-2 px-2 text-center text-amber-300 font-black">
+                          {s.segundos > 0 ? `+${s.segundos}s` : `${s.segundos}s`}
+                        </td>
+                        <td className="py-2 px-2 text-neutral-200">{s.razon}</td>
+                      </tr>
                     ))}
-                  </div>
-                </div>
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
