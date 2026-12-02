@@ -1474,162 +1474,151 @@ export default function App() {
       <main className="relative z-10 max-w-6xl mx-auto px-4 py-4 min-h-[82vh] flex-1 w-full flex flex-col justify-between">
 
         {pestanaActiva === 'inicio' && (
-          <div className="flex-1 flex flex-col justify-between min-h-[calc(100vh-92px)] space-y-4">
-            <div className="space-y-4 flex-1 flex flex-col justify-center">
-              {esAdminEfectivo && (
-                <div className="flex flex-wrap justify-end gap-2">
-                  {noticias.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleVisibleNoticias(slidesActivos.length === 0)}
-                      className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer border ${
-                        slidesActivos.length > 0
-                          ? 'bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 border-amber-400/40'
-                          : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
-                      }`}
-                    >
-                      {slidesActivos.length > 0
-                        ? '🙈 OCULTAR NOTICIAS AL PÚBLICO'
-                        : `👁️ MOSTRAR NOTICIAS (${noticias.length})`}
-                    </button>
-                  )}
-
+          <div className="flex-1 flex flex-col justify-center min-h-[calc(100vh-92px)] space-y-4">
+            {esAdminEfectivo && (
+              <div className="flex flex-wrap justify-end gap-2">
+                {noticias.length > 0 && (
                   <button
                     type="button"
-                    onClick={abrirNuevaNoticia}
-                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                    onClick={() => handleToggleVisibleNoticias(slidesActivos.length === 0)}
+                    className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer border ${
+                      slidesActivos.length > 0
+                        ? 'bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 border-amber-400/40'
+                        : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
+                    }`}
                   >
-                    + PUBLICAR NOTICIA
+                    {slidesActivos.length > 0
+                      ? '🙈 OCULTAR NOTICIAS AL PÚBLICO'
+                      : `👁️ MOSTRAR NOTICIAS (${noticias.length})`}
                   </button>
-                </div>
-              )}
+                )}
 
-              {slidesActivos.length > 0 && slideActualData && (
-                <section className="relative w-full max-w-6xl mx-auto min-h-[380px] sm:h-[460px] md:h-[520px] flex items-center justify-center select-none overflow-hidden">
+                <button
+                  type="button"
+                  onClick={abrirNuevaNoticia}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                >
+                  + PUBLICAR NOTICIA
+                </button>
+              </div>
+            )}
+
+            {slidesActivos.length > 0 && slideActualData && (
+              <section className="relative w-full max-w-6xl mx-auto min-h-[380px] sm:h-[460px] md:h-[520px] flex items-center justify-center select-none overflow-hidden">
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    WebkitMaskImage:
+                      'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)',
+                    maskImage:
+                      'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)'
+                  }}
+                >
+                  <img
+                    src={slideActualData.imagen_url || '/FondoTaller.png'}
+                    alt={slideActualData.titulo}
+                    className="w-full h-full object-cover object-top transition-all duration-700"
+                  />
                   <div
-                    className="pointer-events-none absolute inset-0"
+                    className="absolute inset-0"
                     style={{
-                      WebkitMaskImage:
-                        'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)',
-                      maskImage:
-                        'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)'
+                      background:
+                        'radial-gradient(circle at 50% 50%, rgba(5,5,5,0.54) 0%, rgba(5,5,5,0.74) 72%, rgba(5,5,5,0.90) 100%)'
                     }}
-                  >
-                    <img
-                      src={slideActualData.imagen_url || '/FondoTaller.png'}
-                      alt={slideActualData.titulo}
-                      className="w-full h-full object-cover object-top transition-all duration-700"
-                    />
-                    <div
-                      className="absolute inset-0"
-                      style={{
-                        background:
-                          'radial-gradient(circle at 50% 50%, rgba(5,5,5,0.35) 0%, rgba(5,5,5,0.72) 75%, rgba(5,5,5,0.92) 100%)'
-                      }}
-                    />
-                  </div>
+                  />
+                </div>
 
-                  <div className="relative z-10 w-full flex flex-col items-center justify-center text-center px-11 sm:px-20 py-8 space-y-2.5">
-                    {slideActualData.fecha_texto && (
-                      <span className="font-wrc text-[10px] sm:text-xs tracking-[0.18em] text-[#38bdf8] bg-black/65 border border-[#38bdf8]/40 px-3 py-1 rounded-full backdrop-blur-sm">
-                        {slideActualData.fecha_texto}
-                      </span>
-                    )}
-
-                    <h2 className="font-wrc text-xl sm:text-4xl md:text-5xl font-black text-white max-w-4xl leading-tight sm:leading-[1.05] break-words drop-shadow-[0_4px_18px_rgba(0,0,0,0.95)]">
-                      {slideActualData.titulo}
-                    </h2>
-
-                    {textoResumenSlide && (
-                      <p className="text-neutral-100 text-xs sm:text-sm max-w-2xl line-clamp-2 sm:line-clamp-3 normal-case font-medium drop-shadow-[0_2px_10px_rgba(0,0,0,0.95)]">
-                        {textoResumenSlide}
-                      </p>
-                    )}
-
-                    <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setNoticiaLecturaModal(slideActualData)}
-                        className="bg-black/80 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/75 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm"
-                      >
-                        LEER NOTICIA
-                      </button>
-
-                      {esAdminEfectivo && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => abrirEditarNoticia(slideActualData)}
-                            className="bg-neutral-900/90 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                          >
-                            EDITAR
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleEliminarNoticia(slideActualData.id)}
-                            className="bg-red-950/85 hover:bg-red-900/95 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                          >
-                            BORRAR
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {slidesActivos.length > 1 && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => cambiarSlide(-1)}
-                        aria-label="Noticia anterior"
-                        className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
-                      >
-                        ←
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => cambiarSlide(1)}
-                        aria-label="Siguiente noticia"
-                        className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/65 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
-                      >
-                        →
-                      </button>
-
-                      <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-                        {slidesActivos.map((item, idx) => (
-                          <button
-                            key={item.id || idx}
-                            type="button"
-                            onClick={() => setSlideActual(idx)}
-                            aria-label={`Ir a noticia ${idx + 1}`}
-                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                              idx === slideActual
-                                ? 'w-7 bg-[#38bdf8]'
-                                : 'w-2.5 bg-white/50 hover:bg-white/80'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </>
+                <div className="relative z-10 w-full flex flex-col items-center justify-center text-center px-11 sm:px-20 py-8 space-y-2.5">
+                  {slideActualData.fecha_texto && (
+                    <span className="font-wrc text-[10px] sm:text-xs tracking-[0.18em] text-[#38bdf8] bg-black/80 border border-[#38bdf8]/45 px-3 py-1 rounded-full backdrop-blur-sm shadow-lg">
+                      {slideActualData.fecha_texto}
+                    </span>
                   )}
-                </section>
-              )}
-            </div>
 
-            {/* Barra inferior de la vista principal: sponsors centrados y redes a la derecha */}
-            <div className="w-full grid grid-cols-3 items-center gap-2 pt-3 pb-1">
-              <div className="hidden sm:block" />
-              <div className="col-span-2 sm:col-span-1 flex justify-start sm:justify-center">
-                <img
-                  src="/sponsor.svg"
-                  alt="Sponsors Espíndola Competición"
-                  className="h-5 sm:h-6 md:h-7 w-auto object-contain opacity-90 hover:opacity-100 transition"
-                />
-              </div>
-              <div className="flex justify-end">
-                {renderIconosRedes()}
-              </div>
-            </div>
+                  <h2
+                    className="font-wrc text-xl sm:text-4xl md:text-5xl font-black text-white max-w-4xl leading-tight sm:leading-[1.05] break-words px-3 py-1 rounded-xl bg-black/35"
+                    style={{ textShadow: '0 2px 18px rgba(0,0,0,1), 0 0 30px rgba(0,0,0,0.9)' }}
+                  >
+                    {slideActualData.titulo}
+                  </h2>
+
+                  {textoResumenSlide && (
+                    <p
+                      className="text-neutral-100 text-xs sm:text-sm max-w-2xl line-clamp-2 sm:line-clamp-3 normal-case font-medium px-3 py-1 rounded-lg bg-black/40"
+                      style={{ textShadow: '0 2px 14px rgba(0,0,0,1)' }}
+                    >
+                      {textoResumenSlide}
+                    </p>
+                  )}
+
+                  <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setNoticiaLecturaModal(slideActualData)}
+                      className="bg-black/85 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/75 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm shadow-lg"
+                    >
+                      LEER NOTICIA
+                    </button>
+
+                    {esAdminEfectivo && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => abrirEditarNoticia(slideActualData)}
+                          className="bg-neutral-900/90 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                        >
+                          EDITAR
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleEliminarNoticia(slideActualData.id)}
+                          className="bg-red-950/85 hover:bg-red-900/95 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                        >
+                          BORRAR
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {slidesActivos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => cambiarSlide(-1)}
+                      aria-label="Noticia anterior"
+                      className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/75 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cambiarSlide(1)}
+                      aria-label="Siguiente noticia"
+                      className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/75 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
+                    >
+                      →
+                    </button>
+
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+                      {slidesActivos.map((item, idx) => (
+                        <button
+                          key={item.id || idx}
+                          type="button"
+                          onClick={() => setSlideActual(idx)}
+                          aria-label={`Ir a noticia ${idx + 1}`}
+                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                            idx === slideActual
+                              ? 'w-7 bg-[#38bdf8]'
+                              : 'w-2.5 bg-white/50 hover:bg-white/80'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
           </div>
         )}
 
@@ -2722,29 +2711,40 @@ export default function App() {
               </div>
             </div>
 
-            <div className="md:col-span-6 space-y-2.5">
-              <h4 className="font-wrc text-xs tracking-widest text-[#38bdf8]">ENLACES Y SECCIONES</h4>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs font-medium">
-                {[
-                  { id: 'inicio', label: 'Inicio' },
-                  { id: 'historia', label: 'Historia' },
-                  { id: 'eventos', label: 'Eventos' },
-                  { id: 'livetiming', label: 'LiveTiming' },
-                  { id: 'resultados', label: 'Resultados' },
-                  { id: 'calendario', label: 'Calendario' },
-                  { id: 'campeonato', label: 'Puntos Campeonatos' },
-                  { id: 'fama', label: 'Salón de la Fama' },
-                  { id: 'miembros', label: 'Miembros' }
-                ].map((link) => (
-                  <button
-                    key={link.id}
-                    type="button"
-                    onClick={() => irAPestana(link.id)}
-                    className="text-left text-neutral-300 hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    {link.label}
-                  </button>
-                ))}
+            <div className="md:col-span-6 space-y-5">
+              <div className="space-y-2.5">
+                <h4 className="font-wrc text-xs tracking-widest text-[#38bdf8]">ENLACES Y SECCIONES</h4>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs font-medium">
+                  {[
+                    { id: 'inicio', label: 'Inicio' },
+                    { id: 'historia', label: 'Historia' },
+                    { id: 'eventos', label: 'Eventos' },
+                    { id: 'livetiming', label: 'LiveTiming' },
+                    { id: 'resultados', label: 'Resultados' },
+                    { id: 'calendario', label: 'Calendario' },
+                    { id: 'campeonato', label: 'Puntos Campeonatos' },
+                    { id: 'fama', label: 'Salón de la Fama' },
+                    { id: 'miembros', label: 'Miembros' }
+                  ].map((link) => (
+                    <button
+                      key={link.id}
+                      type="button"
+                      onClick={() => irAPestana(link.id)}
+                      className="text-left text-neutral-300 hover:text-[#38bdf8] transition cursor-pointer"
+                    >
+                      {link.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-3 border-t border-white/10">
+                <h4 className="font-wrc text-xs tracking-widest text-[#38bdf8]">SPONSORS</h4>
+                <img
+                  src="/sponsor.svg"
+                  alt="Sponsors Espíndola Competición"
+                  className="h-12 sm:h-16 md:h-20 w-auto max-w-full object-contain opacity-95 hover:opacity-100 transition"
+                />
               </div>
             </div>
           </div>
