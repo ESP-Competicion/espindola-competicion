@@ -38,11 +38,133 @@ const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
+const ZONA_HORARIA_STORAGE_KEY = 'esp_zona_horaria_piloto';
 
 const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
 const DEFAULT_INICIO_TITULO = '';
 const DEFAULT_FOOTER_TEXTO =
   'Temporada Oficial 2027 • 10 años de Espíndola Competición construyendo competencia, tramos de rally y comunidad.';
+
+const ZONAS_HORARIAS_EQUIPO = [
+  { id: 'AUTO', label: 'AUTO (TU UBICACIÓN)', tz: null },
+  { id: 'AR', label: 'ARGENTINA (UTC-3)', tz: 'America/Argentina/Buenos_Aires' },
+  { id: 'PE', label: 'PERÚ (UTC-5)', tz: 'America/Lima' },
+  { id: 'IC', label: 'ISLAS CANARIAS', tz: 'Atlantic/Canary' },
+  { id: 'ES', label: 'ESPAÑA PENINSULAR', tz: 'Europe/Madrid' },
+  { id: 'BR', label: 'BRASIL (BRASÍLIA)', tz: 'America/Sao_Paulo' }
+];
+
+const extraerHoraMinutos = (horarioTexto) => {
+  if (!horarioTexto) return null;
+  const limpio = String(horarioTexto).trim().toUpperCase();
+  const match = limpio.match(/(\d{1,2})(?::(\d{2}))?/);
+  if (!match) return null;
+  let horas = parseInt(match[1], 10);
+  const minutos = match[2] ? parseInt(match[2], 10) : 0;
+  if (Number.isNaN(horas) || Number.isNaN(minutos) || horas > 23 || minutos > 59) return null;
+
+  if (limpio.includes('PM') && horas < 12) horas += 12;
+  if (limpio.includes('AM') && horas === 12) horas = 0;
+
+  return { horas, minutos };
+};
+
+const obtenerOffsetMinutosEnZona = (dateObj, timeZone) => {
+  try {
+    const partes = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).formatToParts(dateObj);
+
+    const mapa = {};
+    for (const p of partes) {
+      if (p.type !== 'literal') mapa[p.type] = parseInt(p.value, 10);
+    }
+    const horaAjustada = mapa.hour === 24 ? 0 : mapa.hour;
+    const asUtc = Date.UTC(mapa.year, mapa.month - 1, mapa.day, horaAjustada, mapa.minute, mapa.second);
+    return (asUtc - dateObj.getTime()) / 60000;
+  } catch {
+    return null;
+  }
+};
+
+const formatearDiferenciaHoras = (diffMinutos) => {
+  if (diffMinutos === null || Number.isNaN(diffMinutos) || diffMinutos === 0) return '0 HS';
+  const signo = diffMinutos > 0 ? '+' : '-';
+  const absMin = Math.abs(diffMinutos);
+  const h = Math.floor(absMin / 60);
+  const m = absMin % 60;
+  return m === 0 ? `${signo}${h} HS` : `${signo}${h}H ${m}M`;
+};
+
+const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto, zonaDestinoId) => {
+  const textoOriginal = (horarioTexto || '21:00 HS').trim().toUpperCase();
+  const hm = extraerHoraMinutos(textoOriginal);
+  if (!hm) {
+    return {
+      horaConvertida: textoOriginal,
+      horaArgentina: textoOriginal,
+      etiquetaZona: 'ARG',
+      diferenciaTexto: '0 HS',
+      esMismaHora: true
+    };
+  }
+
+  const zonaDetectada = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Argentina/Buenos_Aires';
+  const zonaSeleccionadaObj = ZONAS_HORARIAS_EQUIPO.find((z) => z.id === zonaDestinoId);
+  const zonaDestino = zonaSeleccionadaObj?.tz || zonaDetectada;
+  const zonaArgentina = 'America/Argentina/Buenos_Aires';
+
+  const [yStr, mStr, dStr] = (fechaStr || '').split('-');
+  const anio = parseInt(yStr, 10) || new Date().getFullYear();
+  const mes = (parseInt(mStr, 10) || (new Date().getMonth() + 1)) - 1;
+  const dia = parseInt(dStr, 10) || new Date().getDate();
+
+  // Base aproximada en UTC (-03:00 para Argentina)
+  const instanteBase = new Date(Date.UTC(anio, mes, dia, hm.horas + 3, hm.minutos, 0));
+  const offsetArgMin = obtenerOffsetMinutosEnZona(instanteBase, zonaArgentina) ?? -180;
+  const instanteRealUtc = new Date(
+    Date.UTC(anio, mes, dia, hm.horas, hm.minutos, 0) - offsetArgMin * 60000
+  );
+
+  const offsetDestinoMin = obtenerOffsetMinutosEnZona(instanteRealUtc, zonaDestino);
+  const diffMinutos = offsetDestinoMin !== null ? offsetDestinoMin - offsetArgMin : 0;
+
+  let horaFormateada = textoOriginal;
+  try {
+    horaFormateada = new Intl.DateTimeFormat('es-AR', {
+      timeZone: zonaDestino,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(instanteRealUtc);
+  } catch {
+    const totalMinDestino = (((hm.horas * 60 + hm.minutos + diffMinutos) % 1440) + 1440) % 1440;
+    const hh = String(Math.floor(totalMinDestino / 60)).padStart(2, '0');
+    const mm = String(totalMinDestino % 60).padStart(2, '0');
+    horaFormateada = `${hh}:${mm}`;
+  }
+
+  const horaArgFormateada = `${String(hm.horas).padStart(2, '0')}:${String(hm.minutos).padStart(2, '0')}`;
+  const etiquetaZona =
+    zonaDestinoId && zonaDestinoId !== 'AUTO'
+      ? zonaDestinoId
+      : zonaDestino.split('/').pop()?.replace('_', ' ').toUpperCase() || 'LOCAL';
+
+  return {
+    horaConvertida: `${horaFormateada} HS`,
+    horaArgentina: `${horaArgFormateada} HS`,
+    etiquetaZona,
+    diferenciaTexto: formatearDiferenciaHoras(diffMinutos),
+    esMismaHora: diffMinutos === 0
+  };
+};
 
 const leerCache = (clave) => {
   try {
@@ -76,6 +198,14 @@ const leerSesionGuardada = () => {
   }
 };
 
+const leerZonaHorariaGuardada = () => {
+  try {
+    return localStorage.getItem(ZONA_HORARIA_STORAGE_KEY) || 'AUTO';
+  } catch {
+    return 'AUTO';
+  }
+};
+
 const obtenerBanderaPais = (pais) => {
   if (!pais) return <span className="inline-flex items-center gap-1.5">ARGENTINA <img src="https://flagcdn.com/w20/ar.png" alt="AR" className="w-4 h-3 object-cover rounded-[2px] shadow-sm inline-block align-middle" /></span>;
 
@@ -92,7 +222,7 @@ const obtenerBanderaPais = (pais) => {
   else if (p.includes('MEXICO') || p.includes('MÉXICO') || p === 'MX') codigoIso = 'mx';
   else if (p.includes('CANARIAS') || p.includes('ISLAS CANARIAS') || p === 'IC') codigoIso = 'ic';
   else if (p.includes('ESPAÑA') || p.includes('SPAIN') || p === 'ES') codigoIso = 'es';
-  else if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p.includes('EEUU') || p === 'US') codigoIso = 'us';
+  else if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p === 'EEUU' || p === 'US') codigoIso = 'us';
   else if (p.includes('ITALIA') || p === 'IT') codigoIso = 'it';
   else if (p.includes('FRANCIA') || p === 'FR') codigoIso = 'fr';
 
@@ -172,6 +302,7 @@ export default function App() {
 
   // --- Estado de Calendario (2 vistas: Calendario Oficial con miniaturas + Vista Mensual) ---
   const [subVistaCalendario, setSubVistaCalendario] = useState('oficial');
+  const [zonaHorariaPiloto, setZonaHorariaPiloto] = useState(() => leerZonaHorariaGuardada());
   const [carrerasOficiales, setCarrerasOficiales] = useState([]);
   const [participacionesOficiales, setParticipacionesOficiales] = useState([]);
   const [carreraParticipantesModal, setCarreraParticipantesModal] = useState(null);
@@ -244,6 +375,14 @@ export default function App() {
   const totalCampeonatosEquipo = hallFama.reduce((acc, piloto) => acc + (parseInt(piloto.campeonatos, 10) || 0), 0);
 
   const slidesActivos = noticias.filter((n) => Number(n.activa ?? 1) === 1);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ZONA_HORARIA_STORAGE_KEY, zonaHorariaPiloto);
+    } catch {
+      // ignorar si storage no está disponible
+    }
+  }, [zonaHorariaPiloto]);
 
   useEffect(() => {
     const intervaloFondo = setInterval(() => {
@@ -1733,7 +1872,7 @@ export default function App() {
         )}
 
         {pestanaActiva === 'calendario' && usuario && (
-          <div className="space-y-5 max-w-5xl mx-auto">
+          <div className="space-y-5 max-w-6xl mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="font-wrc text-2xl md:text-3xl text-[#38bdf8] tracking-wide">
@@ -1741,34 +1880,51 @@ export default function App() {
                 </h2>
                 <p className="text-neutral-300 text-[11px] md:text-xs font-wrc">
                   {subVistaCalendario === 'oficial'
-                    ? 'CONSULTA LAS FECHAS CONFIRMADAS, SUBÍ MINIATURA Y MARCÁ TU PARTICIPACIÓN CON TU PERFIL.'
+                    ? 'CARGÁS EN HORA ARGENTINA Y SE ADAPTA AUTOMÁTICAMENTE A PERÚ, CANARIAS, ESPAÑA, BRASIL Y CADA REGIÓN.'
                     : 'NAVEGA POR LOS MESES DEL 2027 EN ADELANTE PARA CUMPLEAÑOS Y FECHAS IMPORTANTES.'}
                 </p>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-neutral-900/85 p-1 rounded-xl border border-white/15">
-                <button
-                  type="button"
-                  onClick={() => setSubVistaCalendario('oficial')}
-                  className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
-                    subVistaCalendario === 'oficial'
-                      ? 'bg-[#38bdf8] text-slate-950 font-black'
-                      : 'text-neutral-300 hover:text-white'
-                  }`}
-                >
-                  🏁 CALENDARIO OFICIAL ({carrerasOficiales.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSubVistaCalendario('mensual')}
-                  className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
-                    subVistaCalendario === 'mensual'
-                      ? 'bg-[#38bdf8] text-slate-950 font-black'
-                      : 'text-neutral-300 hover:text-white'
-                  }`}
-                >
-                  📅 VISTA MENSUAL
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {subVistaCalendario === 'oficial' && (
+                  <select
+                    value={zonaHorariaPiloto}
+                    onChange={(e) => setZonaHorariaPiloto(e.target.value)}
+                    aria-label="Seleccionar región de horario"
+                    className="bg-neutral-900/90 border border-[#38bdf8]/45 text-[#38bdf8] font-wrc text-[11px] px-3 py-2 rounded-xl outline-none cursor-pointer"
+                  >
+                    {ZONAS_HORARIAS_EQUIPO.map((z) => (
+                      <option key={z.id} value={z.id} className="bg-neutral-950 text-white">
+                        🕒 {z.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <div className="flex items-center gap-1.5 bg-neutral-900/85 p-1 rounded-xl border border-white/15">
+                  <button
+                    type="button"
+                    onClick={() => setSubVistaCalendario('oficial')}
+                    className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
+                      subVistaCalendario === 'oficial'
+                        ? 'bg-[#38bdf8] text-slate-950 font-black'
+                        : 'text-neutral-300 hover:text-white'
+                    }`}
+                  >
+                    🏁 CALENDARIO OFICIAL ({carrerasOficiales.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubVistaCalendario('mensual')}
+                    className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
+                      subVistaCalendario === 'mensual'
+                        ? 'bg-[#38bdf8] text-slate-950 font-black'
+                        : 'text-neutral-300 hover:text-white'
+                    }`}
+                  >
+                    📅 VISTA MENSUAL
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1779,9 +1935,14 @@ export default function App() {
                     onSubmit={handleCrearCarreraOficial}
                     className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-2xl p-4 shadow-xl space-y-3"
                   >
-                    <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">
-                      ⚙️ AGREGAR CARRERA AL CALENDARIO OFICIAL (ADMIN)
-                    </h3>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">
+                        ⚙️ AGREGAR CARRERA AL CALENDARIO OFICIAL (ADMIN)
+                      </h3>
+                      <span className="text-[10px] font-wrc text-sky-200 bg-[#38bdf8]/15 border border-[#38bdf8]/30 px-2.5 py-0.5 rounded-full">
+                        BASE OFICIAL: HORA ARGENTINA (UTC-3)
+                      </span>
+                    </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
                       <input
@@ -1814,7 +1975,7 @@ export default function App() {
                       />
                       <input
                         type="text"
-                        placeholder="HORARIO (EJ: 21:00 HS)"
+                        placeholder="HORA ARGENTINA (EJ: 11:30 O 21:00)"
                         value={nuevaCarreraOficial.horario}
                         onChange={(e) =>
                           setNuevaCarreraOficial({ ...nuevaCarreraOficial, horario: e.target.value.toUpperCase() })
@@ -1835,7 +1996,7 @@ export default function App() {
 
                     <div>
                       <label className="block text-[10px] text-neutral-300 font-wrc mb-1">
-                        MINIATURA DE LA CARRERA
+                        MINIATURA HORIZONTAL DE LA CARRERA
                       </label>
                       <SubirImagen
                         currentUrl={nuevaCarreraOficial.imagen_url}
@@ -1862,7 +2023,7 @@ export default function App() {
                     NO HAY CARRERAS CARGADAS EN EL CALENDARIO OFICIAL TODAVÍA.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {carrerasOficiales.map((carrera) => {
                       const listaCarrera = participacionesOficiales.filter(
                         (p) => String(p.carrera_id) === String(carrera.id)
@@ -1872,6 +2033,11 @@ export default function App() {
                           String(p.piloto_nombre || '').trim().toUpperCase() ===
                           nombrePilotoActualNormalizado
                       );
+                      const infoHora = convertirHorarioDesdeArgentina(
+                        carrera.fecha,
+                        carrera.horario,
+                        zonaHorariaPiloto
+                      );
 
                       return (
                         <article
@@ -1879,20 +2045,23 @@ export default function App() {
                           className="bg-neutral-950/85 backdrop-blur-md border border-white/12 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between"
                         >
                           <div>
-                            <div className="relative h-44 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
+                            <div className="relative aspect-video sm:h-52 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
                               <img
                                 src={carrera.imagen_url || '/FondoTaller.png'}
                                 alt={carrera.titulo}
                                 className="w-full h-full object-cover"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
-                              <span className="absolute top-2.5 left-2.5 bg-black/75 border border-white/20 text-white font-wrc text-[10px] px-2.5 py-0.5 rounded">
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/35" />
+                              <span className="absolute top-2.5 left-2.5 bg-black/80 border border-white/20 text-white font-wrc text-[10px] px-2.5 py-0.5 rounded">
                                 {carrera.subtitulo || 'RALLY OFICIAL'}
+                              </span>
+                              <span className="absolute top-2.5 right-2.5 bg-black/80 border border-[#38bdf8]/40 text-[#38bdf8] font-wrc text-[10px] px-2.5 py-0.5 rounded">
+                                {infoHora.etiquetaZona} ({infoHora.diferenciaTexto})
                               </span>
                             </div>
 
-                            <div className="p-4 space-y-1.5">
-                              <h3 className="font-wrc text-xl text-white leading-tight">
+                            <div className="p-4 space-y-2">
+                              <h3 className="font-wrc text-xl sm:text-2xl text-white leading-tight">
                                 {carrera.titulo}
                               </h3>
                               {carrera.descripcion && (
@@ -1900,9 +2069,18 @@ export default function App() {
                                   {carrera.descripcion}
                                 </p>
                               )}
-                              <div className="pt-2 flex items-center justify-between text-[11px] font-mono text-neutral-300 border-t border-white/10">
+                              <div className="pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-neutral-200 border-t border-white/10">
                                 <span>📅 {carrera.fecha}</span>
-                                <span>🕒 {carrera.horario || '21:00 HS'}</span>
+                                <div className="text-right">
+                                  <span className="text-[#38bdf8] font-bold">
+                                    🕒 {infoHora.horaConvertida}
+                                  </span>
+                                  {!infoHora.esMismaHora && (
+                                    <span className="block text-[9px] text-neutral-400">
+                                      ARG: {infoHora.horaArgentina}
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           </div>
