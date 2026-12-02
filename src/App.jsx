@@ -54,6 +54,22 @@ const ZONAS_HORARIAS_EQUIPO = [
   { id: 'BR', label: 'BRASIL (BRASÍLIA)', tz: 'America/Sao_Paulo' }
 ];
 
+const PAISES_RALLY_OPCIONES = [
+  { codigo: 'ES', nombre: 'ESPAÑA' },
+  { codigo: 'AR', nombre: 'ARGENTINA' },
+  { codigo: 'PE', nombre: 'PERÚ' },
+  { codigo: 'BR', nombre: 'BRASIL' },
+  { codigo: 'CL', nombre: 'CHILE' },
+  { codigo: 'UY', nombre: 'URUGUAY' },
+  { codigo: 'PY', nombre: 'PARAGUAY' },
+  { codigo: 'CO', nombre: 'COLOMBIA' },
+  { codigo: 'MX', nombre: 'MÉXICO' },
+  { codigo: 'IC', nombre: 'ISLAS CANARIAS' },
+  { codigo: 'IT', nombre: 'ITALIA' },
+  { codigo: 'FR', nombre: 'FRANCIA' },
+  { codigo: 'US', nombre: 'ESTADOS UNIDOS' }
+];
+
 const extraerHoraMinutos = (horarioTexto) => {
   if (!horarioTexto) return null;
   const limpio = String(horarioTexto).trim().toUpperCase();
@@ -126,7 +142,6 @@ const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto, zonaDestinoId) =
   const mes = (parseInt(mStr, 10) || (new Date().getMonth() + 1)) - 1;
   const dia = parseInt(dStr, 10) || new Date().getDate();
 
-  // Base aproximada en UTC (-03:00 para Argentina)
   const instanteBase = new Date(Date.UTC(anio, mes, dia, hm.horas + 3, hm.minutos, 0));
   const offsetArgMin = obtenerOffsetMinutosEnZona(instanteBase, zonaArgentina) ?? -180;
   const instanteRealUtc = new Date(
@@ -206,25 +221,50 @@ const leerZonaHorariaGuardada = () => {
   }
 };
 
+const resolverCodigoIsoPais = (pais) => {
+  if (!pais) return 'ar';
+  const p = String(pais).toUpperCase().trim();
+  if (p.includes('ARGENTINA') || p === 'AR') return 'ar';
+  if (p.includes('PERU') || p.includes('PERÚ') || p === 'PE') return 'pe';
+  if (p.includes('BRASIL') || p.includes('BRAZIL') || p === 'BR') return 'br';
+  if (p.includes('CHILE') || p === 'CL') return 'cl';
+  if (p.includes('URUGUAY') || p === 'UY') return 'uy';
+  if (p.includes('PARAGUAY') || p === 'PY') return 'py';
+  if (p.includes('COLOMBIA') || p === 'CO') return 'co';
+  if (p.includes('MEXICO') || p.includes('MÉXICO') || p === 'MX') return 'mx';
+  if (p.includes('CANARIAS') || p.includes('ISLAS CANARIAS') || p === 'IC') return 'ic';
+  if (p.includes('ESPAÑA') || p.includes('SPAIN') || p === 'ES') return 'es';
+  if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p === 'EEUU' || p === 'US') return 'us';
+  if (p.includes('ITALIA') || p === 'IT') return 'it';
+  if (p.includes('FRANCIA') || p === 'FR') return 'fr';
+  return 'ar';
+};
+
+const renderBanderaRally = (paisOrCodigo) => {
+  if (!paisOrCodigo) return null;
+  const iso = resolverCodigoIsoPais(paisOrCodigo);
+  const opcionMatch = PAISES_RALLY_OPCIONES.find(
+    (op) => op.codigo === iso || op.nombre === String(paisOrCodigo).toUpperCase().trim()
+  );
+  const etiqueta = opcionMatch ? opcionMatch.nombre : String(paisOrCodigo).toUpperCase().trim();
+
+  return (
+    <span className="inline-flex items-center gap-1 bg-black/85 border border-white/25 text-white font-wrc text-[9px] px-2 py-0.5 rounded shadow">
+      <img
+        src={`https://flagcdn.com/w40/${iso}.png`}
+        alt={etiqueta}
+        className="w-3.5 h-2.5 object-cover rounded-[2px] border border-white/20 shrink-0"
+      />
+      <span>{etiqueta}</span>
+    </span>
+  );
+};
+
 const obtenerBanderaPais = (pais) => {
   if (!pais) return <span className="inline-flex items-center gap-1.5">ARGENTINA <img src="https://flagcdn.com/w20/ar.png" alt="AR" className="w-4 h-3 object-cover rounded-[2px] shadow-sm inline-block align-middle" /></span>;
 
   const p = pais.toUpperCase().trim();
-  let codigoIso = 'ar';
-
-  if (p.includes('ARGENTINA') || p === 'AR') codigoIso = 'ar';
-  else if (p.includes('PERU') || p.includes('PERÚ') || p === 'PE') codigoIso = 'pe';
-  else if (p.includes('BRASIL') || p.includes('BRAZIL') || p === 'BR') codigoIso = 'br';
-  else if (p.includes('CHILE') || p === 'CL') codigoIso = 'cl';
-  else if (p.includes('URUGUAY') || p === 'UY') codigoIso = 'uy';
-  else if (p.includes('PARAGUAY') || p === 'PY') codigoIso = 'py';
-  else if (p.includes('COLOMBIA') || p === 'CO') codigoIso = 'co';
-  else if (p.includes('MEXICO') || p.includes('MÉXICO') || p === 'MX') codigoIso = 'mx';
-  else if (p.includes('CANARIAS') || p.includes('ISLAS CANARIAS') || p === 'IC') codigoIso = 'ic';
-  else if (p.includes('ESPAÑA') || p.includes('SPAIN') || p === 'ES') codigoIso = 'es';
-  else if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p === 'EEUU' || p === 'US') codigoIso = 'us';
-  else if (p.includes('ITALIA') || p === 'IT') codigoIso = 'it';
-  else if (p.includes('FRANCIA') || p === 'FR') codigoIso = 'fr';
+  const codigoIso = resolverCodigoIsoPais(p);
 
   let nombreLimpio = p.replace(/🇦🇷|🇧🇷|🇨🇱|🇺🇾|🇵🇾|🇨🇴|🇲🇽|🇪🇸|🇺🇸|🇮🇹|🇫🇷|🇵🇪|🇮🇨/g, '').trim();
   if (nombreLimpio === 'AR' || nombreLimpio === '') {
@@ -256,7 +296,6 @@ export default function App() {
     const u = leerSesionGuardada();
     return Boolean(u?.isAdmin || ADMINS_EMAILS.includes((u?.email || '').toLowerCase().trim()));
   });
-  // Siempre inicia en vista piloto al abrir la página
   const [vistaAdminActiva, setVistaAdminActiva] = useState(false);
 
   const esAdminEfectivo = esAdmin && vistaAdminActiva;
@@ -265,7 +304,6 @@ export default function App() {
   const [menuPrincipalAbierto, setMenuPrincipalAbierto] = useState(false);
   const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false);
 
-  // --- Estado de Noticias y Carrusel en Inicio ---
   const [noticias, setNoticias] = useState([]);
   const [slideActual, setSlideActual] = useState(0);
   const [noticiaLecturaModal, setNoticiaLecturaModal] = useState(null);
@@ -300,7 +338,6 @@ export default function App() {
   const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
 
-  // --- Estado de Calendario (2 vistas: Calendario Oficial con miniaturas + Vista Mensual) ---
   const [subVistaCalendario, setSubVistaCalendario] = useState('oficial');
   const [zonaHorariaPiloto, setZonaHorariaPiloto] = useState(() => leerZonaHorariaGuardada());
   const [carrerasOficiales, setCarrerasOficiales] = useState([]);
@@ -309,6 +346,7 @@ export default function App() {
   const [nuevaCarreraOficial, setNuevaCarreraOficial] = useState({
     titulo: '',
     subtitulo: '',
+    pais: 'ESPAÑA',
     fecha: '',
     horario: '',
     descripcion: '',
@@ -659,13 +697,18 @@ export default function App() {
     e.preventDefault();
     if (!esAdminEfectivo || !nuevaCarreraOficial.titulo.trim() || !nuevaCarreraOficial.fecha) return;
 
+    const paisElegido = (nuevaCarreraOficial.pais || 'ESPAÑA').trim().toUpperCase();
+    const descripcionConPais = (nuevaCarreraOficial.descripcion || '').trim().toUpperCase();
+
     const payload = {
       id: crypto.randomUUID(),
       titulo: nuevaCarreraOficial.titulo.trim().toUpperCase(),
       subtitulo: (nuevaCarreraOficial.subtitulo || 'RALLY OFICIAL').trim().toUpperCase(),
       fecha: nuevaCarreraOficial.fecha,
       horario: (nuevaCarreraOficial.horario || '21:00 HS').trim().toUpperCase(),
-      descripcion: (nuevaCarreraOficial.descripcion || '').trim().toUpperCase(),
+      descripcion: descripcionConPais
+        ? `[PAIS:${paisElegido}] ${descripcionConPais}`
+        : `[PAIS:${paisElegido}]`,
       imagen_url: (nuevaCarreraOficial.imagen_url || '').trim() || '/FondoTaller.png'
     };
 
@@ -678,12 +721,21 @@ export default function App() {
     setNuevaCarreraOficial({
       titulo: '',
       subtitulo: '',
+      pais: 'ESPAÑA',
       fecha: '',
       horario: '',
       descripcion: '',
       imagen_url: ''
     });
     await cargarCalendarioOficial();
+  };
+
+  const extraerPaisYDescripcionCarrera = (carrera) => {
+    const rawDesc = String(carrera?.descripcion || '');
+    const match = rawDesc.match(/\[PAIS:([^\]]+)\]\s*/i);
+    const pais = match ? match[1].trim().toUpperCase() : (carrera?.pais ? String(carrera.pais).toUpperCase() : '');
+    const descripcionLimpia = match ? rawDesc.replace(match[0], '').trim() : rawDesc.trim();
+    return { pais, descripcionLimpia };
   };
 
   const handleEliminarCarreraOficial = async (id) => {
@@ -1872,13 +1924,13 @@ export default function App() {
         )}
 
         {pestanaActiva === 'calendario' && usuario && (
-          <div className="space-y-5 max-w-6xl mx-auto">
+          <div className="space-y-4 max-w-6xl mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
-                <h2 className="font-wrc text-2xl md:text-3xl text-[#38bdf8] tracking-wide">
+                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
                   {subVistaCalendario === 'oficial' ? 'CALENDARIO OFICIAL' : 'CALENDARIO DE CARRERAS Y FECHAS'}
                 </h2>
-                <p className="text-neutral-300 text-[11px] md:text-xs font-wrc">
+                <p className="text-neutral-300 text-[10px] md:text-xs font-wrc">
                   {subVistaCalendario === 'oficial'
                     ? 'CARGÁS EN HORA ARGENTINA Y SE ADAPTA AUTOMÁTICAMENTE A PERÚ, CANARIAS, ESPAÑA, BRASIL Y CADA REGIÓN.'
                     : 'NAVEGA POR LOS MESES DEL 2027 EN ADELANTE PARA CUMPLEAÑOS Y FECHAS IMPORTANTES.'}
@@ -1891,7 +1943,7 @@ export default function App() {
                     value={zonaHorariaPiloto}
                     onChange={(e) => setZonaHorariaPiloto(e.target.value)}
                     aria-label="Seleccionar región de horario"
-                    className="bg-neutral-900/90 border border-[#38bdf8]/45 text-[#38bdf8] font-wrc text-[11px] px-3 py-2 rounded-xl outline-none cursor-pointer"
+                    className="bg-neutral-900/90 border border-[#38bdf8]/45 text-[#38bdf8] font-wrc text-[10px] md:text-[11px] px-3 py-1.5 rounded-xl outline-none cursor-pointer"
                   >
                     {ZONAS_HORARIAS_EQUIPO.map((z) => (
                       <option key={z.id} value={z.id} className="bg-neutral-950 text-white">
@@ -1901,11 +1953,11 @@ export default function App() {
                   </select>
                 )}
 
-                <div className="flex items-center gap-1.5 bg-neutral-900/85 p-1 rounded-xl border border-white/15">
+                <div className="flex items-center gap-1 bg-neutral-900/85 p-1 rounded-xl border border-white/15">
                   <button
                     type="button"
                     onClick={() => setSubVistaCalendario('oficial')}
-                    className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg font-wrc text-[10px] tracking-wider transition cursor-pointer ${
                       subVistaCalendario === 'oficial'
                         ? 'bg-[#38bdf8] text-slate-950 font-black'
                         : 'text-neutral-300 hover:text-white'
@@ -1916,7 +1968,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setSubVistaCalendario('mensual')}
-                    className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
+                    className={`px-3 py-1 rounded-lg font-wrc text-[10px] tracking-wider transition cursor-pointer ${
                       subVistaCalendario === 'mensual'
                         ? 'bg-[#38bdf8] text-slate-950 font-black'
                         : 'text-neutral-300 hover:text-white'
@@ -1929,11 +1981,11 @@ export default function App() {
             </div>
 
             {subVistaCalendario === 'oficial' && (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 {esAdminEfectivo && (
                   <form
                     onSubmit={handleCrearCarreraOficial}
-                    className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-2xl p-4 shadow-xl space-y-3"
+                    className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 shadow-xl space-y-2.5"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">
@@ -1944,43 +1996,57 @@ export default function App() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2">
                       <input
                         type="text"
-                        placeholder="TÍTULO (EJ: RONDA 1 / TRAMO)"
+                        placeholder="TÍTULO (EJ: PRINCESA DE ASTURIAS)"
                         value={nuevaCarreraOficial.titulo}
                         onChange={(e) =>
                           setNuevaCarreraOficial({ ...nuevaCarreraOficial, titulo: e.target.value.toUpperCase() })
                         }
-                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                         required
                       />
                       <input
                         type="text"
-                        placeholder="TORNEO / ETAPA (EJ: RALLY MISIONES)"
+                        placeholder="CAMPEONATO / RALLY"
                         value={nuevaCarreraOficial.subtitulo}
                         onChange={(e) =>
                           setNuevaCarreraOficial({ ...nuevaCarreraOficial, subtitulo: e.target.value.toUpperCase() })
                         }
-                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                       />
+                      <select
+                        value={nuevaCarreraOficial.pais}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, pais: e.target.value })
+                        }
+                        aria-label="Bandera del campeonato o rally"
+                        className="bg-neutral-950 border border-[#38bdf8]/40 rounded-lg px-2.5 py-1.5 text-[11px] text-[#38bdf8] font-wrc outline-none focus:border-[#38bdf8] cursor-pointer"
+                      >
+                        {PAISES_RALLY_OPCIONES.map((op) => (
+                          <option key={op.codigo} value={op.nombre} className="bg-neutral-950 text-white">
+                            🏳️ {op.nombre}
+                          </option>
+                        ))}
+                      </select>
                       <input
                         type="date"
                         value={nuevaCarreraOficial.fecha}
                         onChange={(e) =>
                           setNuevaCarreraOficial({ ...nuevaCarreraOficial, fecha: e.target.value })
                         }
-                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                         required
                       />
                       <input
                         type="text"
-                        placeholder="HORA ARGENTINA (EJ: 11:30 O 21:00)"
+                        placeholder="HORA ARG (EJ: 11:30)"
                         value={nuevaCarreraOficial.horario}
                         onChange={(e) =>
                           setNuevaCarreraOficial({ ...nuevaCarreraOficial, horario: e.target.value.toUpperCase() })
                         }
-                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                       />
                     </div>
 
@@ -1991,12 +2057,12 @@ export default function App() {
                       onChange={(e) =>
                         setNuevaCarreraOficial({ ...nuevaCarreraOficial, descripcion: e.target.value.toUpperCase() })
                       }
-                      className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      className="w-full bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                     />
 
                     <div>
-                      <label className="block text-[10px] text-neutral-300 font-wrc mb-1">
-                        MINIATURA HORIZONTAL DE LA CARRERA
+                      <label className="block text-[9px] text-neutral-300 font-wrc mb-1">
+                        MINIATURA DE LA CARRERA
                       </label>
                       <SubirImagen
                         currentUrl={nuevaCarreraOficial.imagen_url}
@@ -2010,7 +2076,7 @@ export default function App() {
                     <div className="flex justify-end">
                       <button
                         type="submit"
-                        className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer"
+                        className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black px-3.5 py-1.5 rounded-lg transition cursor-pointer"
                       >
                         + PUBLICAR EN CALENDARIO OFICIAL
                       </button>
@@ -2019,11 +2085,11 @@ export default function App() {
                 )}
 
                 {carrerasOficiales.length === 0 ? (
-                  <div className="bg-neutral-900/60 border border-white/10 rounded-2xl p-8 text-center font-wrc text-xs text-neutral-400">
+                  <div className="bg-neutral-900/60 border border-white/10 rounded-xl p-6 text-center font-wrc text-xs text-neutral-400">
                     NO HAY CARRERAS CARGADAS EN EL CALENDARIO OFICIAL TODAVÍA.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {carrerasOficiales.map((carrera) => {
                       const listaCarrera = participacionesOficiales.filter(
                         (p) => String(p.carrera_id) === String(carrera.id)
@@ -2038,40 +2104,44 @@ export default function App() {
                         carrera.horario,
                         zonaHorariaPiloto
                       );
+                      const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
 
                       return (
                         <article
                           key={carrera.id}
-                          className="bg-neutral-950/85 backdrop-blur-md border border-white/12 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between"
+                          className="bg-neutral-950/85 backdrop-blur-md border border-white/12 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
                         >
                           <div>
-                            <div className="relative aspect-video sm:h-52 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
+                            <div className="relative aspect-[16/9] w-full bg-neutral-900 overflow-hidden border-b border-white/10">
                               <img
                                 src={carrera.imagen_url || '/FondoTaller.png'}
                                 alt={carrera.titulo}
                                 className="w-full h-full object-cover"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-black/35" />
-                              <span className="absolute top-2.5 left-2.5 bg-black/80 border border-white/20 text-white font-wrc text-[10px] px-2.5 py-0.5 rounded">
-                                {carrera.subtitulo || 'RALLY OFICIAL'}
-                              </span>
-                              <span className="absolute top-2.5 right-2.5 bg-black/80 border border-[#38bdf8]/40 text-[#38bdf8] font-wrc text-[10px] px-2.5 py-0.5 rounded">
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/35" />
+                              <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap max-w-[70%]">
+                                <span className="bg-black/80 border border-white/20 text-white font-wrc text-[9px] px-2 py-0.5 rounded truncate">
+                                  {carrera.subtitulo || 'RALLY OFICIAL'}
+                                </span>
+                                {pais && renderBanderaRally(pais)}
+                              </div>
+                              <span className="absolute top-2 right-2 bg-black/80 border border-[#38bdf8]/40 text-[#38bdf8] font-wrc text-[9px] px-2 py-0.5 rounded">
                                 {infoHora.etiquetaZona} ({infoHora.diferenciaTexto})
                               </span>
                             </div>
 
-                            <div className="p-4 space-y-2">
-                              <h3 className="font-wrc text-xl sm:text-2xl text-white leading-tight">
+                            <div className="p-3 space-y-1.5">
+                              <h3 className="font-wrc text-base sm:text-lg text-white leading-tight truncate">
                                 {carrera.titulo}
                               </h3>
-                              {carrera.descripcion && (
-                                <p className="text-[11px] text-neutral-300 font-wrc line-clamp-2">
-                                  {carrera.descripcion}
+                              {descripcionLimpia && (
+                                <p className="text-[10px] text-neutral-300 font-wrc line-clamp-1">
+                                  {descripcionLimpia}
                                 </p>
                               )}
-                              <div className="pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-neutral-200 border-t border-white/10">
+                              <div className="pt-1.5 flex items-center justify-between gap-2 text-[10px] font-mono text-neutral-200 border-t border-white/10">
                                 <span>📅 {carrera.fecha}</span>
-                                <div className="text-right">
+                                <div className="text-right leading-tight">
                                   <span className="text-[#38bdf8] font-bold">
                                     🕒 {infoHora.horaConvertida}
                                   </span>
@@ -2085,11 +2155,11 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="px-4 pb-4 pt-2 flex flex-wrap items-center justify-between gap-2">
+                          <div className="px-3 pb-3 pt-1 flex flex-wrap items-center justify-between gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleToggleParticipoOficial(carrera)}
-                              className={`flex-1 font-wrc text-xs font-black py-2 px-3 rounded-xl transition cursor-pointer ${
+                              className={`flex-1 font-wrc text-[11px] font-black py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
                                 yaParticipa
                                   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50'
                                   : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
@@ -2103,14 +2173,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setCarreraParticipantesModal(carrera)}
-                                  className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[10px] font-black py-2 px-3 rounded-xl transition cursor-pointer"
+                                  className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1.5 px-2 rounded-lg transition cursor-pointer"
                                 >
-                                  VER PARTICIPANTES ({listaCarrera.length})
+                                  VER ({listaCarrera.length})
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleEliminarCarreraOficial(carrera.id)}
-                                  className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[10px] py-2 px-2.5 rounded-xl transition cursor-pointer"
+                                  className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[9px] py-1.5 px-2 rounded-lg transition cursor-pointer"
                                 >
                                   ✕
                                 </button>
@@ -2866,7 +2936,6 @@ export default function App() {
 
       </main>
 
-      {/* Pie de página más abajo, con transición suave sobre la foto del taller */}
       <footer className="relative z-40 w-full bg-gradient-to-b from-transparent via-black/75 to-[#060606] mt-28 md:mt-36 pt-24 pb-6 normal-case">
         <div className="max-w-6xl mx-auto px-6 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
