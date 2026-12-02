@@ -170,6 +170,20 @@ export default function App() {
   const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
 
+  // --- Estado de Calendario (2 vistas: Calendario Oficial con miniaturas + Vista Mensual) ---
+  const [subVistaCalendario, setSubVistaCalendario] = useState('oficial');
+  const [carrerasOficiales, setCarrerasOficiales] = useState([]);
+  const [participacionesOficiales, setParticipacionesOficiales] = useState([]);
+  const [carreraParticipantesModal, setCarreraParticipantesModal] = useState(null);
+  const [nuevaCarreraOficial, setNuevaCarreraOficial] = useState({
+    titulo: '',
+    subtitulo: '',
+    fecha: '',
+    horario: '',
+    descripcion: '',
+    imagen_url: ''
+  });
+
   const [calendario, setCalendario] = useState([]);
   const [fechaActualCalendario, setFechaActualCalendario] = useState(new Date(2027, 0, 1));
 
@@ -299,6 +313,8 @@ export default function App() {
       cargarCampeonatosSelect();
     } else if (pestanaActiva === 'calendario') {
       cargarCalendario();
+      cargarCalendarioOficial();
+      cargarParticipacionesOficiales();
     } else if (pestanaActiva === 'fama') {
       cargarMiembros();
       cargarSalonDeLaFama();
@@ -483,6 +499,111 @@ export default function App() {
     });
     if (Array.isArray(data)) setCalendario(data);
   }
+
+  async function cargarCalendarioOficial() {
+    const { data, error } = await api.from('calendario_oficial').select({
+      order: 'fecha.asc'
+    });
+    if (!error && Array.isArray(data)) {
+      setCarrerasOficiales(data);
+    }
+  }
+
+  async function cargarParticipacionesOficiales() {
+    const { data, error } = await api.from('participaciones_calendario').select();
+    if (!error && Array.isArray(data)) {
+      setParticipacionesOficiales(data);
+    }
+  }
+
+  const handleCrearCarreraOficial = async (e) => {
+    e.preventDefault();
+    if (!esAdminEfectivo || !nuevaCarreraOficial.titulo.trim() || !nuevaCarreraOficial.fecha) return;
+
+    const payload = {
+      id: crypto.randomUUID(),
+      titulo: nuevaCarreraOficial.titulo.trim().toUpperCase(),
+      subtitulo: (nuevaCarreraOficial.subtitulo || 'RALLY OFICIAL').trim().toUpperCase(),
+      fecha: nuevaCarreraOficial.fecha,
+      horario: (nuevaCarreraOficial.horario || '21:00 HS').trim().toUpperCase(),
+      descripcion: (nuevaCarreraOficial.descripcion || '').trim().toUpperCase(),
+      imagen_url: (nuevaCarreraOficial.imagen_url || '').trim() || '/FondoTaller.png'
+    };
+
+    const { error } = await api.from('calendario_oficial').insert([payload]);
+    if (error) {
+      alert('Error al crear carrera oficial: ' + error.message);
+      return;
+    }
+
+    setNuevaCarreraOficial({
+      titulo: '',
+      subtitulo: '',
+      fecha: '',
+      horario: '',
+      descripcion: '',
+      imagen_url: ''
+    });
+    await cargarCalendarioOficial();
+  };
+
+  const handleEliminarCarreraOficial = async (id) => {
+    if (!esAdminEfectivo) return;
+    if (!confirm('¿Eliminar esta carrera del Calendario Oficial?')) return;
+    const { error } = await api.from('calendario_oficial').eq('id', id).delete();
+    if (error) {
+      alert('Error al eliminar carrera oficial: ' + error.message);
+      return;
+    }
+    await cargarCalendarioOficial();
+  };
+
+  const handleToggleParticipoOficial = async (carrera) => {
+    if (!exigirSesion('INICIÁ SESIÓN PARA MARCAR PARTICIPACIÓN')) return;
+
+    const pilotoNombre = (
+      perfil?.nombre_piloto ||
+      usuario?.email?.split('@')[0] ||
+      'PILOTO'
+    ).trim().toUpperCase();
+
+    const existente = participacionesOficiales.find(
+      (p) =>
+        String(p.carrera_id) === String(carrera.id) &&
+        String(p.piloto_nombre || '').trim().toUpperCase() === pilotoNombre
+    );
+
+    if (existente) {
+      const { error } = await api
+        .from('participaciones_calendario')
+        .eq('id', existente.id)
+        .delete();
+      if (error) {
+        alert('Error al quitar participación: ' + error.message);
+        return;
+      }
+    } else {
+      const { error } = await api.from('participaciones_calendario').insert([
+        {
+          id: crypto.randomUUID(),
+          carrera_id: carrera.id,
+          piloto_nombre: pilotoNombre,
+          steam_id: perfil?.steam_id || '',
+          pais_origen: perfil?.nacionalidad || 'ARGENTINA',
+          equipo: perfil?.equipo || 'PILOTO INVITADO',
+          email: usuario?.email || '',
+          estado: 'participo',
+          created_at: new Date().toISOString()
+        }
+      ]);
+      if (error) {
+        alert('Error al registrar participación: ' + error.message);
+        return;
+      }
+    }
+
+    await cargarParticipacionesOficiales();
+  };
 
   async function cargarSalonDeLaFama() {
     const { data, error } = await api.from('salon_fama').select({
@@ -991,6 +1112,10 @@ export default function App() {
     ? inscripciones.filter((ins) => String(ins.evento_id) === String(eventoListaModal.id))
     : [];
 
+  const participantesCarreraModal = carreraParticipantesModal
+    ? participacionesOficiales.filter((p) => String(p.carrera_id) === String(carreraParticipantesModal.id))
+    : [];
+
   const eventosActivos = eventos.filter((ev) => Number(ev.archivado) !== 1);
   const eventosArchivados = eventos.filter((ev) => Number(ev.archivado) === 1);
 
@@ -1343,7 +1468,7 @@ export default function App() {
 
       </header>
 
-      <main className="relative z-10 max-w-6xl mx-auto px-4 py-4 flex-1 w-full flex flex-col justify-between">
+      <main className="relative z-10 max-w-6xl mx-auto px-4 py-4 min-h-[82vh] flex-1 w-full flex flex-col justify-between">
 
         {pestanaActiva === 'inicio' && (
           <div className="flex-1 flex flex-col justify-between min-h-[calc(100vh-92px)] space-y-4">
@@ -1601,134 +1726,346 @@ export default function App() {
         )}
 
         {pestanaActiva === 'calendario' && usuario && (
-          <div className="space-y-4 max-w-3xl mx-auto">
-            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+          <div className="space-y-5 max-w-5xl mx-auto">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
-                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">CALENDARIO DE CARRERAS</h2>
-                <p className="text-neutral-300 text-[10px] md:text-[11px] font-wrc">NAVEGA POR LOS MESES DEL 2027 EN ADELANTE Y CONFIRMA TU PARTICIPACIÓN.</p>
+                <h2 className="font-wrc text-2xl md:text-3xl text-[#38bdf8] tracking-wide">
+                  {subVistaCalendario === 'oficial' ? 'CALENDARIO OFICIAL' : 'CALENDARIO DE CARRERAS Y FECHAS'}
+                </h2>
+                <p className="text-neutral-300 text-[11px] md:text-xs font-wrc">
+                  {subVistaCalendario === 'oficial'
+                    ? 'CONSULTA LAS FECHAS CONFIRMADAS, SUBÍ MINIATURA Y MARCÁ TU PARTICIPACIÓN CON TU PERFIL.'
+                    : 'NAVEGA POR LOS MESES DEL 2027 EN ADELANTE PARA CUMPLEAÑOS Y FECHAS IMPORTANTES.'}
+                </p>
               </div>
 
-              <div className="flex items-center gap-1.5 bg-neutral-900/80 border border-[#38bdf8]/40 px-2.5 py-1 rounded-lg shadow-lg">
+              <div className="flex items-center gap-1.5 bg-neutral-900/85 p-1 rounded-xl border border-white/15">
                 <button
-                  onClick={() => cambiarMes(-1)}
-                  className="text-[#38bdf8] hover:text-white font-wrc text-[10px] px-2 py-0.5 bg-neutral-950 rounded border border-neutral-800 transition cursor-pointer"
+                  type="button"
+                  onClick={() => setSubVistaCalendario('oficial')}
+                  className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
+                    subVistaCalendario === 'oficial'
+                      ? 'bg-[#38bdf8] text-slate-950 font-black'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
                 >
-                  ◀ ANTERIOR
+                  🏁 CALENDARIO OFICIAL ({carrerasOficiales.length})
                 </button>
-                <span className="font-wrc text-xs text-white tracking-wider px-1.5 min-w-[95px] text-center">
-                  {nombresMeses[fechaActualCalendario.getMonth()]} {fechaActualCalendario.getFullYear()}
-                </span>
                 <button
-                  onClick={() => cambiarMes(1)}
-                  className="text-[#38bdf8] hover:text-white font-wrc text-[10px] px-2 py-0.5 bg-neutral-950 rounded border border-neutral-800 transition cursor-pointer"
+                  type="button"
+                  onClick={() => setSubVistaCalendario('mensual')}
+                  className={`px-3.5 py-1.5 rounded-lg font-wrc text-[11px] tracking-wider transition cursor-pointer ${
+                    subVistaCalendario === 'mensual'
+                      ? 'bg-[#38bdf8] text-slate-950 font-black'
+                      : 'text-neutral-300 hover:text-white'
+                  }`}
                 >
-                  SIGUIENTE ▶
+                  📅 VISTA MENSUAL
                 </button>
               </div>
             </div>
 
-            {esAdminEfectivo && (
-              <form onSubmit={handleCrearCalendario} className="bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/30 rounded-xl p-3.5 shadow-xl space-y-2">
-                <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">⚙️ AGREGAR FECHA AL CALENDARIO (ADMIN)</h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    placeholder="TÍTULO DE LA FECHA"
-                    value={nuevoCalendario.titulo}
-                    onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, titulo: e.target.value.toUpperCase() })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                    required
-                  />
-                  <input
-                    type="date"
-                    value={nuevoCalendario.fecha}
-                    onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, fecha: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                    required
-                  />
-                  <input
-                    type="text"
-                    placeholder="DESCRIPCIÓN / TRAMO"
-                    value={nuevoCalendario.descripcion}
-                    onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, descripcion: e.target.value.toUpperCase() })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black px-3.5 py-1.5 rounded-lg transition cursor-pointer"
+            {subVistaCalendario === 'oficial' && (
+              <div className="space-y-5">
+                {esAdminEfectivo && (
+                  <form
+                    onSubmit={handleCrearCarreraOficial}
+                    className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-2xl p-4 shadow-xl space-y-3"
                   >
-                    + GUARDAR FECHA
-                  </button>
-                </div>
-              </form>
-            )}
+                    <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">
+                      ⚙️ AGREGAR CARRERA AL CALENDARIO OFICIAL (ADMIN)
+                    </h3>
 
-            <div className="bg-neutral-900/65 backdrop-blur-md border border-white/10 rounded-xl p-3.5 md:p-4 shadow-2xl space-y-2">
-              <div className="grid grid-cols-7 gap-1 text-center font-wrc text-[#38bdf8] text-[10px] border-b border-white/10 pb-1.5">
-                <span>LUN</span><span>MAR</span><span>MIÉ</span><span>JUE</span><span>VIE</span><span>SÁB</span><span>DOM</span>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1.5">
-                {obtenerDiasDelMes().map((item, idx) => {
-                  if (!item) {
-                    return <div key={`empty-${idx}`} className="h-11 md:h-14 rounded-lg bg-black/20 border border-transparent"></div>;
-                  }
-
-                  const tieneCarrera = item.eventos.length > 0;
-
-                  return (
-                    <div
-                      key={item.fecha}
-                      onClick={() => {
-                        if (tieneCarrera) {
-                          setDiaSeleccionadoModal(item.eventos[0]);
-                          cargarAsistentesCalendario(item.eventos[0].id);
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+                      <input
+                        type="text"
+                        placeholder="TÍTULO (EJ: RONDA 1 / TRAMO)"
+                        value={nuevaCarreraOficial.titulo}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, titulo: e.target.value.toUpperCase() })
                         }
-                      }}
-                      className={`h-11 md:h-14 rounded-lg p-1.5 flex flex-col justify-between transition border relative overflow-hidden ${
-                        tieneCarrera
-                          ? 'bg-[#38bdf8]/15 border-[#38bdf8]/60 shadow-[0_0_10px_rgba(56,189,248,0.22)] cursor-pointer hover:bg-[#38bdf8]/25'
-                          : 'bg-neutral-950/40 border-white/5 hover:border-white/20'
-                      }`}
-                    >
-                      <span className={`font-wrc text-[11px] md:text-xs leading-none ${tieneCarrera ? 'text-[#38bdf8] font-black' : 'text-neutral-400'}`}>
-                        {item.dia}
-                      </span>
-
-                      {tieneCarrera && (
-                        <div className="flex items-center gap-0.5 text-[8px] font-wrc text-sky-200 uppercase bg-[#38bdf8]/20 px-1 py-0.5 rounded border border-[#38bdf8]/35 truncate leading-none">
-                          <span>🏁</span>
-                          <span className="truncate">{item.eventos[0].titulo}</span>
-                        </div>
-                      )}
+                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        required
+                      />
+                      <input
+                        type="text"
+                        placeholder="TORNEO / ETAPA (EJ: RALLY MISIONES)"
+                        value={nuevaCarreraOficial.subtitulo}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, subtitulo: e.target.value.toUpperCase() })
+                        }
+                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
+                      <input
+                        type="date"
+                        value={nuevaCarreraOficial.fecha}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, fecha: e.target.value })
+                        }
+                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        required
+                      />
+                      <input
+                        type="text"
+                        placeholder="HORARIO (EJ: 21:00 HS)"
+                        value={nuevaCarreraOficial.horario}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, horario: e.target.value.toUpperCase() })
+                        }
+                        className="bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
                     </div>
-                  );
-                })}
-              </div>
-            </div>
 
-            {esAdminEfectivo && calendario.length > 0 && (
-              <div className="bg-neutral-900/60 border border-white/10 rounded-xl p-3 space-y-1.5">
-                <h3 className="font-wrc text-[11px] text-[#38bdf8]">FECHAS CARGADAS EN CALENDARIO</h3>
-                <div className="divide-y divide-white/10">
-                  {calendario.map((c) => (
-                    <div key={c.id} className="py-1.5 flex justify-between items-center gap-2 text-[11px]">
-                      <div className="truncate">
-                        <span className="text-[#38bdf8] font-mono mr-2">{c.fecha}</span>
-                        <span className="font-bold text-white">{c.titulo}</span>
-                        {c.descripcion && <span className="text-neutral-400 ml-2 text-[10px]">— {c.descripcion}</span>}
-                      </div>
+                    <input
+                      type="text"
+                      placeholder="DESCRIPCIÓN / TRAMO / DETALLES"
+                      value={nuevaCarreraOficial.descripcion}
+                      onChange={(e) =>
+                        setNuevaCarreraOficial({ ...nuevaCarreraOficial, descripcion: e.target.value.toUpperCase() })
+                      }
+                      className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    />
+
+                    <div>
+                      <label className="block text-[10px] text-neutral-300 font-wrc mb-1">
+                        MINIATURA DE LA CARRERA
+                      </label>
+                      <SubirImagen
+                        currentUrl={nuevaCarreraOficial.imagen_url}
+                        inicial="R"
+                        onUpload={(img) =>
+                          setNuevaCarreraOficial({ ...nuevaCarreraOficial, imagen_url: img })
+                        }
+                      />
+                    </div>
+
+                    <div className="flex justify-end">
                       <button
-                        onClick={() => handleEliminarCalendario(c.id)}
-                        className="text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/30 px-2 py-0.5 rounded text-[10px] cursor-pointer shrink-0"
+                        type="submit"
+                        className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer"
                       >
-                        ELIMINAR
+                        + PUBLICAR EN CALENDARIO OFICIAL
                       </button>
                     </div>
-                  ))}
+                  </form>
+                )}
+
+                {carrerasOficiales.length === 0 ? (
+                  <div className="bg-neutral-900/60 border border-white/10 rounded-2xl p-8 text-center font-wrc text-xs text-neutral-400">
+                    NO HAY CARRERAS CARGADAS EN EL CALENDARIO OFICIAL TODAVÍA.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {carrerasOficiales.map((carrera) => {
+                      const listaCarrera = participacionesOficiales.filter(
+                        (p) => String(p.carrera_id) === String(carrera.id)
+                      );
+                      const yaParticipa = listaCarrera.some(
+                        (p) =>
+                          String(p.piloto_nombre || '').trim().toUpperCase() ===
+                          nombrePilotoActualNormalizado
+                      );
+
+                      return (
+                        <article
+                          key={carrera.id}
+                          className="bg-neutral-950/85 backdrop-blur-md border border-white/12 rounded-2xl overflow-hidden shadow-xl flex flex-col justify-between"
+                        >
+                          <div>
+                            <div className="relative h-44 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
+                              <img
+                                src={carrera.imagen_url || '/FondoTaller.png'}
+                                alt={carrera.titulo}
+                                className="w-full h-full object-cover"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30" />
+                              <span className="absolute top-2.5 left-2.5 bg-black/75 border border-white/20 text-white font-wrc text-[10px] px-2.5 py-0.5 rounded">
+                                {carrera.subtitulo || 'RALLY OFICIAL'}
+                              </span>
+                            </div>
+
+                            <div className="p-4 space-y-1.5">
+                              <h3 className="font-wrc text-xl text-white leading-tight">
+                                {carrera.titulo}
+                              </h3>
+                              {carrera.descripcion && (
+                                <p className="text-[11px] text-neutral-300 font-wrc line-clamp-2">
+                                  {carrera.descripcion}
+                                </p>
+                              )}
+                              <div className="pt-2 flex items-center justify-between text-[11px] font-mono text-neutral-300 border-t border-white/10">
+                                <span>📅 {carrera.fecha}</span>
+                                <span>🕒 {carrera.horario || '21:00 HS'}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="px-4 pb-4 pt-2 flex flex-wrap items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleParticipoOficial(carrera)}
+                              className={`flex-1 font-wrc text-xs font-black py-2 px-3 rounded-xl transition cursor-pointer ${
+                                yaParticipa
+                                  ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50'
+                                  : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
+                              }`}
+                            >
+                              {yaParticipa ? '✓ PARTICIPANDO' : 'PARTICIPO'}
+                            </button>
+
+                            {esAdminEfectivo && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setCarreraParticipantesModal(carrera)}
+                                  className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[10px] font-black py-2 px-3 rounded-xl transition cursor-pointer"
+                                >
+                                  VER PARTICIPANTES ({listaCarrera.length})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEliminarCarreraOficial(carrera.id)}
+                                  className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[10px] py-2 px-2.5 rounded-xl transition cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {subVistaCalendario === 'mensual' && (
+              <div className="space-y-4 max-w-3xl mx-auto">
+                <div className="flex justify-end">
+                  <div className="flex items-center gap-1.5 bg-neutral-900/80 border border-[#38bdf8]/40 px-2.5 py-1 rounded-lg shadow-lg">
+                    <button
+                      onClick={() => cambiarMes(-1)}
+                      className="text-[#38bdf8] hover:text-white font-wrc text-[10px] px-2 py-0.5 bg-neutral-950 rounded border border-neutral-800 transition cursor-pointer"
+                    >
+                      ◀ ANTERIOR
+                    </button>
+                    <span className="font-wrc text-xs text-white tracking-wider px-1.5 min-w-[95px] text-center">
+                      {nombresMeses[fechaActualCalendario.getMonth()]} {fechaActualCalendario.getFullYear()}
+                    </span>
+                    <button
+                      onClick={() => cambiarMes(1)}
+                      className="text-[#38bdf8] hover:text-white font-wrc text-[10px] px-2 py-0.5 bg-neutral-950 rounded border border-neutral-800 transition cursor-pointer"
+                    >
+                      SIGUIENTE ▶
+                    </button>
+                  </div>
                 </div>
+
+                {esAdminEfectivo && (
+                  <form onSubmit={handleCrearCalendario} className="bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/30 rounded-xl p-3.5 shadow-xl space-y-2">
+                    <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">⚙️ AGREGAR CUMPLEAÑOS O FECHA IMPORTANTE (ADMIN)</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                      <input
+                        type="text"
+                        placeholder="TÍTULO (EJ: CUMPLEAÑOS PILOTO)"
+                        value={nuevoCalendario.titulo}
+                        onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, titulo: e.target.value.toUpperCase() })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                        required
+                      />
+                      <input
+                        type="date"
+                        value={nuevoCalendario.fecha}
+                        onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, fecha: e.target.value })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                        required
+                      />
+                      <input
+                        type="text"
+                        placeholder="DESCRIPCIÓN / DETALLE"
+                        value={nuevoCalendario.descripcion}
+                        onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, descripcion: e.target.value.toUpperCase() })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black px-3.5 py-1.5 rounded-lg transition cursor-pointer"
+                      >
+                        + GUARDAR FECHA
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="bg-neutral-900/65 backdrop-blur-md border border-white/10 rounded-xl p-3.5 md:p-4 shadow-2xl space-y-2">
+                  <div className="grid grid-cols-7 gap-1 text-center font-wrc text-[#38bdf8] text-[10px] border-b border-white/10 pb-1.5">
+                    <span>LUN</span><span>MAR</span><span>MIÉ</span><span>JUE</span><span>VIE</span><span>SÁB</span><span>DOM</span>
+                  </div>
+
+                  <div className="grid grid-cols-7 gap-1.5">
+                    {obtenerDiasDelMes().map((item, idx) => {
+                      if (!item) {
+                        return <div key={`empty-${idx}`} className="h-11 md:h-14 rounded-lg bg-black/20 border border-transparent"></div>;
+                      }
+
+                      const tieneCarrera = item.eventos.length > 0;
+
+                      return (
+                        <div
+                          key={item.fecha}
+                          onClick={() => {
+                            if (tieneCarrera) {
+                              setDiaSeleccionadoModal(item.eventos[0]);
+                              cargarAsistentesCalendario(item.eventos[0].id);
+                            }
+                          }}
+                          className={`h-11 md:h-14 rounded-lg p-1.5 flex flex-col justify-between transition border relative overflow-hidden ${
+                            tieneCarrera
+                              ? 'bg-[#38bdf8]/15 border-[#38bdf8]/60 shadow-[0_0_10px_rgba(56,189,248,0.22)] cursor-pointer hover:bg-[#38bdf8]/25'
+                              : 'bg-neutral-950/40 border-white/5 hover:border-white/20'
+                          }`}
+                        >
+                          <span className={`font-wrc text-[11px] md:text-xs leading-none ${tieneCarrera ? 'text-[#38bdf8] font-black' : 'text-neutral-400'}`}>
+                            {item.dia}
+                          </span>
+
+                          {tieneCarrera && (
+                            <div className="flex items-center gap-0.5 text-[8px] font-wrc text-sky-200 uppercase bg-[#38bdf8]/20 px-1 py-0.5 rounded border border-[#38bdf8]/35 truncate leading-none">
+                              <span>🎉</span>
+                              <span className="truncate">{item.eventos[0].titulo}</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {esAdminEfectivo && calendario.length > 0 && (
+                  <div className="bg-neutral-900/60 border border-white/10 rounded-xl p-3 space-y-1.5">
+                    <h3 className="font-wrc text-[11px] text-[#38bdf8]">FECHAS CARGADAS EN CALENDARIO MENSUAL</h3>
+                    <div className="divide-y divide-white/10">
+                      {calendario.map((c) => (
+                        <div key={c.id} className="py-1.5 flex justify-between items-center gap-2 text-[11px]">
+                          <div className="truncate">
+                            <span className="text-[#38bdf8] font-mono mr-2">{c.fecha}</span>
+                            <span className="font-bold text-white">{c.titulo}</span>
+                            {c.descripcion && <span className="text-neutral-400 ml-2 text-[10px]">— {c.descripcion}</span>}
+                          </div>
+                          <button
+                            onClick={() => handleEliminarCalendario(c.id)}
+                            className="text-red-400 hover:text-red-300 bg-red-500/10 border border-red-500/30 px-2 py-0.5 rounded text-[10px] cursor-pointer shrink-0"
+                          >
+                            ELIMINAR
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -2344,8 +2681,8 @@ export default function App() {
 
       </main>
 
-      {/* Pie de página al bajar con la ruedita: Temporada Oficial 2027, 10 años, logo, redes y secciones */}
-      <footer className="relative z-40 w-full bg-[#060606]/95 backdrop-blur-xl border-t border-white/10 mt-10 pt-10 pb-6 normal-case">
+      {/* Pie de página más abajo, con transición suave sobre la foto del taller */}
+      <footer className="relative z-40 w-full bg-gradient-to-b from-transparent via-black/75 to-[#060606] mt-28 md:mt-36 pt-24 pb-6 normal-case">
         <div className="max-w-6xl mx-auto px-6 space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-6 space-y-3">
@@ -2400,6 +2737,65 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {carreraParticipantesModal && esAdminEfectivo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
+          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl p-6 max-w-lg w-full shadow-2xl space-y-4">
+            <div className="flex justify-between items-center border-b border-white/10 pb-3">
+              <div>
+                <span className="text-[10px] text-[#38bdf8] font-bold">
+                  PARTICIPANTES CONFIRMADOS ({participantesCarreraModal.length})
+                </span>
+                <h3 className="font-wrc text-xl text-white">
+                  {carreraParticipantesModal.titulo}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCarreraParticipantesModal(null)}
+                className="text-neutral-400 hover:text-white text-sm px-2 py-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {participantesCarreraModal.length === 0 ? (
+              <p className="text-xs text-neutral-400 font-wrc py-4 text-center">
+                NADIE MARCÓ PARTICIPACIÓN EN ESTA CARRERA TODAVÍA.
+              </p>
+            ) : (
+              <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                {participantesCarreraModal.map((part, idx) => (
+                  <div
+                    key={part.id}
+                    className="bg-neutral-950 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-[#38bdf8] font-wrc text-xs">#{idx + 1}</span>
+                      <span className="font-wrc text-sm text-white">{part.piloto_nombre}</span>
+                    </div>
+                    <div className="text-[10px] text-sky-300 font-mono flex flex-wrap gap-2">
+                      {part.equipo && <span>{part.equipo}</span>}
+                      {part.pais_origen && <span className="text-white">• {part.pais_origen}</span>}
+                      {part.steam_id && <span className="text-neutral-400">• ID: {part.steam_id}</span>}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="flex justify-end pt-3 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setCarreraParticipantesModal(null)}
+                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-black text-xs px-4 py-1.5 rounded-xl cursor-pointer"
+              >
+                CERRAR
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {noticiaLecturaModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
