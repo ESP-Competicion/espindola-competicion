@@ -1943,21 +1943,24 @@ export default function App() {
 
         {pestanaActiva === 'historia' && (
           <div className="space-y-4 w-full max-w-5xl mx-auto">
-            <div className="bg-neutral-900/70 backdrop-blur-md border border-white/10 rounded-2xl p-5 sm:p-7 md:p-8 shadow-2xl space-y-4">
-              <div className="flex justify-between items-center border-b border-white/10 pb-3">
-                <h2 className="font-wrc text-2xl md:text-3xl text-[#38bdf8] tracking-wide">HISTORIA DEL EQUIPO</h2>
-                {esAdminEfectivo && !editandoConfig && (
-                  <button
-                    onClick={() => setEditandoConfig(true)}
-                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition cursor-pointer font-black"
-                  >
-                    ✏️ EDITAR HISTORIA, REDES Y PIE
-                  </button>
-                )}
+            <div className="flex justify-between items-center gap-3">
+              <div>
+                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">HISTORIA DEL EQUIPO</h2>
+                <p className="text-neutral-300 text-[10px] md:text-[11px] font-wrc">NUESTROS ORÍGENES, TRAYECTORIA Y EVOLUCIÓN EN EL SIMRACING.</p>
               </div>
+              {esAdminEfectivo && !editandoConfig && (
+                <button
+                  onClick={() => setEditandoConfig(true)}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition cursor-pointer font-black shrink-0"
+                >
+                  ✏️ EDITAR HISTORIA, REDES Y PIE
+                </button>
+              )}
+            </div>
 
+            <div className="bg-neutral-900/65 backdrop-blur-md border border-white/10 rounded-xl p-4 sm:p-6 shadow-xl">
               {!editandoConfig ? (
-                <div className="text-neutral-200 text-xs sm:text-sm leading-relaxed font-wrc whitespace-pre-line space-y-3">
+                <div className="text-neutral-200 text-[11px] md:text-xs leading-relaxed font-sans font-medium whitespace-pre-line space-y-2.5">
                   {config.historia_texto || "HISTORIA NO DEFINIDA. PUEDES AGREGARLA DESDE EL PANEL DE ADMINISTRACIÓN."}
                 </div>
               ) : (
@@ -2018,7 +2021,7 @@ export default function App() {
                       rows={12}
                       value={config.historia_texto}
                       onChange={(e) => setConfig({ ...config, historia_texto: e.target.value.toUpperCase() })}
-                      className="w-full bg-neutral-950 border border-[#38bdf8]/50 rounded-xl p-3 text-xs text-white focus:border-[#38bdf8] outline-none font-wrc uppercase leading-relaxed"
+                      className="w-full bg-neutral-950 border border-[#38bdf8]/50 rounded-xl p-3 text-[11px] md:text-xs text-white focus:border-[#38bdf8] outline-none font-sans uppercase leading-relaxed"
                     />
                   </div>
 
