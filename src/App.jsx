@@ -36,7 +36,7 @@ const NOMBRES_PESTANAS = {
 
 const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutos
+const CACHE_TTL_MS = 10 * 60 * 1000;
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
 
 const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
@@ -2044,7 +2044,7 @@ export default function App() {
         )}
 
         {pestanaActiva === 'calendario' && usuario && (
-          <div className="space-y-4 max-w-6xl mx-auto">
+          <div className="space-y-4 w-full max-w-[1360px] mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
@@ -2088,7 +2088,7 @@ export default function App() {
                 {esAdminEfectivo && (
                   <form
                     onSubmit={handleCrearCarreraOficial}
-                    className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 shadow-xl space-y-2.5"
+                    className="bg-neutral-900/80 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 shadow-xl space-y-2.5 max-w-5xl"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <h3 className="font-wrc text-xs text-[#38bdf8] tracking-wider">
@@ -2192,7 +2192,7 @@ export default function App() {
                     NO HAY CARRERAS CARGADAS EN EL CALENDARIO OFICIAL TODAVÍA.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     {carrerasOficiales.map((carrera) => {
                       const listaCarrera = participacionesOficiales.filter(
                         (p) => String(p.carrera_id) === String(carrera.id)
@@ -2211,16 +2211,16 @@ export default function App() {
                       return (
                         <article
                           key={carrera.id}
-                          className="bg-neutral-950/85 backdrop-blur-md border border-white/12 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
+                          className="bg-neutral-950/90 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
                         >
                           <div>
-                            <div className="relative h-32 sm:h-36 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
+                            <div className="relative h-28 sm:h-32 w-full bg-neutral-900 overflow-hidden border-b border-white/10">
                               <img
                                 src={carrera.imagen_url || '/FondoTaller.png'}
                                 alt={carrera.titulo}
                                 className="w-full h-full object-cover"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-black/35" />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/30" />
                               <div className="absolute top-2 left-2 flex items-center gap-1.5 flex-wrap max-w-[92%]">
                                 <span className="bg-black/80 border border-white/20 text-white font-wrc text-[9px] px-2 py-0.5 rounded truncate">
                                   {carrera.subtitulo || 'RALLY OFICIAL'}
@@ -2229,18 +2229,21 @@ export default function App() {
                               </div>
                             </div>
 
-                            <div className="p-3 space-y-1.5">
-                              <h3 className="font-wrc text-base sm:text-lg text-white leading-tight truncate">
-                                {carrera.titulo}
-                              </h3>
-                              {descripcionLimpia && (
-                                <p className="text-[10px] text-neutral-300 font-wrc line-clamp-1">
-                                  {descripcionLimpia}
-                                </p>
-                              )}
-                              <div className="pt-1.5 flex items-center justify-between gap-2 text-[10px] font-mono text-neutral-200 border-t border-white/10">
-                                <span>📅 {carrera.fecha}</span>
-                                <div className="text-right leading-none">
+                            <div className="px-3 py-2.5 space-y-1">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <h3 className="font-wrc text-sm sm:text-base text-white leading-tight truncate">
+                                  {carrera.titulo}
+                                </h3>
+                                <span className="text-[10px] font-mono text-neutral-300 shrink-0">
+                                  📅 {carrera.fecha}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center justify-between gap-2 text-[10px]">
+                                <span className="text-neutral-300 font-wrc truncate">
+                                  {descripcionLimpia || 'FECHA OFICIAL'}
+                                </span>
+                                <div className="text-right leading-none shrink-0 font-mono">
                                   <span className="text-[#38bdf8] font-bold">
                                     🕒 {infoHora.horaConvertida}
                                   </span>
@@ -2254,11 +2257,11 @@ export default function App() {
                             </div>
                           </div>
 
-                          <div className="px-3 pb-3 pt-1 flex flex-wrap items-center justify-between gap-1.5">
+                          <div className="px-3 pb-2.5 pt-1 flex flex-wrap items-center justify-between gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleToggleParticipoOficial(carrera)}
-                              className={`flex-1 font-wrc text-[10px] font-black py-1.5 px-2.5 rounded-lg transition cursor-pointer ${
+                              className={`flex-1 font-wrc text-[10px] font-black py-1 px-2.5 rounded-lg transition cursor-pointer ${
                                 yaParticipa
                                   ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-400/50'
                                   : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
@@ -2272,21 +2275,21 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => abrirEditarCarreraOficial(carrera)}
-                                  className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/30 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1.5 px-2 rounded-lg transition cursor-pointer"
+                                  className="bg-[#38bdf8]/15 hover:bg-[#38bdf8]/30 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-2 rounded-lg transition cursor-pointer"
                                 >
                                   EDITAR
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setCarreraParticipantesModal(carrera)}
-                                  className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1.5 px-2 rounded-lg transition cursor-pointer"
+                                  className="bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] font-black py-1 px-2 rounded-lg transition cursor-pointer"
                                 >
                                   VER ({listaCarrera.length})
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleEliminarCarreraOficial(carrera.id)}
-                                  className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[9px] py-1.5 px-2 rounded-lg transition cursor-pointer"
+                                  className="bg-red-600/20 hover:bg-red-600/35 text-red-300 border border-red-500/40 font-wrc text-[9px] py-1 px-2 rounded-lg transition cursor-pointer"
                                 >
                                   ✕
                                 </button>
