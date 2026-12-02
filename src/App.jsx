@@ -38,6 +38,7 @@ const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const SESION_STORAGE_KEY = 'esp_sesion_usuario';
+const IMAGENES_EVENTOS_STORAGE_KEY = 'esp_imagenes_eventos_v1';
 
 const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
 const DEFAULT_INICIO_TITULO = '';
@@ -79,6 +80,25 @@ const normalizarUrlImagen = (img) => {
     return typeof candidato === 'string' ? candidato.trim() : '';
   }
   return '';
+};
+
+const leerMapaImagenesEventos = () => {
+  try {
+    const raw = localStorage.getItem(IMAGENES_EVENTOS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const guardarMapaImagenesEventos = (mapa) => {
+  try {
+    localStorage.setItem(IMAGENES_EVENTOS_STORAGE_KEY, JSON.stringify(mapa));
+  } catch {
+    // ignorar si excede cuota de localStorage (p. ej. base64 muy pesado)
+  }
 };
 
 const extraerHoraMinutos = (horarioTexto) => {
@@ -307,11 +327,12 @@ const extraerPaisEvento = (ev) => {
 };
 
 const obtenerImagenEvento = (ev, mapaLocal = {}) => {
+  const urlServidor = normalizarUrlImagen(ev?.imagen_url || ev?.imagen || ev?.foto || ev?.miniatura);
+  if (urlServidor) return urlServidor;
   if (ev?.id && mapaLocal[String(ev.id)]) {
     return mapaLocal[String(ev.id)];
   }
-  const url = normalizarUrlImagen(ev?.imagen_url || ev?.imagen || ev?.foto || ev?.miniatura);
-  return url || '/FondoTaller.png';
+  return '/FondoTaller.png';
 };
 
 export default function App() {
@@ -362,7 +383,7 @@ export default function App() {
   const [editandoConfig, setEditandoConfig] = useState(false);
 
   const [eventos, setEventos] = useState([]);
-  const [imagenesEventosLocales, setImagenesEventosLocales] = useState({});
+  const [imagenesEventosLocales, setImagenesEventosLocales] = useState(() => leerMapaImagenesEventos());
   const [inscripciones, setInscripciones] = useState([]);
   const [eventoListaModal, setEventoListaModal] = useState(null);
   const [eventoHistorialModal, setEventoHistorialModal] = useState(null);
@@ -698,6 +719,7 @@ export default function App() {
   }
 
   async function cargarEventos() {
+    const mapaGuardado = leerMapaImagenesEventos();
     const { data } = await api.from('eventos').select({
       order: 'created_at.desc',
       limit: 60
@@ -708,11 +730,12 @@ export default function App() {
         return data.map((item) => {
           const anterior = mapaPrevio.get(String(item.id));
           const imgServidor = normalizarUrlImagen(item.imagen_url || item.imagen || item.foto || item.miniatura);
+          const imgLocal = item.id ? mapaGuardado[String(item.id)] : '';
           const imgAnterior = normalizarUrlImagen(anterior?.imagen_url);
           return {
             ...anterior,
             ...item,
-            imagen_url: imgServidor || imgAnterior || ''
+            imagen_url: imgServidor || imgLocal || imgAnterior || ''
           };
         });
       });
@@ -1137,12 +1160,16 @@ export default function App() {
       return;
     }
 
-    if (imagenElegida) {
-      setImagenesEventosLocales((prev) => ({
-        ...prev,
-        [String(idNuevoEvento)]: imagenElegida
-      }));
-    }
+    setImagenesEventosLocales((prev) => {
+      const siguiente = { ...prev };
+      if (imagenElegida) {
+        siguiente[String(idNuevoEvento)] = imagenElegida;
+      } else {
+        delete siguiente[String(idNuevoEvento)];
+      }
+      guardarMapaImagenesEventos(siguiente);
+      return siguiente;
+    });
 
     setEventos((prev) => [datosInsertar, ...prev]);
     setNuevoEvento({
@@ -1210,10 +1237,16 @@ export default function App() {
         return;
       }
 
-      setImagenesEventosLocales((prev) => ({
-        ...prev,
-        [String(eventoEditandoModal.id)]: imagenElegida
-      }));
+      setImagenesEventosLocales((prev) => {
+        const siguiente = { ...prev };
+        if (imagenElegida) {
+          siguiente[String(eventoEditandoModal.id)] = imagenElegida;
+        } else {
+          delete siguiente[String(eventoEditandoModal.id)];
+        }
+        guardarMapaImagenesEventos(siguiente);
+        return siguiente;
+      });
 
       setEventos((prev) =>
         prev.map((item) =>
@@ -1254,6 +1287,12 @@ export default function App() {
       alert('Error al eliminar evento: ' + error.message);
       return;
     }
+    setImagenesEventosLocales((prev) => {
+      const siguiente = { ...prev };
+      delete siguiente[String(id)];
+      guardarMapaImagenesEventos(siguiente);
+      return siguiente;
+    });
     setEventos((prev) => prev.filter((item) => item.id !== id));
     await cargarEventos();
   };
@@ -2678,7 +2717,6 @@ export default function App() {
                     inicial="E"
                     onUpload={(img) => {
                       const url = normalizarUrlImagen(img);
-                      console.log('SubirImagen (crear evento) devolvió:', img, '-> normalizada:', url);
                       setNuevoEvento((prev) => ({ ...prev, imagen_url: url }));
                     }}
                   />
@@ -3558,7 +3596,6 @@ export default function App() {
                   inicial="E"
                   onUpload={(img) => {
                     const url = normalizarUrlImagen(img);
-                    console.log('SubirImagen (editar evento) devolvió:', img, '-> normalizada:', url);
                     setFormEditarEvento((prev) => ({ ...prev, imagen_url: url }));
                   }}
                 />
