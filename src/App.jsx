@@ -1,9 +1,3 @@
-// Nota: En tu proyecto real este archivo es `src/App.jsx`.
-// Incluye:
-// 1. Botón "🏁 FINALIZAR EVENTO" en EVENTOS que mueve el evento a RESULTADOS (archivado = 1).
-// 2. Pestaña RESULTADOS con tarjetas de eventos finalizados, filtro por campeonato y botón "VER RESULTADOS".
-// 3. Vista completa de ResultadosRallyServer al abrir un evento desde RESULTADOS, con botón "← VOLVER A RESULTADOS".
-
 import { useState, useEffect, useCallback } from 'react';
 import { api } from './api';
 import LiveTiming from './LiveTiming';
