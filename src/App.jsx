@@ -45,7 +45,7 @@ import {
 
 import LiveTiming from "./LiveTiming";
 import Resultados from "./Resultados";
-import ResultadoRallyServer from "./resultadoRallyServer";
+import ResultadoRallyServer from "./ResultadosRallyServer";
 
 const DEFAULT_TEAM_CONFIG = {
   instagram: "https://instagram.com",
