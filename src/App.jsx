@@ -2261,6 +2261,29 @@ export default function App() {
           text-transform: uppercase;
           font-weight: 800;
         }
+
+        .scroll-sutil-panel {
+          scrollbar-width: thin;
+          scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
+        }
+
+        .scroll-sutil-panel::-webkit-scrollbar {
+          width: 4px;
+          height: 4px;
+        }
+
+        .scroll-sutil-panel::-webkit-scrollbar-track {
+          background: transparent;
+        }
+
+        .scroll-sutil-panel::-webkit-scrollbar-thumb {
+          background: rgba(56, 189, 248, 0.25);
+          border-radius: 9999px;
+        }
+
+        .scroll-sutil-panel:hover::-webkit-scrollbar-thumb {
+          background: rgba(56, 189, 248, 0.65);
+        }
       `}</style>
 
       {avisoSesion && (
@@ -2541,7 +2564,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => handleEliminarNoticia(slideActualData.id)}
-                          className="bg-red-950/85 hover:bg-red-900/95 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                          className="bg-red-950/85 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
                         >
                           BORRAR
                         </button>
@@ -2810,7 +2833,7 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/95 p-3.5 shadow-xl min-h-[340px]">
+                      <div className="rounded-xl border border-white/15 bg-[#0d1420]/95 p-3.5 shadow-xl max-h-[540px] overflow-y-auto scroll-sutil-panel">
                         {seccionIzquierdaResultado === 'pilotos' && (
                           <div className="space-y-2.5">
                             <div className="flex items-center justify-between border-b border-white/10 pb-2">
@@ -2827,7 +2850,7 @@ export default function App() {
                                 NO HAY PILOTOS REGISTRADOS EN ESTE EVENTO.
                               </p>
                             ) : (
-                              <div className="space-y-2 max-h-[430px] overflow-y-auto pr-1">
+                              <div className="space-y-2">
                                 {todosClasificadosOrdenados.map((pil) => (
                                   <div
                                     key={pil.id}
@@ -2862,7 +2885,7 @@ export default function App() {
                         )}
 
                         {seccionIzquierdaResultado === 'podio' && (
-                          <div className="space-y-4 max-h-[460px] overflow-y-auto pr-1">
+                          <div className="space-y-4">
                             <div className="flex items-center justify-between border-b border-white/10 pb-2">
                               <h3 className="font-wrc text-xs sm:text-sm text-[#38bdf8]">
                                 PODIOS TOP 3 POR CATEGORÍA
@@ -2964,7 +2987,7 @@ export default function App() {
                                 No se aplicaron sanciones en este evento.
                               </div>
                             ) : (
-                              <div className="space-y-2 max-h-[430px] overflow-y-auto pr-1">
+                              <div className="space-y-2">
                                 {(datosRes.sanciones || []).map((sanc) => (
                                   <div
                                     key={sanc.id}
@@ -2992,7 +3015,7 @@ export default function App() {
                         )}
 
                         {seccionIzquierdaResultado === 'records' && (
-                          <div className="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+                          <div className="space-y-3">
                             <div className="flex items-center justify-between border-b border-white/10 pb-2">
                               <h3 className="font-wrc text-xs sm:text-sm text-emerald-400">
                                 RÉCORDS Y SCRATCHS DEL EVENTO
@@ -3144,7 +3167,7 @@ export default function App() {
                           </div>
                         </div>
 
-                        <div className="overflow-x-auto">
+                        <div className="overflow-x-auto scroll-sutil-panel">
                           <table className="w-full min-w-[700px] text-left border-collapse text-[11px]">
                             <thead>
                               <tr className="border-b border-white/10 text-[10px] font-wrc text-neutral-400 bg-black/45">
@@ -4746,7 +4769,7 @@ export default function App() {
             {inscriptosModalEvento.length === 0 ? (
               <p className="text-xs text-neutral-400 font-wrc">NO HAY PILOTOS INSCRIPTOS TODAVÍA.</p>
             ) : (
-              <div className="space-y-1.5 max-h-72 overflow-y-auto">
+              <div className="space-y-1.5 max-h-72 overflow-y-auto scroll-sutil-panel">
                 {inscriptosModalEvento.map((ins, idx) => (
                   <div
                     key={ins.id || idx}
