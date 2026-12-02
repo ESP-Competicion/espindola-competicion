@@ -35,13 +35,72 @@ const NOMBRES_PESTANAS = {
 
 const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
 
+const renderLogoSponsorSvg = (nombre) => {
+  const clave = String(nombre || '').toUpperCase().trim();
+
+  if (clave.includes('ESTANCIA DEL SUR')) {
+    return (
+      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M4 19L13 7L19 15L23 10L32 19H4Z" stroke="#38bdf8" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M3 20.5H33" stroke="#7dd3fc" strokeWidth="1.4" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (clave.includes('CORRES')) {
+    return (
+      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
+        <path d="M5 17L12 7H17L10 17H5Z" fill="#38bdf8" />
+        <path d="M13 17L20 7H25L18 17H13Z" fill="#7dd3fc" opacity="0.85" />
+        <path d="M21 17L28 7H32L25 17H21Z" fill="#38bdf8" opacity="0.6" />
+      </svg>
+    );
+  }
+
+  if (clave.includes('LUCAS HUTTER')) {
+    return (
+      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
+        <rect x="4" y="6" width="20" height="12" rx="2.5" stroke="#38bdf8" strokeWidth="1.8" />
+        <path d="M24 10L32 7V17L24 14V10Z" fill="#38bdf8" />
+        <circle cx="11" cy="12" r="2.2" fill="#7dd3fc" />
+      </svg>
+    );
+  }
+
+  if (clave.includes('SALDIVAR')) {
+    return (
+      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
+        <polygon points="18,3 30,8 27,18 18,22 9,18 6,8" stroke="#38bdf8" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M13 12L17 15L24 9" stroke="#7dd3fc" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  if (clave.includes('RACING MOTOS')) {
+    return (
+      <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
+        <circle cx="9.5" cy="16" r="4.2" stroke="#38bdf8" strokeWidth="1.8" />
+        <circle cx="26.5" cy="16" r="4.2" stroke="#38bdf8" strokeWidth="1.8" />
+        <path d="M13.5 16L18 10.5H23.5L26.5 16M18 10.5L15.5 7.5H12" stroke="#7dd3fc" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 36 24" className="h-5 w-7 shrink-0" fill="none" aria-hidden="true">
+      <path d="M6 18L19 5L25 11L12 24L5 25L6 18Z" stroke="#38bdf8" strokeWidth="1.7" strokeLinejoin="round" />
+      <circle cx="27" cy="6" r="2.2" fill="#7dd3fc" />
+    </svg>
+  );
+};
+
 const SPONSORS_LISTA = [
-  { nombre: 'Estancia del Sur', logo: 'https://files.catbox.moe/f3xmld.png' },
-  { nombre: 'Corres', logo: 'https://files.catbox.moe/f3xmld.png' },
-  { nombre: 'Lucas Hutter Racing Films', logo: 'https://files.catbox.moe/f3xmld.png' },
-  { nombre: 'Saldivar Motorsport', logo: 'https://files.catbox.moe/f3xmld.png' },
-  { nombre: 'Racing Motos', logo: 'https://files.catbox.moe/f3xmld.png' },
-  { nombre: 'Graphic Designer', logo: 'https://files.catbox.moe/f3xmld.png' }
+  { nombre: 'Estancia del Sur' },
+  { nombre: 'Corres' },
+  { nombre: 'Lucas Hutter Racing Films' },
+  { nombre: 'Saldivar Motorsport' },
+  { nombre: 'Racing Motos' },
+  { nombre: 'Graphic Designer' }
 ];
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
@@ -1830,7 +1889,6 @@ export default function App() {
     const estaArchivado = Number(ev.archivado) === 1;
 
     if (estaArchivado) {
-      // Al sacar de archivados, vuelve a ser un evento activo
       const { error } = await api
         .from('eventos')
         .eq('id', ev.id)
@@ -4852,11 +4910,7 @@ export default function App() {
                       key={sp.nombre}
                       className="flex items-center gap-2 bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 rounded-lg px-2.5 py-1.5 transition"
                     >
-                      <img
-                        src={sp.logo}
-                        alt={sp.nombre}
-                        className="h-5 w-5 object-contain rounded-sm shrink-0"
-                      />
+                      {renderLogoSponsorSvg(sp.nombre)}
                       <span className="font-wrc text-[11px] text-neutral-200 whitespace-nowrap">
                         {sp.nombre}
                       </span>
@@ -5351,22 +5405,32 @@ export default function App() {
               <p className="text-xs text-neutral-300 normal-case">{diaSeleccionadoModal.descripcion}</p>
             )}
             <div className="space-y-1">
-              <p className="font-wrc text-[10px] text-neutral-400">
+              <p className="text-[10px] font-wrc text-[#38bdf8]">
                 PILOTOS CONFIRMADOS ({asistentesEvento.length}):
               </p>
-              {asistentesEvento.map((a, idx) => (
-                <div key={a.id || idx} className="text-xs font-wrc text-white bg-neutral-900 px-3 py-1.5 rounded">
-                  {idx + 1}. {a.piloto_nombre}
+              {asistentesEvento.length === 0 ? (
+                <p className="text-xs font-wrc text-neutral-400">SIN PILOTOS CONFIRMADOS AÚN.</p>
+              ) : (
+                <div className="space-y-1 max-h-40 overflow-y-auto">
+                  {asistentesEvento.map((a, idx) => (
+                    <div key={a.id || idx} className="text-xs font-wrc text-white bg-neutral-900 px-2.5 py-1.5 rounded">
+                      {idx + 1}. {a.piloto_nombre}
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
             </div>
             <button
               type="button"
-              onClick={handleToggleParticipoCalendario}
               disabled={enviandoParticipacionCalendario}
-              className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black py-2 rounded-lg transition cursor-pointer"
+              onClick={handleToggleParticipoCalendario}
+              className={`w-full font-wrc text-xs font-black py-2 rounded-lg transition cursor-pointer ${
+                usuarioYaParticipaEnDia
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
+              }`}
             >
-              {usuarioYaParticipaEnDia ? 'QUITAR MI PARTICIPACIÓN' : 'CONFIRMAR PARTICIPACIÓN'}
+              {usuarioYaParticipaEnDia ? '✓ PARTICIPANDO (QUITAR)' : 'CONFIRMAR PARTICIPACIÓN'}
             </button>
           </div>
         </div>
@@ -5383,7 +5447,7 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR PILOTO</h3>
+              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR MIEMBRO</h3>
               <button
                 type="button"
                 onClick={() => setMiembroSeleccionadoAdmin(null)}
@@ -5433,7 +5497,7 @@ export default function App() {
                 onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, es_oficial: parseInt(e.target.value, 10) })}
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               >
-                <option value={0}>PILOTO INVITADO</option>
+                <option value={0}>INVITADO / COMUNIDAD</option>
                 <option value={1}>PILOTO OFICIAL</option>
               </select>
             </div>
@@ -5467,10 +5531,22 @@ export default function App() {
           usuario={usuario}
           perfil={perfil}
           onClose={() => setMostrarPerfilModal(false)}
-          onGuardado={() => verificarAdminYPerfil(usuario)}
-          onAbrirCambiarPassword={() => {
-            setMostrarPerfilModal(false);
-            setMostrarCambiarPasswordModal(true);
+          onGuardado={() => {
+            verificarAdminYPerfil(usuario);
+            cargarMiembros();
+          }}
+        />
+      )}
+
+      {mostrarAuthModal && (
+        <AuthModal
+          onClose={() => {
+            setMostrarAuthModal(false);
+            setPestanaPendiente(null);
+          }}
+          onSuccess={(userObj) => {
+            setMostrarAuthModal(false);
+            handleSesionConfirmada(userObj);
           }}
         />
       )}
@@ -5482,19 +5558,6 @@ export default function App() {
         />
       )}
 
-      {mostrarAuthModal && (
-        <AuthModal
-          onClose={() => {
-            setMostrarAuthModal(false);
-            setPestanaPendiente(null);
-            setAvisoSesion('');
-          }}
-          onSuccess={(userObj) => {
-            setMostrarAuthModal(false);
-            handleSesionConfirmada(userObj);
-          }}
-        />
-      )}
     </div>
   );
 }
