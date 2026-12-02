@@ -580,6 +580,7 @@ export default function App() {
   const [campeonatosDisponibles, setCampeonatosDisponibles] = useState([]);
   const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
+  const [menuCampeonatoEventosAbierto, setMenuCampeonatoEventosAbierto] = useState(false);
   const [eventoEditandoModal, setEventoEditandoModal] = useState(null);
   const [formEditarEvento, setFormEditarEvento] = useState({
     titulo: '',
@@ -728,6 +729,7 @@ export default function App() {
   const irAPestana = (idPestana) => {
     setMenuPrincipalAbierto(false);
     setMenuUsuarioAbierto(false);
+    setMenuCampeonatoEventosAbierto(false);
 
     if (PESTANAS_PROTEGIDAS.has(idPestana) && !usuario) {
       const nombreSeccion = NOMBRES_PESTANAS[idPestana] || 'ESTA SECCIÓN';
@@ -2158,6 +2160,10 @@ export default function App() {
   ];
 
   const restoPilotos = hallFama.slice(3);
+  const mitadResto = Math.ceil(restoPilotos.length / 2);
+  const restoPilotosParte1 = restoPilotos.slice(0, mitadResto);
+  const restoPilotosParte2 = restoPilotos.slice(mitadResto);
+
   const inicialUsuario = perfil?.nombre_piloto
     ? perfil.nombre_piloto.charAt(0).toUpperCase()
     : usuario?.email
@@ -2202,6 +2208,13 @@ export default function App() {
     const found = campeonatosDisponibles.find((c) => String(c.id) === String(campeonatoId));
     return found?.nombre || null;
   };
+
+  const etiquetaFiltroCampeonatoActual =
+    filtroCampeonatoEvento === 'TODOS'
+      ? 'CAMPEONATO'
+      : filtroCampeonatoEvento === 'SIN_CAMPEONATO'
+        ? 'EVENTOS SUELTOS'
+        : obtenerNombreCampeonato(filtroCampeonatoEvento) || 'CAMPEONATO';
 
   const abrirVistaResultadoEvento = (ev) => {
     if (!ev) return;
@@ -2251,14 +2264,14 @@ export default function App() {
     return (
       <div
         key={m.id}
-        className={`backdrop-blur-md border rounded-xl p-3 shadow-lg flex items-center justify-between gap-2.5 ${
+        className={`backdrop-blur-md border rounded-lg px-2.5 py-2 shadow-md flex items-center justify-between gap-2 ${
           esOficialTarjeta
-            ? 'bg-neutral-900/70 border-[#38bdf8]/35'
-            : 'bg-neutral-900/50 border-white/10'
+            ? 'bg-neutral-900/75 border-[#38bdf8]/35'
+            : 'bg-neutral-900/55 border-white/10'
         }`}
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-10 h-10 rounded-full bg-neutral-800 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-sm flex-shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-neutral-800 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-xs flex-shrink-0">
             {m.avatar_url ? (
               <img
                 src={m.avatar_url}
@@ -2280,29 +2293,25 @@ export default function App() {
             </span>
           </div>
 
-          <div className="space-y-0.5 overflow-hidden leading-tight">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <h3 className="font-wrc text-sm text-white truncate">{nombrePiloto}</h3>
+          <div className="overflow-hidden leading-tight">
+            <div className="flex items-center gap-1 min-w-0">
+              <h3 className="font-wrc text-xs text-white truncate">{nombrePiloto}</h3>
               {esOficialTarjeta && (
-                <span className="text-[8px] font-wrc bg-[#38bdf8]/20 text-[#38bdf8] border border-[#38bdf8]/40 px-1.5 py-0.5 rounded shrink-0">
+                <span className="text-[7px] font-wrc bg-[#38bdf8]/20 text-[#38bdf8] border border-[#38bdf8]/40 px-1 py-0.2 rounded shrink-0">
                   OFICIAL
                 </span>
               )}
             </div>
-            <p className="text-[10px] font-wrc uppercase truncate">
-              <span className="text-[#38bdf8]">EQUIPO:</span>{' '}
-              <span className={esOficialTarjeta ? 'text-sky-200 font-bold' : 'text-neutral-200'}>
-                {equipoTexto}
-              </span>
+            <p className="text-[9px] font-wrc uppercase truncate text-neutral-300">
+              <span className="text-[#38bdf8]">EQUIPO:</span> {equipoTexto}
             </p>
-            <p className="text-[10px] font-wrc uppercase truncate">
+            <p className="text-[9px] font-wrc uppercase truncate text-white">
               <span className="text-[#38bdf8]">PAÍS:</span>{' '}
-              <span className="text-white">{obtenerBanderaPais(m.nacionalidad || m.pais_origen)}</span>
+              {obtenerBanderaPais(m.nacionalidad || m.pais_origen)}
             </p>
             {provinciaTexto && (
-              <p className="text-[10px] font-wrc uppercase truncate">
-                <span className="text-[#38bdf8]">PROVINCIA:</span>{' '}
-                <span className="text-neutral-200">{provinciaTexto}</span>
+              <p className="text-[9px] font-wrc uppercase truncate text-neutral-300">
+                <span className="text-[#38bdf8]">PROV:</span> {provinciaTexto}
               </p>
             )}
           </div>
@@ -2312,9 +2321,9 @@ export default function App() {
           <button
             type="button"
             onClick={() => abrirModalMiembroAdmin(m)}
-            className="bg-[#38bdf8]/15 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/40 font-wrc text-[10px] font-black px-2.5 py-1.5 rounded-lg transition cursor-pointer shrink-0"
+            className="bg-[#38bdf8]/15 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/40 font-wrc text-[9px] font-black px-2 py-1 rounded transition cursor-pointer shrink-0"
           >
-            VER / EDITAR
+            EDITAR
           </button>
         )}
       </div>
@@ -3652,13 +3661,13 @@ export default function App() {
                 </section>
               );
             })() : (
-              <div className="w-full max-w-6xl mx-auto space-y-3">
+              <div className="w-full max-w-6xl mx-auto space-y-4">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
                   <div>
-                    <h2 className="font-wrc text-lg md:text-xl text-[#38bdf8] tracking-wide">
+                    <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
                       RESULTADOS DE EVENTOS FINALIZADOS
                     </h2>
-                    <p className="text-neutral-300 text-[10px] font-wrc">
+                    <p className="text-neutral-300 text-[11px] font-wrc">
                       SELECCIONÁ UN EVENTO FINALIZADO PARA VER SU CLASIFICACIÓN POR TRAMOS, PODIO, RÉCORDS Y SANCIONES.
                     </p>
                   </div>
@@ -3677,11 +3686,11 @@ export default function App() {
                     <p className="text-[11px] text-neutral-400 normal-case">
                       {esAdminEfectivo
                         ? 'Andá a la pestaña EVENTOS y tocá "FINALIZAR EVENTO" para enviarlo automáticamente acá.'
-                        : 'Cuando finalice un evento oficial, su tarjeta aparecerá aquí con el botón "Ver Resultado".'}
+                        : 'Cuando finalice un evento oficial, su tarjeta aparecerá aquí con el botón "VER RESULTADO".'}
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                     {eventosFinalizados.map((ev) => {
                       const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
                       const datosEvRes = resultadosEventos[String(ev.id)];
@@ -3690,61 +3699,51 @@ export default function App() {
                       return (
                         <div
                           key={ev.id}
-                          className="bg-neutral-900/75 backdrop-blur-md border border-white/15 hover:border-[#38bdf8]/45 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between transition"
+                          className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
                         >
                           <div>
-                            <div className="relative h-24 bg-neutral-950 overflow-hidden">
+                            <div className="relative h-32 bg-neutral-950 overflow-hidden">
                               <img
                                 src={obtenerImagenEvento(ev, imagenesEventosLocales)}
                                 alt={ev.titulo}
-                                className="w-full h-full object-cover opacity-85"
+                                className="w-full h-full object-cover"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/45 to-transparent" />
-                              <div className="absolute top-1.5 left-1.5 flex flex-wrap gap-1">
-                                <span className="bg-emerald-500 text-slate-950 font-wrc text-[8px] font-black px-1.5 py-0.5 rounded">
-                                  FINALIZADO
+                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+                              <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
+                                {renderBanderaRally(extraerPaisEvento(ev))}
+                                <span className="bg-black/80 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
+                                  {nombreCamp
+                                    ? `${nombreCamp}${ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}`
+                                    : 'FINALIZADO'}
                                 </span>
-                                {nombreCamp && (
-                                  <span className="bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[8px] px-1.5 py-0.5 rounded">
-                                    {nombreCamp}{ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}
-                                  </span>
-                                )}
                               </div>
-                              <div className="absolute bottom-1.5 left-2.5 right-2.5">
-                                <h3 className="font-wrc text-sm text-white truncate leading-tight">
-                                  {ev.titulo}
-                                </h3>
-                                <p className="text-[9px] font-wrc text-sky-300">
+                              <div className="absolute bottom-2 left-3 right-3">
+                                <h3 className="font-wrc text-base text-white truncate">{ev.titulo}</h3>
+                                <p className="text-[10px] font-wrc text-sky-300">
                                   {ev.fecha} {ev.horario ? `• ${ev.horario}` : ''}
                                 </p>
                               </div>
                             </div>
 
-                            <div className="p-2.5 space-y-1 text-[9px] font-wrc text-neutral-300">
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="text-[#38bdf8]">PAÍS:</span>
-                                {renderBanderaRally(extraerPaisEvento(ev))}
-                              </div>
+                            <div className="p-3 space-y-1.5">
                               {ev.categorias && (
-                                <p className="truncate">
-                                  <span className="text-[#38bdf8]">CAT:</span> {ev.categorias}
+                                <p className="text-[11px] font-wrc text-neutral-300 truncate">
+                                  CATEGORÍAS: {ev.categorias}
                                 </p>
                               )}
-                              {cantidadPilotosRes > 0 && (
-                                <p className="text-neutral-400">
-                                  <span className="text-emerald-400">{cantidadPilotosRes}</span> PILOTOS
-                                </p>
-                              )}
+                              <p className="text-[10px] font-wrc text-[#38bdf8]">
+                                PILOTOS CLASIFICADOS ({cantidadPilotosRes})
+                              </p>
                             </div>
                           </div>
 
-                          <div className="p-2.5 pt-0">
+                          <div className="p-3 pt-0">
                             <button
                               type="button"
                               onClick={() => abrirVistaResultadoEvento(ev)}
                               className="w-full bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
                             >
-                              Ver Resultado
+                              VER RESULTADO
                             </button>
                           </div>
                         </div>
@@ -3782,6 +3781,76 @@ export default function App() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {campeonatosDisponibles.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setMenuCampeonatoEventosAbierto(!menuCampeonatoEventosAbierto)}
+                      className={`px-3.5 py-1.5 rounded-full font-wrc text-xs transition cursor-pointer flex items-center gap-1.5 border ${
+                        filtroCampeonatoEvento !== 'TODOS'
+                          ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8] font-black'
+                          : 'bg-neutral-900/70 text-white border-white/20 hover:border-[#38bdf8]/60'
+                      }`}
+                    >
+                      <span>{etiquetaFiltroCampeonatoActual}</span>
+                      <span>▾</span>
+                    </button>
+
+                    {menuCampeonatoEventosAbierto && (
+                      <div className="absolute right-0 mt-1.5 min-w-[210px] rounded-xl bg-neutral-950 border border-[#38bdf8]/45 shadow-2xl py-1.5 z-40">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFiltroCampeonatoEvento('TODOS');
+                            setMenuCampeonatoEventosAbierto(false);
+                          }}
+                          className={`w-full text-left px-3.5 py-2 font-wrc text-[11px] transition cursor-pointer flex items-center justify-between ${
+                            filtroCampeonatoEvento === 'TODOS'
+                              ? 'bg-[#38bdf8]/20 text-[#38bdf8] font-black'
+                              : 'text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <span>TODOS LOS CAMPEONATOS</span>
+                          {filtroCampeonatoEvento === 'TODOS' && <span>✓</span>}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFiltroCampeonatoEvento('SIN_CAMPEONATO');
+                            setMenuCampeonatoEventosAbierto(false);
+                          }}
+                          className={`w-full text-left px-3.5 py-2 font-wrc text-[11px] transition cursor-pointer flex items-center justify-between ${
+                            filtroCampeonatoEvento === 'SIN_CAMPEONATO'
+                              ? 'bg-[#38bdf8]/20 text-[#38bdf8] font-black'
+                              : 'text-white hover:bg-white/10'
+                          }`}
+                        >
+                          <span>EVENTOS SUELTOS</span>
+                          {filtroCampeonatoEvento === 'SIN_CAMPEONATO' && <span>✓</span>}
+                        </button>
+                        {campeonatosDisponibles.map((camp) => (
+                          <button
+                            key={camp.id}
+                            type="button"
+                            onClick={() => {
+                              setFiltroCampeonatoEvento(String(camp.id));
+                              setMenuCampeonatoEventosAbierto(false);
+                            }}
+                            className={`w-full text-left px-3.5 py-2 font-wrc text-[11px] transition cursor-pointer flex items-center justify-between ${
+                              String(filtroCampeonatoEvento) === String(camp.id)
+                                ? 'bg-[#38bdf8]/20 text-[#38bdf8] font-black'
+                                : 'text-white hover:bg-white/10'
+                            }`}
+                          >
+                            <span>{camp.nombre}</span>
+                            {String(filtroCampeonatoEvento) === String(camp.id) && <span>✓</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setSubVistaEventos('activos')}
@@ -3806,48 +3875,6 @@ export default function App() {
                 </button>
               </div>
             </div>
-
-            {campeonatosDisponibles.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 bg-neutral-900/50 border border-white/10 rounded-xl p-2.5">
-                <span className="font-wrc text-[11px] text-neutral-400 px-1">CAMPEONATO:</span>
-                <button
-                  type="button"
-                  onClick={() => setFiltroCampeonatoEvento('TODOS')}
-                  className={`px-3 py-1 rounded-lg font-wrc text-[11px] transition cursor-pointer ${
-                    filtroCampeonatoEvento === 'TODOS'
-                      ? 'bg-[#38bdf8] text-slate-950 font-black'
-                      : 'bg-neutral-950/70 text-neutral-200 border border-white/15 hover:text-white'
-                  }`}
-                >
-                  TODOS
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFiltroCampeonatoEvento('SIN_CAMPEONATO')}
-                  className={`px-3 py-1 rounded-lg font-wrc text-[11px] transition cursor-pointer ${
-                    filtroCampeonatoEvento === 'SIN_CAMPEONATO'
-                      ? 'bg-[#38bdf8] text-slate-950 font-black'
-                      : 'bg-neutral-950/70 text-neutral-200 border border-white/15 hover:text-white'
-                  }`}
-                >
-                  EVENTOS SUELTOS
-                </button>
-                {campeonatosDisponibles.map((camp) => (
-                  <button
-                    key={camp.id}
-                    type="button"
-                    onClick={() => setFiltroCampeonatoEvento(String(camp.id))}
-                    className={`px-3 py-1 rounded-lg font-wrc text-[11px] transition cursor-pointer ${
-                      String(filtroCampeonatoEvento) === String(camp.id)
-                        ? 'bg-[#38bdf8] text-slate-950 font-black'
-                        : 'bg-neutral-950/70 text-neutral-200 border border-white/15 hover:text-white'
-                    }`}
-                  >
-                    {camp.nombre}
-                  </button>
-                ))}
-              </div>
-            )}
 
             {esAdminEfectivo && (
               <form
@@ -3947,7 +3974,7 @@ export default function App() {
               </form>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               {eventosFiltrados.map((ev) => {
                 const cantidadInscriptos = inscripciones.filter(
                   (ins) => String(ins.evento_id) === String(ev.id)
@@ -3960,20 +3987,20 @@ export default function App() {
                 return (
                   <div
                     key={ev.id}
-                    className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-xl flex flex-col justify-between"
+                    className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
                   >
                     <div>
-                      <div className="relative h-36 bg-neutral-950 overflow-hidden">
+                      <div className="relative h-32 bg-neutral-950 overflow-hidden">
                         <img
                           src={obtenerImagenEvento(ev, imagenesEventosLocales)}
                           alt={ev.titulo}
                           className="w-full h-full object-cover"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
-                        <div className="absolute top-2 left-2 flex flex-wrap gap-1">
+                        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+                        <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
                           {renderBanderaRally(extraerPaisEvento(ev))}
                           {nombreCamp && (
-                            <span className="bg-black/85 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] px-2 py-0.5 rounded">
+                            <span className="bg-black/80 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
                               {nombreCamp}{ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}
                             </span>
                           )}
@@ -3991,27 +4018,19 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="p-3 space-y-1 text-[11px] font-wrc text-neutral-200">
+                      <div className="p-3 space-y-1.5">
                         {ev.categorias && (
-                          <p className="truncate">
-                            <span className="text-[#38bdf8]">CATEGORÍAS:</span> {ev.categorias}
+                          <p className="text-[11px] font-wrc text-neutral-300 truncate">
+                            {ev.categorias}{ev.modelos_autos ? ` • ${ev.modelos_autos}` : ''}
                           </p>
                         )}
-                        {ev.modelos_autos && (
-                          <p className="truncate">
-                            <span className="text-[#38bdf8]">AUTOS:</span> {ev.modelos_autos}
-                          </p>
-                        )}
-                        <p>
-                          <span className="text-[#38bdf8]">INSCRIPTOS:</span>{' '}
-                          <button
-                            type="button"
-                            onClick={() => setEventoListaModal(ev)}
-                            className="text-white underline hover:text-[#38bdf8] cursor-pointer"
-                          >
-                            {cantidadInscriptos} PILOTOS
-                          </button>
-                        </p>
+                        <button
+                          type="button"
+                          onClick={() => setEventoListaModal(ev)}
+                          className="text-[10px] font-wrc text-[#38bdf8] hover:underline cursor-pointer"
+                        >
+                          VER PILOTOS ANOTADOS ({cantidadInscriptos})
+                        </button>
                       </div>
                     </div>
 
@@ -4045,9 +4064,9 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => handleFinalizarEvento(ev)}
-                              className="bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/50 font-wrc text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                              className="bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/50 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
                             >
-                              FINALIZAR EVENTO
+                              FINALIZAR
                             </button>
                           )}
                           <button
@@ -4062,7 +4081,7 @@ export default function App() {
                             onClick={() => handleToggleArchivarEvento(ev)}
                             className="bg-neutral-800 hover:bg-neutral-700 text-amber-300 border border-white/15 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
                           >
-                            {estaArchivado ? 'DESARCHIVAR' : 'ARCHIVAR'}
+                            {estaArchivado ? 'ACTIVAR' : 'ARCHIVAR'}
                           </button>
                           <button
                             type="button"
@@ -4098,13 +4117,37 @@ export default function App() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
-                  CALENDARIO DE COMPETENCIA
+                  {subVistaCalendario === 'mensual' ? 'CALENDARIO DE CARRERAS' : 'CALENDARIO DE COMPETENCIA'}
                 </h2>
                 <p className="text-neutral-300 text-[11px] font-wrc">
-                  FECHAS OFICIALES Y CRONOGRAMA MENSUAL DEL EQUIPO
+                  {subVistaCalendario === 'mensual'
+                    ? 'NAVEGÁ POR LOS MESES DEL 2027 EN ADELANTE Y CONFIRMÁ TU PARTICIPACIÓN.'
+                    : 'FECHAS OFICIALES Y CRONOGRAMA MENSUAL DEL EQUIPO'}
                 </p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {subVistaCalendario === 'mensual' && (
+                  <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-black/60 border border-white/20">
+                    <button
+                      type="button"
+                      onClick={() => cambiarMes(-1)}
+                      className="text-[#38bdf8] hover:text-white font-wrc text-[11px] cursor-pointer"
+                    >
+                      ◄ ANTERIOR
+                    </button>
+                    <span className="font-wrc text-xs text-white px-2">
+                      {nombresMeses[fechaActualCalendario.getMonth()]} {fechaActualCalendario.getFullYear()}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => cambiarMes(1)}
+                      className="text-[#38bdf8] hover:text-white font-wrc text-[11px] cursor-pointer"
+                    >
+                      SIGUIENTE ►
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setSubVistaCalendario('oficial')}
@@ -4207,7 +4250,7 @@ export default function App() {
                   </form>
                 )}
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   {carrerasOficiales.map((carrera) => {
                     const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
                     const horarioInfo = convertirHorarioDesdeArgentina(carrera.fecha, carrera.horario);
@@ -4252,7 +4295,7 @@ export default function App() {
 
                           <div className="p-3 space-y-1.5">
                             {descripcionLimpia && (
-                              <p className="text-[11px] text-neutral-300 normal-case line-clamp-2">
+                              <p className="text-[11px] font-wrc text-neutral-300 truncate">
                                 {descripcionLimpia}
                               </p>
                             )}
@@ -4304,25 +4347,25 @@ export default function App() {
                 </div>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="max-w-3xl mx-auto space-y-3">
                 {esAdminEfectivo && (
                   <form
                     onSubmit={handleCrearCalendario}
-                    className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 grid grid-cols-1 sm:grid-cols-4 gap-2"
+                    className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-2"
                   >
                     <input
                       type="text"
                       placeholder="EVENTO / ACTIVIDAD"
                       value={nuevoCalendario.titulo}
                       onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, titulo: e.target.value })}
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       required
                     />
                     <input
                       type="date"
                       value={nuevoCalendario.fecha}
                       onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, fecha: e.target.value })}
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       required
                     />
                     <input
@@ -4330,39 +4373,19 @@ export default function App() {
                       placeholder="DETALLE / NOTA"
                       value={nuevoCalendario.descripcion}
                       onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, descripcion: e.target.value })}
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     />
                     <button
                       type="submit"
-                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-1.5 rounded-lg transition cursor-pointer"
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
                     >
                       AGREGAR AL MES
                     </button>
                   </form>
                 )}
 
-                <div className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl p-4 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <button
-                      type="button"
-                      onClick={() => cambiarMes(-1)}
-                      className="bg-neutral-800 hover:bg-neutral-700 text-white font-wrc text-xs px-3 py-1.5 rounded-lg cursor-pointer"
-                    >
-                      ← ANTERIOR
-                    </button>
-                    <h3 className="font-wrc text-base md:text-lg text-[#38bdf8]">
-                      {nombresMeses[fechaActualCalendario.getMonth()]} {fechaActualCalendario.getFullYear()}
-                    </h3>
-                    <button
-                      type="button"
-                      onClick={() => cambiarMes(1)}
-                      className="bg-neutral-800 hover:bg-neutral-700 text-white font-wrc text-xs px-3 py-1.5 rounded-lg cursor-pointer"
-                    >
-                      SIGUIENTE →
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-1.5 text-center font-wrc text-[10px] text-neutral-400">
+                <div className="bg-[#070b12]/80 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 shadow-2xl space-y-2">
+                  <div className="grid grid-cols-7 gap-1.5 text-center font-wrc text-[10px] text-[#38bdf8]">
                     {['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'].map((d) => (
                       <div key={d} className="py-1">{d}</div>
                     ))}
@@ -4371,7 +4394,7 @@ export default function App() {
                   <div className="grid grid-cols-7 gap-1.5">
                     {obtenerDiasDelMes().map((celda, idx) => {
                       if (!celda) {
-                        return <div key={`empty-${idx}`} className="min-h-[76px] rounded-lg bg-black/20" />;
+                        return <div key={`empty-${idx}`} className="h-14 sm:h-16 rounded-lg bg-black/25" />;
                       }
                       const tieneEvento = celda.eventos && celda.eventos.length > 0;
                       return (
@@ -4384,14 +4407,16 @@ export default function App() {
                               cargarAsistentesCalendario(evDia.id);
                             }
                           }}
-                          className={`min-h-[76px] rounded-lg p-1.5 border flex flex-col justify-between transition ${
+                          className={`h-14 sm:h-16 rounded-lg p-1.5 border flex flex-col justify-between transition ${
                             tieneEvento
-                              ? 'bg-[#38bdf8]/15 border-[#38bdf8]/50 cursor-pointer hover:bg-[#38bdf8]/25'
-                              : 'bg-neutral-950/60 border-white/10'
+                              ? 'bg-[#38bdf8]/15 border-[#38bdf8] cursor-pointer hover:bg-[#38bdf8]/25 shadow-[0_0_12px_rgba(56,189,248,0.2)]'
+                              : 'bg-black/45 border-white/10'
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className="font-mono text-[11px] font-bold text-white">{celda.dia}</span>
+                            <span className={`font-wrc text-[11px] ${tieneEvento ? 'text-[#38bdf8]' : 'text-neutral-300'}`}>
+                              {celda.dia}
+                            </span>
                             {esAdminEfectivo && tieneEvento && (
                               <button
                                 type="button"
@@ -4399,17 +4424,17 @@ export default function App() {
                                   e.stopPropagation();
                                   handleEliminarCalendario(celda.eventos[0].id);
                                 }}
-                                className="text-red-400 hover:text-red-200 text-[10px] cursor-pointer"
+                                className="text-red-400 hover:text-red-200 text-[9px] cursor-pointer"
                               >
                                 ✕
                               </button>
                             )}
                           </div>
-                          <div className="space-y-0.5">
+                          <div className="space-y-0.5 overflow-hidden">
                             {celda.eventos.map((item) => (
                               <div
                                 key={item.id}
-                                className="bg-black/80 text-[#38bdf8] font-wrc text-[9px] px-1.5 py-0.5 rounded truncate"
+                                className="bg-[#38bdf8]/20 border border-[#38bdf8]/40 text-white font-wrc text-[8px] px-1 py-0.5 rounded truncate"
                               >
                                 {item.titulo}
                               </div>
@@ -4426,44 +4451,56 @@ export default function App() {
         )}
 
         {pestanaActiva === 'fama' && (
-          <div className="space-y-6 w-full max-w-6xl mx-auto">
+          <div className="space-y-4 w-full max-w-6xl mx-auto">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
-                  SALÓN DE LA FAMA
+                  SALÓN DE LA FAMA - PODIO DE CAMPEONES
                 </h2>
                 <p className="text-neutral-300 text-[11px] font-wrc">
-                  CAMPEONES Y PILOTOS HISTÓRICOS • TOTAL DEL EQUIPO: {totalCampeonatosEquipo} TÍTULOS
+                  LOS PILOTOS CON MÁS TÍTULOS OFICIALES EN LA HISTORIA DE ESPÍNDOLA COMPETICIÓN
                 </p>
               </div>
-              {hallFama.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={Boolean(descargandoFamaFormato)}
-                    onClick={() => handleDescargarSalonFamaPng('16:9')}
-                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer shadow-md"
-                  >
-                    {descargandoFamaFormato === '16:9' ? 'GENERANDO 16:9...' : 'DESCARGAR 16:9 PNG 🖼️'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={Boolean(descargandoFamaFormato)}
-                    onClick={() => handleDescargarSalonFamaPng('9:16')}
-                    className="bg-neutral-900/90 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/50 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer shadow-md"
-                  >
-                    {descargandoFamaFormato === '9:16' ? 'GENERANDO 9:16...' : 'DESCARGAR 9:16 PNG 📱'}
-                  </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="bg-[#071320]/90 border border-[#38bdf8]/45 rounded-xl px-3.5 py-1.5 text-center shadow-lg">
+                  <span className="block font-wrc text-[9px] text-neutral-300 tracking-wider">
+                    CAMPEONATOS EN TOTAL
+                  </span>
+                  <span className="font-wrc text-sm md:text-base text-[#38bdf8] font-black">
+                    {totalCampeonatosEquipo} TÍTULOS 🏆
+                  </span>
                 </div>
-              )}
+
+                {hallFama.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={Boolean(descargandoFamaFormato)}
+                      onClick={() => handleDescargarSalonFamaPng('16:9')}
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black px-3 py-2 rounded-xl transition cursor-pointer shadow-md"
+                    >
+                      {descargandoFamaFormato === '16:9' ? 'GENERANDO...' : '16:9 PNG 🖼️'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={Boolean(descargandoFamaFormato)}
+                      onClick={() => handleDescargarSalonFamaPng('9:16')}
+                      className="bg-neutral-900/90 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/50 font-wrc text-[11px] font-black px-3 py-2 rounded-xl transition cursor-pointer shadow-md"
+                    >
+                      {descargandoFamaFormato === '9:16' ? 'GENERANDO...' : '9:16 PNG 📱'}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
 
             {esAdminEfectivo && (
               <form
                 onSubmit={handleGuardarPilotoFama}
-                className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 space-y-2.5"
+                className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 space-y-2"
               >
-                <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8]">
+                <h3 className="font-wrc text-xs text-[#38bdf8]">
                   {editandoId !== null ? 'EDITAR PILOTO DEL SALÓN DE LA FAMA' : '+ AGREGAR PILOTO AL SALÓN DE LA FAMA'}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
@@ -4472,13 +4509,13 @@ export default function App() {
                     placeholder="NOMBRE DEL PILOTO"
                     value={nuevoPilotoFama.nombre}
                     onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nombre: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     required
                   />
                   <select
                     value={nuevoPilotoFama.nacionalidad}
                     onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nacionalidad: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   >
                     {PAISES_RALLY_OPCIONES.map((p) => (
                       <option key={p.codigo} value={p.nombre}>
@@ -4492,7 +4529,7 @@ export default function App() {
                     placeholder="CANTIDAD DE CAMPEONATOS"
                     value={nuevoPilotoFama.campeonatos}
                     onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, campeonatos: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     required
                   />
                 </div>
@@ -4507,7 +4544,7 @@ export default function App() {
                   <div className="flex gap-2">
                     <button
                       type="submit"
-                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer"
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-1.5 rounded-lg transition cursor-pointer"
                     >
                       {editandoId !== null ? 'GUARDAR CAMBIOS' : 'AGREGAR'}
                     </button>
@@ -4518,7 +4555,7 @@ export default function App() {
                           setEditandoId(null);
                           setNuevoPilotoFama({ nombre: '', nacionalidad: 'ARGENTINA', campeonatos: '', foto: '' });
                         }}
-                        className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-3 py-2 rounded-lg cursor-pointer"
+                        className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-3 py-1.5 rounded-lg cursor-pointer"
                       >
                         CANCELAR
                       </button>
@@ -4529,7 +4566,7 @@ export default function App() {
             )}
 
             {hallFama.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5 items-end pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end pt-3">
                 {[1, 0, 2].map((podioIdx) => {
                   const pil = hallFama[podioIdx];
                   if (!pil) return <div key={`vacio-${podioIdx}`} />;
@@ -4540,14 +4577,14 @@ export default function App() {
                   return (
                     <div
                       key={pil.id || podioIdx}
-                      className={`relative backdrop-blur-md border rounded-2xl px-5 pt-7 pb-5 text-center flex flex-col items-center justify-between shadow-2xl transition ${
+                      className={`relative backdrop-blur-md border rounded-2xl px-4 pt-5 pb-3.5 text-center flex flex-col items-center justify-between shadow-xl transition ${
                         esPrimero
-                          ? 'bg-gradient-to-b from-[#071828]/95 via-[#070b12]/95 to-[#06080d]/95 border-[#38bdf8] shadow-[0_0_30px_rgba(56,189,248,0.22)] md:-translate-y-2'
-                          : 'bg-gradient-to-b from-[#08101a]/90 via-[#070a10]/90 to-[#06080d]/95 border-white/15'
+                          ? 'bg-gradient-to-b from-[#071828]/90 via-[#070b12]/90 to-[#06080d]/95 border-[#38bdf8] shadow-[0_0_25px_rgba(56,189,248,0.22)] md:-translate-y-1.5'
+                          : 'bg-gradient-to-b from-[#08101a]/85 via-[#070a10]/85 to-[#06080d]/90 border-white/20'
                       }`}
                     >
                       <div
-                        className={`absolute -top-3.5 left-1/2 -translate-x-1/2 px-3.5 py-1 rounded-full font-wrc text-[11px] font-black tracking-wider shadow-lg flex items-center gap-1.5 whitespace-nowrap ${
+                        className={`absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full font-wrc text-[10px] font-black tracking-wider shadow flex items-center gap-1 whitespace-nowrap ${
                           esPrimero
                             ? 'bg-[#38bdf8] text-slate-950'
                             : podioIdx === 1
@@ -4559,10 +4596,10 @@ export default function App() {
                       </div>
 
                       <div
-                        className={`rounded-full overflow-hidden bg-neutral-950 flex items-center justify-center mb-3 ${
+                        className={`rounded-full overflow-hidden bg-neutral-950 flex items-center justify-center mb-2 ${
                           esPrimero
-                            ? 'w-24 h-24 border-2 border-[#38bdf8] shadow-[0_0_20px_rgba(56,189,248,0.35)]'
-                            : 'w-20 h-20 border-2 border-white/25'
+                            ? 'w-16 h-16 border-2 border-[#38bdf8] shadow-[0_0_16px_rgba(56,189,248,0.35)]'
+                            : 'w-14 h-14 border-2 border-white/25'
                         }`}
                       >
                         <img
@@ -4574,46 +4611,46 @@ export default function App() {
 
                       <h3
                         className={`font-wrc tracking-wide leading-tight ${
-                          esPrimero ? 'text-2xl text-[#38bdf8]' : 'text-xl text-white'
+                          esPrimero ? 'text-lg md:text-xl text-[#38bdf8]' : 'text-base md:text-lg text-white'
                         }`}
                       >
                         {pil.nombre}
                       </h3>
 
-                      <div className="mt-1 mb-3 flex items-center justify-center gap-1.5 font-wrc text-[11px] text-neutral-300">
+                      <div className="mt-0.5 mb-2 flex items-center justify-center gap-1.5 font-wrc text-[10px] text-neutral-300">
                         <span>{ubicacion.texto}</span>
                         <img
                           src={`https://flagcdn.com/w40/${isoPais}.png`}
                           alt={ubicacion.pais}
-                          className="w-4 h-3 object-cover rounded-[2px] border border-white/20"
+                          className="w-3.5 h-2.5 object-cover rounded-[1px] border border-white/20"
                         />
                       </div>
 
                       <div
-                        className={`px-4 py-1.5 rounded-lg border font-wrc text-xs tracking-wider inline-flex items-center gap-1.5 ${
+                        className={`px-3.5 py-1 rounded-lg border font-wrc text-[11px] tracking-wider inline-flex items-center gap-1.5 ${
                           esPrimero
                             ? 'bg-black/75 border-[#38bdf8]/50 text-white'
                             : 'bg-black/65 border-white/15 text-neutral-200'
                         }`}
                       >
                         <span>{esPrimero ? 'TÍTULOS ABSOLUTOS:' : 'TÍTULOS:'}</span>
-                        <span className="text-[#38bdf8] font-black text-sm">{pil.campeonatos || 0}</span>
+                        <span className="text-[#38bdf8] font-black text-xs">{pil.campeonatos || 0}</span>
                         <span>🏆</span>
                       </div>
 
                       {esAdminEfectivo && (
-                        <div className="flex justify-center gap-2 pt-3 mt-2 border-t border-white/10 w-full">
+                        <div className="flex justify-center gap-1.5 pt-2 mt-2 border-t border-white/10 w-full">
                           <button
                             type="button"
                             onClick={() => handleEditarPilotoFama(pil)}
-                            className="bg-neutral-800 hover:bg-neutral-700 text-sky-300 font-wrc text-[10px] px-2.5 py-1 rounded cursor-pointer"
+                            className="bg-neutral-800 hover:bg-neutral-700 text-sky-300 font-wrc text-[9px] px-2 py-0.5 rounded cursor-pointer"
                           >
                             EDITAR
                           </button>
                           <button
                             type="button"
                             onClick={() => handleEliminarPilotoFama(pil.id)}
-                            className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[10px] px-2.5 py-1 rounded cursor-pointer"
+                            className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[9px] px-2 py-0.5 rounded cursor-pointer"
                           >
                             BORRAR
                           </button>
@@ -4626,86 +4663,99 @@ export default function App() {
             )}
 
             {restoPilotos.length > 0 && (
-              <div className="rounded-2xl border border-white/15 bg-[#070b12]/90 backdrop-blur-md overflow-hidden shadow-2xl">
-                <div className="px-5 py-3 bg-white/[0.03] border-b border-white/10 flex items-center justify-between">
-                  <span className="font-wrc text-xs md:text-sm text-[#38bdf8] tracking-wider">
-                    RANKING COMPLETO DEL SALÓN DE LA FAMA
-                  </span>
-                  <span className="font-wrc text-[11px] text-neutral-400">
-                    {hallFama.length} PILOTOS
-                  </span>
-                </div>
-
-                <div className="divide-y divide-white/[0.07]">
-                  {restoPilotos.map((pil, idx) => {
-                    const ubicacion = obtenerUbicacionFama(pil);
-                    const isoPais = resolverCodigoIsoPais(ubicacion.pais);
-
-                    return (
-                      <div
-                        key={pil.id || idx}
-                        className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.03] transition"
-                      >
-                        <div className="flex items-center gap-3.5 min-w-0">
-                          <span className="font-wrc text-sm text-[#38bdf8] w-8 shrink-0">
-                            #{idx + 4}
-                          </span>
-                          <img
-                            src={obtenerFotoFama(pil)}
-                            alt={pil.nombre}
-                            className="w-10 h-10 rounded-full object-cover border border-white/20 bg-neutral-950 shrink-0"
-                          />
-                          <div className="min-w-0 leading-tight">
-                            <h4 className="font-wrc text-sm md:text-base text-white truncate">
-                              {pil.nombre}
-                            </h4>
-                            <div className="flex items-center gap-1.5 text-[10px] font-wrc text-neutral-400 mt-0.5">
-                              <span className="truncate">{ubicacion.texto}</span>
-                              <img
-                                src={`https://flagcdn.com/w40/${isoPais}.png`}
-                                alt={ubicacion.pais}
-                                className="w-3.5 h-2.5 object-cover rounded-[1px] border border-white/20 shrink-0"
-                              />
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0">
-                          <div className="font-wrc text-xs md:text-sm text-[#38bdf8] flex items-center gap-1.5">
-                            <span>{pil.campeonatos || 0} TÍTULOS</span>
-                            <span>🏆</span>
-                          </div>
-
-                          {esAdminEfectivo && (
-                            <div className="flex gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => handleEditarPilotoFama(pil)}
-                                className="bg-neutral-800 hover:bg-neutral-700 text-sky-300 font-wrc text-[10px] px-2.5 py-1 rounded cursor-pointer"
-                              >
-                                EDITAR
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleEliminarPilotoFama(pil.id)}
-                                className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[10px] px-2 py-1 rounded cursor-pointer"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          )}
-                        </div>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+                {[
+                  { titulo: 'RANKING COMPLETO • PARTE 1', lista: restoPilotosParte1, offset: 4 },
+                  { titulo: 'RANKING COMPLETO • PARTE 2', lista: restoPilotosParte2, offset: 4 + restoPilotosParte1.length }
+                ]
+                  .filter((col) => col.lista.length > 0)
+                  .map((col) => (
+                    <div
+                      key={col.titulo}
+                      className="rounded-xl border border-white/15 bg-[#070b12]/85 backdrop-blur-md overflow-hidden shadow-xl"
+                    >
+                      <div className="px-4 py-2 bg-white/[0.03] border-b border-white/10 flex items-center justify-between">
+                        <span className="font-wrc text-[11px] text-[#38bdf8] tracking-wider">
+                          {col.titulo}
+                        </span>
+                        <span className="font-wrc text-[10px] text-neutral-400">
+                          {hallFama.length} PILOTOS
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="divide-y divide-white/[0.07]">
+                        {col.lista.map((pil, idx) => {
+                          const ubicacion = obtenerUbicacionFama(pil);
+                          const isoPais = resolverCodigoIsoPais(ubicacion.pais);
+                          const puestoNumero = col.offset + idx;
+
+                          return (
+                            <div
+                              key={pil.id || puestoNumero}
+                              className="px-4 py-2 flex items-center justify-between gap-2.5 hover:bg-white/[0.03] transition"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="font-wrc text-xs text-[#38bdf8] w-6 shrink-0">
+                                  #{puestoNumero}
+                                </span>
+                                <img
+                                  src={obtenerFotoFama(pil)}
+                                  alt={pil.nombre}
+                                  className="w-8 h-8 rounded-full object-cover border border-white/20 bg-neutral-950 shrink-0"
+                                />
+                                <div className="min-w-0 leading-tight">
+                                  <h4 className="font-wrc text-xs md:text-sm text-white truncate">
+                                    {pil.nombre}
+                                  </h4>
+                                  <div className="flex items-center gap-1 text-[9px] font-wrc text-neutral-400">
+                                    <span className="truncate">{ubicacion.texto}</span>
+                                    <img
+                                      src={`https://flagcdn.com/w40/${isoPais}.png`}
+                                      alt={ubicacion.pais}
+                                      className="w-3 h-2 object-cover rounded-[1px] border border-white/20 shrink-0"
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-2 shrink-0">
+                                <div className="font-wrc text-[11px] text-[#38bdf8] flex items-center gap-1">
+                                  <span>{pil.campeonatos || 0} TÍTULOS</span>
+                                  <span>🏆</span>
+                                </div>
+
+                                {esAdminEfectivo && (
+                                  <div className="flex gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditarPilotoFama(pil)}
+                                      className="bg-neutral-800 hover:bg-neutral-700 text-sky-300 font-wrc text-[9px] px-2 py-0.5 rounded cursor-pointer"
+                                    >
+                                      EDITAR
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEliminarPilotoFama(pil.id)}
+                                      className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
+                                    >
+                                      ✕
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
               </div>
             )}
           </div>
         )}
 
         {pestanaActiva === 'miembros' && (
-          <div className="space-y-5 w-full max-w-6xl mx-auto">
+          <div className="space-y-4 w-full max-w-6xl mx-auto">
             <div>
               <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
                 MIEMBROS DEL EQUIPO Y PILOTOS
@@ -4715,20 +4765,20 @@ export default function App() {
               </p>
             </div>
 
-            <div className="space-y-2.5">
-              <h3 className="font-wrc text-sm text-[#38bdf8]">
+            <div className="space-y-2">
+              <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8]">
                 PILOTOS OFICIALES ({pilotosOficiales.length})
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                 {pilotosOficiales.map((m) => renderTarjetaMiembro(m, true))}
               </div>
             </div>
 
-            <div className="space-y-2.5">
-              <h3 className="font-wrc text-sm text-neutral-300">
+            <div className="space-y-2">
+              <h3 className="font-wrc text-xs md:text-sm text-neutral-300">
                 PILOTOS INVITADOS / COMUNIDAD ({pilotosInvitados.length})
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
                 {pilotosInvitados.map((m) => renderTarjetaMiembro(m, false))}
               </div>
             </div>
@@ -5442,22 +5492,6 @@ export default function App() {
               <p className="text-xs text-neutral-300 normal-case">{diaSeleccionadoModal.descripcion}</p>
             )}
 
-            <div className="space-y-1">
-              <p className="font-wrc text-[10px] text-[#38bdf8]">
-                ASISTENTES CONFIRMADOS ({asistentesEvento.length})
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {asistentesEvento.map((a, idx) => (
-                  <span
-                    key={a.id || idx}
-                    className="bg-neutral-900 border border-white/15 px-2.5 py-1 rounded-full font-wrc text-[10px] text-white"
-                  >
-                    {a.piloto_nombre}
-                  </span>
-                ))}
-              </div>
-            </div>
-
             <button
               type="button"
               disabled={enviandoParticipacionCalendario}
@@ -5468,8 +5502,19 @@ export default function App() {
                   : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
               }`}
             >
-              {usuarioYaParticipaEnDia ? '✓ ASISTENCIA CONFIRMADA' : 'CONFIRMAR ASISTENCIA'}
+              {usuarioYaParticipaEnDia ? '✓ PARTICIPANDO' : 'CONFIRMAR PARTICIPACIÓN'}
             </button>
+
+            <div className="pt-2 border-t border-white/10 space-y-1">
+              <p className="font-wrc text-[10px] text-[#38bdf8]">
+                ASISTENTES ({asistentesEvento.length})
+              </p>
+              {asistentesEvento.map((a, idx) => (
+                <p key={a.id || idx} className="font-wrc text-xs text-white">
+                  • {a.piloto_nombre}
+                </p>
+              ))}
+            </div>
           </div>
         </div>
       )}
@@ -5481,11 +5526,11 @@ export default function App() {
         >
           <form
             onSubmit={handleGuardarMiembroAdmin}
-            className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-xl w-full p-5 space-y-3 shadow-2xl"
+            className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR PILOTO / MIEMBRO</h3>
+              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR MIEMBRO</h3>
               <button
                 type="button"
                 onClick={() => setMiembroSeleccionadoAdmin(null)}
@@ -5504,11 +5549,11 @@ export default function App() {
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
-                type="email"
-                placeholder="EMAIL"
-                value={formMiembroAdmin.email}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, email: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white normal-case"
+                type="text"
+                placeholder="EQUIPO"
+                value={formMiembroAdmin.equipo}
+                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, equipo: e.target.value })}
+                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
@@ -5524,13 +5569,6 @@ export default function App() {
                 onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, provincia: e.target.value })}
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
-              <input
-                type="text"
-                placeholder="EQUIPO"
-                value={formMiembroAdmin.equipo}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, equipo: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
               <select
                 value={formMiembroAdmin.es_oficial}
                 onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, es_oficial: Number(e.target.value) })}
@@ -5539,6 +5577,13 @@ export default function App() {
                 <option value={1}>PILOTO OFICIAL</option>
                 <option value={0}>PILOTO INVITADO</option>
               </select>
+              <input
+                type="text"
+                placeholder="STEAM ID"
+                value={formMiembroAdmin.steam_id}
+                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, steam_id: e.target.value })}
+                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+              />
             </div>
 
             <SubirImagen
@@ -5560,7 +5605,7 @@ export default function App() {
                 disabled={guardandoMiembroAdmin}
                 className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer"
               >
-                {guardandoMiembroAdmin ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
+                {guardandoMiembroAdmin ? 'GUARDANDO...' : 'GUARDAR'}
               </button>
             </div>
           </form>
@@ -5572,10 +5617,9 @@ export default function App() {
           usuario={usuario}
           perfilActual={perfil}
           onClose={() => setMostrarPerfilModal(false)}
-          onPerfilActualizado={(nuevoPerfil) => setPerfil(nuevoPerfil)}
-          onAbrirCambiarPassword={() => {
-            setMostrarPerfilModal(false);
-            setMostrarCambiarPasswordModal(true);
+          onPerfilActualizado={() => {
+            verificarAdminYPerfil(usuario);
+            cargarMiembros();
           }}
         />
       )}
@@ -5586,10 +5630,7 @@ export default function App() {
             setMostrarAuthModal(false);
             setPestanaPendiente(null);
           }}
-          onSuccess={(userObj) => {
-            setMostrarAuthModal(false);
-            handleSesionConfirmada(userObj);
-          }}
+          onSesionIniciada={handleSesionConfirmada}
         />
       )}
 
@@ -5599,6 +5640,7 @@ export default function App() {
           onClose={() => setMostrarCambiarPasswordModal(false)}
         />
       )}
+
     </div>
   );
 }
