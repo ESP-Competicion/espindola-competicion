@@ -1,530 +1,339 @@
-import { useState, useEffect } from 'react';
-import { api, db } from './api';
-import PerfilModal from './PerfilModal';
+import { useEffect, useRef, useState } from 'react';
+import {
+  api,
+  obtenerSesionLocal,
+  guardarSesionLocal,
+  limpiarSesionLocal
+} from './api';
 import AuthModal from './AuthModal';
+import PerfilModal from './PerfilModal';
 import CambiarPasswordModal from './CambiarPasswordModal';
-import LiveTiming from './LiveTiming';
-import Campeonatos from './Campeonatos';
 import SubirImagen from './SubirImagen';
-import { descargarImagenSalonFama } from './exportarSalonFama';
+import Campeonatos from './Campeonatos';
+import LiveTiming from './LiveTiming';
 
-const fotosRally = [
-  '/FondoTaller.png'
+const FOTO_DEFAULT_FAMA =
+  'https://images.unsplash.com/photo-1541899481282-d53bffe3c35d?auto=format&fit=crop&w=400&q=80';
+
+const DEFAULT_FOOTER_TEXTO =
+  'Espíndola Competición • Temporada Oficial 2027 • 10 Años de Espíndola Competición. Competencia, precisión, comunidad y pasión por los tramos en cada evento.';
+
+const PAISES_RALLY_OPCIONES = [
+  { codigo: 'AR', nombre: 'ARGENTINA' },
+  { codigo: 'BR', nombre: 'BRASIL' },
+  { codigo: 'UY', nombre: 'URUGUAY' },
+  { codigo: 'PY', nombre: 'PARAGUAY' },
+  { codigo: 'CL', nombre: 'CHILE' },
+  { codigo: 'BO', nombre: 'BOLIVIA' },
+  { codigo: 'PE', nombre: 'PERÚ' },
+  { codigo: 'CO', nombre: 'COLOMBIA' },
+  { codigo: 'EC', nombre: 'ECUADOR' },
+  { codigo: 'VE', nombre: 'VENEZUELA' },
+  { codigo: 'MX', nombre: 'MÉXICO' },
+  { codigo: 'US', nombre: 'ESTADOS UNIDOS' },
+  { codigo: 'CA', nombre: 'CANADÁ' },
+  { codigo: 'ES', nombre: 'ESPAÑA' },
+  { codigo: 'IT', nombre: 'ITALIA' },
+  { codigo: 'FR', nombre: 'FRANCIA' },
+  { codigo: 'DE', nombre: 'ALEMANIA' },
+  { codigo: 'GB', nombre: 'REINO UNIDO' },
+  { codigo: 'PT', nombre: 'PORTUGAL' },
+  { codigo: 'FI', nombre: 'FINLANDIA' },
+  { codigo: 'SE', nombre: 'SUECIA' },
+  { codigo: 'NO', nombre: 'NORUEGA' },
+  { codigo: 'JP', nombre: 'JAPÓN' },
+  { codigo: 'AU', nombre: 'AUSTRALIA' },
+  { codigo: 'NZ', nombre: 'NUEVA ZELANDA' },
+  { codigo: 'ZA', nombre: 'SUDÁFRICA' },
+  { codigo: 'EE', nombre: 'ESTONIA' },
+  { codigo: 'LV', nombre: 'LETONIA' },
+  { codigo: 'PL', nombre: 'POLONIA' },
+  { codigo: 'BE', nombre: 'BÉLGICA' },
+  { codigo: 'NL', nombre: 'PAÍSES BAJOS' },
+  { codigo: 'CH', nombre: 'SUIZA' },
+  { codigo: 'AT', nombre: 'AUSTRIA' }
 ];
 
-const ADMINS_EMAILS = [
-  'leosimracingok@gmail.com',
-  'lucashutter6@gmail.com'
-];
-
-const PESTANAS_PROTEGIDAS = new Set([
+const PESTANAS_PROTEGIDAS = [
   'eventos',
   'livetiming',
   'resultados',
   'calendario',
   'campeonato'
-]);
-
-const NOMBRES_PESTANAS = {
-  eventos: 'EVENTOS',
-  livetiming: 'LIVETIMING',
-  resultados: 'RESULTADOS',
-  calendario: 'CALENDARIO',
-  campeonato: 'PUNTOS CAMPEONATOS'
-};
-
-const FOTO_DEFAULT_FAMA = 'https://files.catbox.moe/f3xmld.png';
-
-const CACHE_TTL_MS = 10 * 60 * 1000;
-const SESION_STORAGE_KEY = 'esp_sesion_usuario';
-const IMAGENES_EVENTOS_STORAGE_KEY = 'esp_imagenes_eventos_v1';
-const RESULTADOS_EVENTOS_STORAGE_KEY = 'esp_resultados_eventos_v1';
-
-const DEFAULT_INICIO_BADGE = 'TEMPORADA OFICIAL 2027 • 10 AÑOS DE ESPÍNDOLA COMPETICIÓN';
-const DEFAULT_INICIO_TITULO = '';
-const DEFAULT_FOOTER_TEXTO =
-  'Temporada Oficial 2027 • 10 años de Espíndola Competición construyendo competencia, tramos de rally y comunidad.';
-
-const PAISES_RALLY_OPCIONES = [
-  { codigo: 'ES', nombre: 'ESPAÑA' },
-  { codigo: 'AR', nombre: 'ARGENTINA' },
-  { codigo: 'PE', nombre: 'PERÚ' },
-  { codigo: 'BR', nombre: 'BRASIL' },
-  { codigo: 'CL', nombre: 'CHILE' },
-  { codigo: 'UY', nombre: 'URUGUAY' },
-  { codigo: 'PY', nombre: 'PARAGUAY' },
-  { codigo: 'CO', nombre: 'COLOMBIA' },
-  { codigo: 'MX', nombre: 'MÉXICO' },
-  { codigo: 'IC', nombre: 'ISLAS CANARIAS' },
-  { codigo: 'IT', nombre: 'ITALIA' },
-  { codigo: 'FR', nombre: 'FRANCIA' },
-  { codigo: 'US', nombre: 'ESTADOS UNIDOS' }
 ];
 
-const normalizarUrlImagen = (img) => {
-  if (!img) return '';
-  if (typeof img === 'string') return img.trim();
-  if (typeof img === 'object') {
-    const candidato =
-      img.url ||
-      img.imagen_url ||
-      img.secure_url ||
-      img.publicUrl ||
-      img.public_url ||
-      img.base64 ||
-      img.dataUrl ||
-      img.data ||
-      img.src ||
-      img.preview ||
-      '';
-    return typeof candidato === 'string' ? candidato.trim() : '';
-  }
-  return '';
-};
+function resolverCodigoIsoPais(valor) {
+  const limpio = String(valor || '').trim().toUpperCase();
+  if (!limpio) return 'ar';
 
-const leerMapaImagenesEventos = () => {
-  try {
-    const raw = localStorage.getItem(IMAGENES_EVENTOS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-const guardarMapaImagenesEventos = (mapa) => {
-  try {
-    localStorage.setItem(IMAGENES_EVENTOS_STORAGE_KEY, JSON.stringify(mapa));
-  } catch {
-    // ignorar si excede cuota de localStorage
-  }
-};
-
-const leerMapaResultadosEventos = () => {
-  try {
-    const raw = localStorage.getItem(RESULTADOS_EVENTOS_STORAGE_KEY);
-    if (!raw) return {};
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch {
-    return {};
-  }
-};
-
-const guardarMapaResultadosEventos = (mapa) => {
-  try {
-    localStorage.setItem(RESULTADOS_EVENTOS_STORAGE_KEY, JSON.stringify(mapa));
-  } catch {
-    // ignorar si excede cuota de localStorage
-  }
-};
-
-const parsearTiempoSegundos = (valor) => {
-  if (valor === null || valor === undefined || valor === '') return null;
-  if (typeof valor === 'number' && !Number.isNaN(valor)) return valor;
-  const str = String(valor).trim().replace(',', '.');
-  if (!str) return null;
-
-  if (/^\d+(\.\d+)?$/.test(str)) {
-    return parseFloat(str);
-  }
-
-  const partes = str.split(':');
-  if (partes.length === 2) {
-    const mins = parseFloat(partes[0]);
-    const secs = parseFloat(partes[1]);
-    if (!Number.isNaN(mins) && !Number.isNaN(secs)) return mins * 60 + secs;
-  }
-  if (partes.length === 3) {
-    const hrs = parseFloat(partes[0]);
-    const mins = parseFloat(partes[1]);
-    const secs = parseFloat(partes[2]);
-    if (!Number.isNaN(hrs) && !Number.isNaN(mins) && !Number.isNaN(secs)) {
-      return hrs * 3600 + mins * 60 + secs;
-    }
-  }
-
-  const numMatch = str.match(/(\d+(?:\.\d+)?)/);
-  return numMatch ? parseFloat(numMatch[1]) : null;
-};
-
-const formatearTiempoRally = (segundosTotales) => {
-  if (segundosTotales === null || segundosTotales === undefined || Number.isNaN(segundosTotales)) {
-    return '--:--.---';
-  }
-  const negativo = segundosTotales < 0;
-  const absVal = Math.abs(segundosTotales);
-  const horas = Math.floor(absVal / 3600);
-  const minutos = Math.floor((absVal % 3600) / 60);
-  const segundos = absVal % 60;
-  const segEnteros = Math.floor(segundos);
-  const milis = Math.round((segundos - segEnteros) * 1000);
-
-  const segStr = `${String(segEnteros).padStart(2, '0')}.${String(milis).padStart(3, '0')}`;
-  if (horas > 0) {
-    return `${negativo ? '-' : ''}${horas}:${String(minutos).padStart(2, '0')}:${segStr}`;
-  }
-  return `${negativo ? '-' : ''}${String(minutos).padStart(2, '0')}:${segStr}`;
-};
-
-const crearDatosResultadoInicialEvento = (ev, inscriptosEvento = [], miembrosLista = []) => {
-  const categoriasBase = (ev?.categorias || 'GENERAL')
-    .split(',')
-    .map((c) => c.trim().toUpperCase())
-    .filter(Boolean);
-  const categoriasFinales = categoriasBase.length > 0 ? categoriasBase : ['GENERAL'];
-
-  const basePilotos = inscriptosEvento.length > 0
-    ? inscriptosEvento.map((ins, idx) => {
-        const nombreP = (ins.nombre_piloto || `PILOTO ${idx + 1}`).trim().toUpperCase();
-        const miembroMatch = miembrosLista.find(
-          (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreP
-        );
-        const tramosBase = [60 + idx * 1.8, 58 + idx * 2.1, 62 + idx * 1.5, 60 + idx * 2.05];
-        return {
-          id: ins.id || `piloto-${idx + 1}`,
-          piloto: nombreP,
-          categoria: (ins.categoria_seleccionada || categoriasFinales[0]).trim().toUpperCase(),
-          auto: (ins.auto_seleccionado || ev?.modelos_autos || 'RALLY CAR').trim().toUpperCase(),
-          pais: (ins.pais_origen || miembroMatch?.nacionalidad || 'ARGENTINA').trim().toUpperCase(),
-          foto: miembroMatch?.avatar_url || FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: tramosBase.reduce((acc, n) => acc + n, 0),
-          penalizacionSeg: 0,
-          motivoSancion: '',
-          tramosSeg: tramosBase,
-          puntosAsignados: Math.max(1, 25 - idx * 3)
-        };
-      })
-    : [
-        {
-          id: 'p-1',
-          piloto: 'LEO ESPÍNDOLA',
-          categoria: categoriasFinales[0],
-          auto: 'VW GOL TREND',
-          pais: 'ARGENTINA',
-          foto: FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: 238.42,
-          penalizacionSeg: 0,
-          motivoSancion: '',
-          tramosSeg: [59.1, 58.6, 60.4, 60.32],
-          puntosAsignados: 25
-        },
-        {
-          id: 'p-2',
-          piloto: 'PEDRO LANINHA',
-          categoria: categoriasFinales[1] || categoriasFinales[0],
-          auto: 'CLIO RALLY5',
-          pais: 'BRASIL',
-          foto: FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: 242.85,
-          penalizacionSeg: 0,
-          motivoSancion: '',
-          tramosSeg: [60.2, 59.8, 61.5, 61.35],
-          puntosAsignados: 20
-        },
-        {
-          id: 'p-3',
-          piloto: 'PILOTO INVITADO #3',
-          categoria: categoriasFinales[0],
-          auto: 'PEUGEOT 208',
-          pais: 'ARGENTINA',
-          foto: FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: 246.19,
-          penalizacionSeg: 0,
-          motivoSancion: '',
-          tramosSeg: [61.0, 61.2, 62.1, 61.89],
-          puntosAsignados: 16
-        }
-      ];
-
-  const cantidadTramos = Math.max(
-    4,
-    ...(basePilotos.map((p) => (Array.isArray(p.tramosSeg) ? p.tramosSeg.length : 0)))
+  const porNombre = PAISES_RALLY_OPCIONES.find(
+    (p) =>
+      p.nombre.toUpperCase() === limpio ||
+      limpio.includes(p.nombre.toUpperCase())
   );
+  if (porNombre) return porNombre.codigo.toLowerCase();
 
-  const recordsTramos = Array.from({ length: cantidadTramos }, (_, tramoIdx) => {
-    let mejorPiloto = basePilotos[0];
-    let mejorSeg = mejorPiloto?.tramosSeg?.[tramoIdx] ?? 60;
-    for (const p of basePilotos) {
-      const seg = p.tramosSeg?.[tramoIdx];
-      if (typeof seg === 'number' && seg < mejorSeg) {
-        mejorSeg = seg;
-        mejorPiloto = p;
-      }
-    }
-    return {
-      tramo: `TRAMO ${tramoIdx + 1}`,
-      piloto: mejorPiloto?.piloto || 'PILOTO',
-      auto: mejorPiloto?.auto || 'RALLY CAR',
-      tiempoSeg: mejorSeg
-    };
-  });
-
-  return {
-    finalizadoEn: new Date().toISOString(),
-    puntosEnviados: false,
-    puntosEnviadosEn: null,
-    clasificacion: basePilotos,
-    recordsTramos,
-    sanciones: []
-  };
-};
-
-const extraerHoraMinutos = (horarioTexto) => {
-  if (!horarioTexto) return null;
-  const limpio = String(horarioTexto).trim().toUpperCase();
-  const match = limpio.match(/(\d{1,2})(?::(\d{2}))?/);
-  if (!match) return null;
-  let horas = parseInt(match[1], 10);
-  const minutos = match[2] ? parseInt(match[2], 10) : 0;
-  if (Number.isNaN(horas) || Number.isNaN(minutos) || horas > 23 || minutos > 59) return null;
-
-  if (limpio.includes('PM') && horas < 12) horas += 12;
-  if (limpio.includes('AM') && horas === 12) horas = 0;
-
-  return { horas, minutos };
-};
-
-const obtenerOffsetMinutosEnZona = (dateObj, timeZone) => {
-  try {
-    const partes = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false
-    }).formatToParts(dateObj);
-
-    const mapa = {};
-    for (const p of partes) {
-      if (p.type !== 'literal') mapa[p.type] = parseInt(p.value, 10);
-    }
-    const horaAjustada = mapa.hour === 24 ? 0 : mapa.hour;
-    const asUtc = Date.UTC(mapa.year, mapa.month - 1, mapa.day, horaAjustada, mapa.minute, mapa.second);
-    return (asUtc - dateObj.getTime()) / 60000;
-  } catch {
-    return null;
-  }
-};
-
-const convertirHorarioDesdeArgentina = (fechaStr, horarioTexto) => {
-  const textoOriginal = (horarioTexto || '21:00 HS').trim().toUpperCase();
-  const hm = extraerHoraMinutos(textoOriginal);
-  if (!hm) {
-    return {
-      horaConvertida: textoOriginal,
-      horaArgentina: textoOriginal,
-      esMismaHora: true
-    };
-  }
-
-  const zonaDetectada = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Argentina/Buenos_Aires';
-  const zonaArgentina = 'America/Argentina/Buenos_Aires';
-
-  const [yStr, mStr, dStr] = (fechaStr || '').split('-');
-  const anio = parseInt(yStr, 10) || new Date().getFullYear();
-  const mes = (parseInt(mStr, 10) || (new Date().getMonth() + 1)) - 1;
-  const dia = parseInt(dStr, 10) || new Date().getDate();
-
-  const instanteBase = new Date(Date.UTC(anio, mes, dia, hm.horas + 3, hm.minutos, 0));
-  const offsetArgMin = obtenerOffsetMinutosEnZona(instanteBase, zonaArgentina) ?? -180;
-  const instanteRealUtc = new Date(
-    Date.UTC(anio, mes, dia, hm.horas, hm.minutos, 0) - offsetArgMin * 60000
+  const porCodigo = PAISES_RALLY_OPCIONES.find(
+    (p) => p.codigo.toUpperCase() === limpio
   );
+  if (porCodigo) return porCodigo.codigo.toLowerCase();
 
-  const offsetDestinoMin = obtenerOffsetMinutosEnZona(instanteRealUtc, zonaDetectada);
-  const diffMinutos = offsetDestinoMin !== null ? offsetDestinoMin - offsetArgMin : 0;
+  if (limpio.includes('ARG')) return 'ar';
+  if (limpio.includes('BRA')) return 'br';
+  if (limpio.includes('URU')) return 'uy';
+  if (limpio.includes('PAR')) return 'py';
+  if (limpio.includes('CHI')) return 'cl';
+  if (limpio.includes('BOL')) return 'bo';
+  if (limpio.includes('PER')) return 'pe';
+  if (limpio.includes('COL')) return 'co';
+  if (limpio.includes('MEX')) return 'mx';
+  if (limpio.includes('ESP')) return 'es';
+  if (limpio.includes('ITA')) return 'it';
+  if (limpio.includes('FRA')) return 'fr';
+  if (limpio.includes('FIN')) return 'fi';
+  if (limpio.includes('JAP')) return 'jp';
 
-  let horaFormateada = textoOriginal;
-  try {
-    horaFormateada = new Intl.DateTimeFormat('es-AR', {
-      timeZone: zonaDetectada,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: false
-    }).format(instanteRealUtc);
-  } catch {
-    const totalMinDestino = (((hm.horas * 60 + hm.minutos + diffMinutos) % 1440) + 1440) % 1440;
-    const hh = String(Math.floor(totalMinDestino / 60)).padStart(2, '0');
-    const mm = String(totalMinDestino % 60).padStart(2, '0');
-    horaFormateada = `${hh}:${mm}`;
-  }
-
-  const horaArgFormateada = `${String(hm.horas).padStart(2, '0')}:${String(hm.minutos).padStart(2, '0')}`;
-
-  return {
-    horaConvertida: `${horaFormateada} HS`,
-    horaArgentina: `${horaArgFormateada} HS`,
-    esMismaHora: diffMinutos === 0
-  };
-};
-
-const leerCache = (clave) => {
-  try {
-    const raw = sessionStorage.getItem(clave);
-    if (!raw) return null;
-    const { ts, data } = JSON.parse(raw);
-    if (Date.now() - ts > CACHE_TTL_MS) {
-      sessionStorage.removeItem(clave);
-      return null;
-    }
-    return data;
-  } catch {
-    return null;
-  }
-};
-
-const guardarCache = (clave, data) => {
-  try {
-    sessionStorage.setItem(clave, JSON.stringify({ ts: Date.now(), data }));
-  } catch {
-    // ignorar si sessionStorage está lleno o bloqueado
-  }
-};
-
-const leerSesionGuardada = () => {
-  try {
-    const raw = localStorage.getItem(SESION_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-};
-
-const resolverCodigoIsoPais = (pais) => {
-  if (!pais) return 'ar';
-  const p = String(pais).toUpperCase().trim();
-  if (p.includes('ARGENTINA') || p === 'AR') return 'ar';
-  if (p.includes('PERU') || p.includes('PERÚ') || p === 'PE') return 'pe';
-  if (p.includes('BRASIL') || p.includes('BRAZIL') || p === 'BR') return 'br';
-  if (p.includes('CHILE') || p === 'CL') return 'cl';
-  if (p.includes('URUGUAY') || p === 'UY') return 'uy';
-  if (p.includes('PARAGUAY') || p === 'PY') return 'py';
-  if (p.includes('COLOMBIA') || p === 'CO') return 'co';
-  if (p.includes('MEXICO') || p.includes('MÉXICO') || p === 'MX') return 'mx';
-  if (p.includes('CANARIAS') || p.includes('ISLAS CANARIAS') || p === 'IC') return 'ic';
-  if (p.includes('ESPAÑA') || p.includes('SPAIN') || p === 'ES') return 'es';
-  if (p.includes('ESTADOS UNIDOS') || p.includes('USA') || p === 'EEUU' || p === 'US') return 'us';
-  if (p.includes('ITALIA') || p === 'IT') return 'it';
-  if (p.includes('FRANCIA') || p === 'FR') return 'fr';
   return 'ar';
-};
+}
 
-const normalizarTextoPais = (paisRaw = '') =>
-  String(paisRaw || '')
-    .replace(/🇦🇷|🇧🇷|🇨🇱|🇺🇾|🇵🇾|🇨🇴|🇲🇽|🇪🇸|🇺🇸|🇮🇹|🇫🇷|🇵🇪|🇮🇨/g, '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim()
-    .toUpperCase();
-
-const ordenarPorNacionalidad = (lista = []) => {
-  const prioridadPais = (paisNorm) => {
-    if (paisNorm === 'ARGENTINA' || paisNorm === 'AR') return 0;
-    if (paisNorm === 'PERU' || paisNorm === 'PE') return 1;
-    return 2;
-  };
-
-  return [...lista].sort((a, b) => {
-    const paisA = normalizarTextoPais(a.nacionalidad || a.pais_origen);
-    const paisB = normalizarTextoPais(b.nacionalidad || b.pais_origen);
-
-    const prioA = prioridadPais(paisA);
-    const prioB = prioridadPais(paisB);
-    if (prioA !== prioB) return prioA - prioB;
-
-    if (paisA !== paisB) {
-      return paisA.localeCompare(paisB, 'es');
-    }
-
-    const nombreA = String(a.nombre_piloto || '').trim().toUpperCase();
-    const nombreB = String(b.nombre_piloto || '').trim().toUpperCase();
-    return nombreA.localeCompare(nombreB, 'es');
-  });
-};
-
-const renderBanderaRally = (paisOrCodigo) => {
-  if (!paisOrCodigo) return null;
-  const iso = resolverCodigoIsoPais(paisOrCodigo);
-  const opcionMatch = PAISES_RALLY_OPCIONES.find(
-    (op) => op.codigo === iso || op.nombre === String(paisOrCodigo).toUpperCase().trim()
+function obtenerBanderaPais(valor) {
+  const limpio = String(valor || '').trim();
+  const iso = resolverCodigoIsoPais(limpio || 'ARGENTINA');
+  const encontrado = PAISES_RALLY_OPCIONES.find(
+    (p) => p.codigo.toLowerCase() === iso
   );
-  const etiqueta = opcionMatch ? opcionMatch.nombre : String(paisOrCodigo).toUpperCase().trim();
+  return encontrado ? encontrado.nombre : limpio.toUpperCase() || 'ARGENTINA';
+}
+
+function renderBanderaRally(valor) {
+  const iso = resolverCodigoIsoPais(valor || 'ARGENTINA');
+  const encontrado = PAISES_RALLY_OPCIONES.find(
+    (p) => p.codigo.toLowerCase() === iso
+  );
+  const etiqueta = encontrado
+    ? encontrado.nombre
+    : String(valor || 'ARGENTINA').trim().toUpperCase();
 
   return (
-    <span className="inline-flex items-center gap-1 bg-black/85 border border-white/25 text-white font-wrc text-[9px] px-1.5 py-0.5 rounded shadow">
+    <span className="inline-flex items-center gap-1 bg-black/75 border border-white/20 rounded px-1.5 py-0.5 text-[9px] font-wrc text-white shrink-0">
       <img
         src={`https://flagcdn.com/w40/${iso}.png`}
         alt={etiqueta}
-        className="w-3 h-2 object-cover rounded-[1px] border border-white/20 shrink-0"
+        className="w-3.5 h-2.5 object-cover rounded-[1px] border border-white/20"
       />
       <span>{etiqueta}</span>
     </span>
   );
-};
+}
 
-const obtenerBanderaPais = (pais) => {
-  if (!pais) return <span className="inline-flex items-center gap-1.5">ARGENTINA <img src="https://flagcdn.com/w20/ar.png" alt="AR" className="w-4 h-3 object-cover rounded-[2px] shadow-sm inline-block align-middle" /></span>;
+function formatearTiempoRally(segundosTotales) {
+  if (
+    typeof segundosTotales !== 'number' ||
+    Number.isNaN(segundosTotales) ||
+    !Number.isFinite(segundosTotales) ||
+    segundosTotales <= 0
+  ) {
+    return '--:--.---';
+  }
+  const minutos = Math.floor(segundosTotales / 60);
+  const restoSeg = segundosTotales - minutos * 60;
+  const segEnteros = Math.floor(restoSeg);
+  const milesimas = Math.round((restoSeg - segEnteros) * 1000);
+  const mm = String(minutos).padStart(2, '0');
+  const ss = String(segEnteros).padStart(2, '0');
+  const mmm = String(milesimas).padStart(3, '0');
+  return `${mm}:${ss}.${mmm}`;
+}
 
-  const p = pais.toUpperCase().trim();
-  const codigoIso = resolverCodigoIsoPais(p);
+function parsearTiempoTextoASegundos(texto) {
+  if (texto === null || texto === undefined) return NaN;
+  const limpio = String(texto).trim().replace(',', '.');
+  if (!limpio) return NaN;
 
-  let nombreLimpio = p.replace(/🇦🇷|🇧🇷|🇨🇱|🇺🇾|🇵🇾|🇨🇴|🇲🇽|🇪🇸|🇺🇸|🇮🇹|🇫🇷|🇵🇪|🇮🇨/g, '').trim();
-  if (nombreLimpio === 'AR' || nombreLimpio === '') {
-    nombreLimpio = 'ARGENTINA';
+  if (limpio.includes(':')) {
+    const partes = limpio.split(':');
+    if (partes.length === 2) {
+      const min = parseFloat(partes[0]);
+      const seg = parseFloat(partes[1]);
+      if (Number.isNaN(min) || Number.isNaN(seg)) return NaN;
+      return min * 60 + seg;
+    }
+    if (partes.length === 3) {
+      const hr = parseFloat(partes[0]);
+      const min = parseFloat(partes[1]);
+      const seg = parseFloat(partes[2]);
+      if (Number.isNaN(hr) || Number.isNaN(min) || Number.isNaN(seg)) return NaN;
+      return hr * 3600 + min * 60 + seg;
+    }
   }
 
+  const num = parseFloat(limpio);
+  return Number.isNaN(num) ? NaN : num;
+}
+
+function normalizarUrlImagen(url) {
+  if (!url || typeof url !== 'string') return '';
+  const limpia = url.trim();
+  if (!limpia) return '';
+  if (
+    limpia.startsWith('data:image/') ||
+    limpia.startsWith('http://') ||
+    limpia.startsWith('https://') ||
+    limpia.startsWith('/')
+  ) {
+    return limpia;
+  }
+  return `/${limpia}`;
+}
+
+function obtenerImagenEvento(ev, mapaLocal = {}) {
+  const candidato =
+    ev?.imagen_url ||
+    ev?.imagen ||
+    ev?.foto ||
+    mapaLocal?.[String(ev?.id)] ||
+    '';
+  return normalizarUrlImagen(candidato) || '/FondoTaller.png';
+}
+
+function extraerPaisEvento(ev) {
   return (
-    <span className="inline-flex items-center gap-1.5 align-middle">
-      <span>{nombreLimpio}</span>
-      <img
-        src={`https://flagcdn.com/w40/${codigoIso}.png`}
-        alt={codigoIso}
-        className="w-4 h-3 object-cover rounded-[2px] shadow-sm inline-block align-middle border border-white/20"
-      />
-    </span>
+    ev?.pais ||
+    ev?.pais_origen ||
+    ev?.nacionalidad ||
+    'ARGENTINA'
   );
-};
+}
 
-const extraerPaisEvento = (ev) => {
-  if (ev?.pais) return String(ev.pais).trim().toUpperCase();
-  const match = String(ev?.descripcion || '').match(/\[PAIS:([^\]]+)\]/i);
-  return match ? match[1].trim().toUpperCase() : 'ARGENTINA';
-};
+function extraerPaisYDescripcionCarrera(carrera) {
+  const rawDesc = String(carrera?.descripcion || '').trim();
+  let pais = carrera?.pais || 'ARGENTINA';
+  let descripcionLimpia = rawDesc;
 
-const obtenerImagenEvento = (ev, mapaLocal = {}) => {
-  const urlServidor = normalizarUrlImagen(ev?.imagen_url || ev?.imagen || ev?.foto || ev?.miniatura);
-  if (urlServidor) return urlServidor;
-  if (ev?.id && mapaLocal[String(ev.id)]) {
-    return mapaLocal[String(ev.id)];
+  const matchPais = rawDesc.match(/^\[PAÍS:\s*([^\]]+)\]\s*(.*)$/i);
+  if (matchPais) {
+    pais = matchPais[1].trim();
+    descripcionLimpia = matchPais[2].trim();
   }
-  return '/FondoTaller.png';
-};
+
+  return { pais, descripcionLimpia };
+}
+
+function convertirHorarioDesdeArgentina(fechaStr, horarioStr) {
+  const horaArgentina = String(horarioStr || '21:00 HS').trim() || '21:00 HS';
+  const match = horaArgentina.match(/(\d{1,2}):(\d{2})/);
+  if (!match) {
+    return {
+      horaArgentina,
+      horaConvertida: horaArgentina,
+      esMismaHora: true
+    };
+  }
+
+  const horas = parseInt(match[1], 10);
+  const minutos = parseInt(match[2], 10);
+  const [anio, mes, dia] = String(fechaStr || '2027-01-01')
+    .split('-')
+    .map((n) => parseInt(n, 10));
+
+  if (!anio || !mes || !dia) {
+    return {
+      horaArgentina,
+      horaConvertida: horaArgentina,
+      esMismaHora: true
+    };
+  }
+
+  // Argentina es UTC-3 -> en UTC son +3 horas
+  const fechaUtc = new Date(Date.UTC(anio, mes - 1, dia, horas + 3, minutos, 0));
+  const localFormateado = fechaUtc.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+
+  const argFormateado = `${String(horas).padStart(2, '0')}:${String(minutos).padStart(2, '0')}`;
+  const esMismaHora =
+    localFormateado.replace(/^0/, '') === argFormateado.replace(/^0/, '');
+
+  return {
+    horaArgentina: `${argFormateado} HS`,
+    horaConvertida: `${localFormateado} HS`,
+    esMismaHora
+  };
+}
+
+function crearDatosResultadoInicialEvento(ev, insEv = [], miembrosList = []) {
+  const categoriasSplit = String(ev?.categorias || 'RC2,R5')
+    .split(',')
+    .map((c) => c.trim().toUpperCase())
+    .filter(Boolean);
+
+  const clasificacion = insEv.map((ins, idx) => {
+    const miembroMatch = miembrosList.find(
+      (m) =>
+        String(m.nombre_piloto || '').trim().toUpperCase() ===
+        String(ins.nombre_piloto || '').trim().toUpperCase()
+    );
+
+    const baseSeg = 210 + idx * 7.45 + ((idx * 37) % 19) * 0.13;
+    const t1 = Number((baseSeg * 0.24).toFixed(3));
+    const t2 = Number((baseSeg * 0.26).toFixed(3));
+    const t3 = Number((baseSeg * 0.25).toFixed(3));
+    const t4 = Number((baseSeg - t1 - t2 - t3).toFixed(3));
+
+    return {
+      id: ins.id || `pil-${idx + 1}`,
+      piloto: ins.nombre_piloto || `PILOTO #${idx + 1}`,
+      categoria:
+        String(
+          ins.categoria_seleccionada ||
+            categoriasSplit[idx % categoriasSplit.length] ||
+            'RC2'
+        ).toUpperCase(),
+      auto: ins.auto_seleccionado || 'SKODA FABIA RS RALLY2',
+      foto: miembroMatch?.avatar_url || FOTO_DEFAULT_FAMA,
+      pais: miembroMatch?.nacionalidad || 'ARGENTINA',
+      tramosSeg: [t1, t2, t3, t4],
+      tiempoBaseSeg: t1 + t2 + t3 + t4,
+      penalizacionSeg: 0
+    };
+  });
+
+  return {
+    clasificacion,
+    sanciones: [],
+    recordsTramos: [],
+    puntosEnviados: false
+  };
+}
 
 export default function App() {
-  const [usuario, setUsuario] = useState(() => leerSesionGuardada());
-  const [perfil, setPerfil] = useState(null);
-  const [mostrarPerfilModal, setMostrarPerfilModal] = useState(false);
-  const [mostrarAuthModal, setMostrarAuthModal] = useState(false);
-  const [mostrarCambiarPasswordModal, setMostrarCambiarPasswordModal] = useState(false);
   const [pestanaActiva, setPestanaActiva] = useState('inicio');
   const [pestanaPendiente, setPestanaPendiente] = useState(null);
-  const [avisoSesion, setAvisoSesion] = useState('');
-  const [esAdmin, setEsAdmin] = useState(() => {
-    const u = leerSesionGuardada();
-    return Boolean(u?.isAdmin || ADMINS_EMAILS.includes((u?.email || '').toLowerCase().trim()));
-  });
-  const [vistaAdminActiva, setVistaAdminActiva] = useState(false);
-
-  const esAdminEfectivo = esAdmin && vistaAdminActiva;
-
-  const [fondoActual, setFondoActual] = useState(0);
   const [menuPrincipalAbierto, setMenuPrincipalAbierto] = useState(false);
-  const [menuUsuarioAbierto, setMenuUsuarioAbierto] = useState(false);
+
+  const [usuario, setUsuario] = useState(() => obtenerSesionLocal()?.usuario || null);
+  const [perfil, setPerfil] = useState(() => obtenerSesionLocal()?.perfil || null);
+  const [esAdmin, setEsAdmin] = useState(() => Boolean(obtenerSesionLocal()?.esAdmin));
+  const [vistaAdminActiva, setVistaAdminActiva] = useState(true);
+
+  const esAdminEfectivo = Boolean(esAdmin && vistaAdminActiva && usuario);
+
+  const [mostrarAuthModal, setMostrarAuthModal] = useState(false);
+  const [mostrarPerfilModal, setMostrarPerfilModal] = useState(false);
+  const [mostrarCambiarPasswordModal, setMostrarCambiarPasswordModal] = useState(false);
+
+  const [config, setConfig] = useState({
+    historia_texto: '',
+    instagram: '',
+    discord: '',
+    tiktok: '',
+    inicio_badge: 'TEMPORADA OFICIAL 2027',
+    inicio_titulo: 'ESPÍNDOLA COMPETICIÓN',
+    inicio_subtitulo: 'RALLY • SIMRACING • CAMPEONATOS OFICIALES',
+    noticias_ocultas: 0
+  });
+  const [editandoConfig, setEditandoConfig] = useState(false);
 
   const [noticias, setNoticias] = useState([]);
   const [slideActual, setSlideActual] = useState(0);
@@ -538,104 +347,16 @@ export default function App() {
     resumen: '',
     contenido: '',
     imagen_url: '',
-    orden: 0
+    orden: 1
   });
-
-  const [config, setConfig] = useState(() => ({
-    instagram: 'https://instagram.com',
-    discord: 'https://discord.gg',
-    tiktok: 'https://tiktok.com',
-    historia_texto: '',
-    inicio_badge: DEFAULT_INICIO_BADGE,
-    inicio_titulo: DEFAULT_INICIO_TITULO,
-    ...(leerCache('esp_config') || {})
-  }));
-  const [editandoConfig, setEditandoConfig] = useState(false);
 
   const [eventos, setEventos] = useState([]);
-  const [imagenesEventosLocales, setImagenesEventosLocales] = useState(() => leerMapaImagenesEventos());
-  const [resultadosEventos, setResultadosEventos] = useState(() => leerMapaResultadosEventos());
-  const [eventoResultadoAbierto, setEventoResultadoAbierto] = useState(null);
-  const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
-  const [menuCategoriasResultadoAbierto, setMenuCategoriasResultadoAbierto] = useState(false);
-  const [filtroCategoriaResultado, setFiltroCategoriaResultado] = useState('GENERAL');
-  const [modoFuenteResultado, setModoFuenteResultado] = useState('RALLY');
-  const [panelAdminResultadoActivo, setPanelAdminResultadoActivo] = useState('sanciones');
-  const [estadoGuardadoAdminResultado, setEstadoGuardadoAdminResultado] = useState('');
-  const [formSancionAdmin, setFormSancionAdmin] = useState({
-    pilotoId: '',
-    tramo: 'TRAMO 1',
-    segundos: '10',
-    motivo: ''
-  });
-  const [formAgregarPilotoResultado, setFormAgregarPilotoResultado] = useState({
-    piloto: '',
-    categoria: 'GENERAL',
-    auto: '',
-    pais: 'ARGENTINA',
-    tiempo: '04:05.000'
-  });
   const [inscripciones, setInscripciones] = useState([]);
-  const [eventoListaModal, setEventoListaModal] = useState(null);
   const [campeonatosDisponibles, setCampeonatosDisponibles] = useState([]);
-  const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
   const [menuCampeonatoEventosAbierto, setMenuCampeonatoEventosAbierto] = useState(false);
-  const [eventoEditandoModal, setEventoEditandoModal] = useState(null);
-  const [formEditarEvento, setFormEditarEvento] = useState({
-    titulo: '',
-    pais: 'ARGENTINA',
-    fecha: '',
-    horario: '',
-    categorias: '',
-    modelos_autos: '',
-    campeonato_id: '',
-    numero_fecha: 1,
-    imagen_url: ''
-  });
-  const [guardandoEdicionEvento, setGuardandoEdicionEvento] = useState(false);
-
-  const [subVistaCalendario, setSubVistaCalendario] = useState('oficial');
-  const [carrerasOficiales, setCarrerasOficiales] = useState([]);
-  const [participacionesOficiales, setParticipacionesOficiales] = useState([]);
-  const [carreraParticipantesModal, setCarreraParticipantesModal] = useState(null);
-  const [carreraEditandoModal, setCarreraEditandoModal] = useState(null);
-  const [formEditarCarrera, setFormEditarCarrera] = useState({
-    titulo: '',
-    subtitulo: '',
-    pais: 'ESPAÑA',
-    fecha: '',
-    horario: '',
-    descripcion: '',
-    imagen_url: ''
-  });
-  const [guardandoEdicionCarrera, setGuardandoEdicionCarrera] = useState(false);
-  const [nuevaCarreraOficial, setNuevaCarreraOficial] = useState({
-    titulo: '',
-    subtitulo: '',
-    pais: 'ESPAÑA',
-    fecha: '',
-    horario: '',
-    descripcion: '',
-    imagen_url: ''
-  });
-
-  const [calendario, setCalendario] = useState([]);
-  const [fechaActualCalendario, setFechaActualCalendario] = useState(new Date(2027, 0, 1));
-
-  const [diaSeleccionadoModal, setDiaSeleccionadoModal] = useState(null);
-  const [asistentesEvento, setAsistentesEvento] = useState([]);
-  const [enviandoParticipacionCalendario, setEnviandoParticipacionCalendario] = useState(false);
-
-  const [eventoModalActivo, setEventoModalActivo] = useState(null);
-  const [formInscripcion, setFormInscripcion] = useState({
-    nombre_piloto: '',
-    categoria_seleccionada: '',
-    auto_seleccionado: '',
-    pais_origen: 'ARGENTINA',
-    steam_id: ''
-  });
-  const [enviandoInscripcion, setEnviandoInscripcion] = useState(false);
+  const [subVistaEventos, setSubVistaEventos] = useState('activos');
+  const [imagenesEventosLocales, setImagenesEventosLocales] = useState({});
 
   const [nuevoEvento, setNuevoEvento] = useState({
     titulo: '',
@@ -645,14 +366,90 @@ export default function App() {
     categorias: '',
     modelos_autos: '',
     campeonato_id: '',
-    numero_fecha: 1,
+    numero_fecha: '',
     imagen_url: ''
   });
+
+  const [eventoModalActivo, setEventoModalActivo] = useState(null);
+  const [formInscripcion, setFormInscripcion] = useState({
+    nombre_piloto: '',
+    categoria_seleccionada: '',
+    auto_seleccionado: '',
+    steam_id: ''
+  });
+  const [enviandoInscripcion, setEnviandoInscripcion] = useState(false);
+
+  const [eventoListaModal, setEventoListaModal] = useState(null);
+  const [eventoEditandoModal, setEventoEditandoModal] = useState(null);
+  const [guardandoEdicionEvento, setGuardandoEdicionEvento] = useState(false);
+  const [formEditarEvento, setFormEditarEvento] = useState({
+    titulo: '',
+    pais: 'ARGENTINA',
+    fecha: '',
+    horario: '',
+    categorias: '',
+    modelos_autos: '',
+    campeonato_id: '',
+    numero_fecha: '',
+    imagen_url: ''
+  });
+
+  const [eventoResultadoAbierto, setEventoResultadoAbierto] = useState(null);
+  const [resultadosEventos, setResultadosEventos] = useState({});
+  const [modoFuenteResultado, setModoFuenteResultado] = useState('RALLY');
+  const [filtroCategoriaResultado, setFiltroCategoriaResultado] = useState('GENERAL');
+  const [menuCategoriasResultadoAbierto, setMenuCategoriasResultadoAbierto] = useState(false);
+  const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
+  const [panelAdminResultadoActivo, setPanelAdminResultadoActivo] = useState(null);
+  const [estadoGuardadoAdminResultado, setEstadoGuardadoAdminResultado] = useState('');
+  const [formSancionAdmin, setFormSancionAdmin] = useState({
+    pilotoId: '',
+    tramo: 'TRAMO 1',
+    segundos: '',
+    motivo: ''
+  });
+  const [formAgregarPilotoResultado, setFormAgregarPilotoResultado] = useState({
+    piloto: '',
+    categoria: 'RC2',
+    auto: '',
+    tiempo: ''
+  });
+
+  const [subVistaCalendario, setSubVistaCalendario] = useState('oficial');
+  const [carrerasOficiales, setCarrerasOficiales] = useState([]);
+  const [participacionesOficiales, setParticipacionesOficiales] = useState([]);
+  const [nuevaCarreraOficial, setNuevaCarreraOficial] = useState({
+    titulo: '',
+    subtitulo: '',
+    pais: 'ARGENTINA',
+    fecha: '',
+    horario: '',
+    descripcion: '',
+    imagen_url: ''
+  });
+  const [carreraEditandoModal, setCarreraEditandoModal] = useState(null);
+  const [guardandoEdicionCarrera, setGuardandoEdicionCarrera] = useState(false);
+  const [formEditarCarrera, setFormEditarCarrera] = useState({
+    titulo: '',
+    subtitulo: '',
+    pais: 'ARGENTINA',
+    fecha: '',
+    horario: '',
+    descripcion: '',
+    imagen_url: ''
+  });
+  const [carreraParticipantesModal, setCarreraParticipantesModal] = useState(null);
+
+  const [fechaActualCalendario, setFechaActualCalendario] = useState(new Date(2027, 0, 1));
+  const [eventosCalendario, setEventosCalendario] = useState([]);
   const [nuevoCalendario, setNuevoCalendario] = useState({
     titulo: '',
     fecha: '',
     descripcion: ''
   });
+  const [diaSeleccionadoModal, setDiaSeleccionadoModal] = useState(null);
+  const [asistentesEvento, setAsistentesEvento] = useState([]);
+  const [enviandoParticipacionCalendario, setEnviandoParticipacionCalendario] = useState(false);
 
   const [hallFama, setHallFama] = useState([]);
   const [nuevoPilotoFama, setNuevoPilotoFama] = useState({
@@ -662,151 +459,288 @@ export default function App() {
     foto: ''
   });
   const [editandoId, setEditandoId] = useState(null);
-  const [descargandoFamaFormato, setDescargandoFamaFormato] = useState('');
+  const [descargandoFamaFormato, setDescargandoFamaFormato] = useState(null);
 
   const [miembros, setMiembros] = useState([]);
   const [miembroSeleccionadoAdmin, setMiembroSeleccionadoAdmin] = useState(null);
+  const [guardandoMiembroAdmin, setGuardandoMiembroAdmin] = useState(false);
   const [formMiembroAdmin, setFormMiembroAdmin] = useState({
     nombre_piloto: '',
-    email: '',
-    telefono: '',
-    steam_id: '',
-    cumpleanos: '',
-    nacionalidad: 'ARGENTINA 🇦🇷',
+    equipo: '',
+    nacionalidad: 'ARGENTINA',
     provincia: '',
-    equipo: 'ESPÍNDOLA COMPETICIÓN',
+    steam_id: '',
     es_oficial: 0,
     avatar_url: ''
   });
-  const [guardandoMiembroAdmin, setGuardandoMiembroAdmin] = useState(false);
 
-  const totalCampeonatosEquipo = hallFama.reduce((acc, piloto) => acc + (parseInt(piloto.campeonatos, 10) || 0), 0);
-
-  const slidesActivos = noticias.filter((n) => Number(n.activa ?? 1) === 1);
+  const menuRef = useRef(null);
 
   useEffect(() => {
-    const intervaloFondo = setInterval(() => {
-      setFondoActual((prev) => (prev + 1) % fotosRally.length);
-    }, 9000);
-    return () => clearInterval(intervaloFondo);
+    const manejarClickFuera = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) {
+        setMenuPrincipalAbierto(false);
+      }
+    };
+    document.addEventListener('mousedown', manejarClickFuera);
+    return () => document.removeEventListener('mousedown', manejarClickFuera);
   }, []);
 
   useEffect(() => {
-    cargarConfiguracion();
-    cargarNoticias();
-    cargarEventos();
-    cargarInscripciones();
-    cargarCampeonatosSelect();
-    if (usuario) {
-      verificarAdminYPerfil(usuario);
+    if (usuario && pestanaPendiente) {
+      setPestanaActiva(pestanaPendiente);
+      setPestanaPendiente(null);
     }
-  }, []);
+  }, [usuario, pestanaPendiente]);
 
   useEffect(() => {
-    if (pestanaActiva !== 'inicio' || slidesActivos.length <= 1 || noticiaLecturaModal || mostrarFormNoticia) {
-      return;
-    }
-    const timer = setInterval(() => {
-      setSlideActual((prev) => (prev + 1) % slidesActivos.length);
-    }, 12000);
-    return () => clearInterval(timer);
-  }, [pestanaActiva, slidesActivos.length, noticiaLecturaModal, mostrarFormNoticia]);
-
-  useEffect(() => {
-    if (slideActual >= slidesActivos.length) {
-      setSlideActual(0);
-    }
-  }, [slidesActivos.length, slideActual]);
-
-  useEffect(() => {
-    if (!avisoSesion) return;
-    const timer = setTimeout(() => {
-      setAvisoSesion('');
-    }, 4500);
-    return () => clearTimeout(timer);
-  }, [avisoSesion]);
-
-  const irAPestana = (idPestana) => {
-    setMenuPrincipalAbierto(false);
-    setMenuUsuarioAbierto(false);
-    setMenuCampeonatoEventosAbierto(false);
-
-    if (PESTANAS_PROTEGIDAS.has(idPestana) && !usuario) {
-      const nombreSeccion = NOMBRES_PESTANAS[idPestana] || 'ESTA SECCIÓN';
-      setPestanaPendiente(idPestana);
-      setAvisoSesion(`INICIÁ SESIÓN PARA VER ${nombreSeccion}`);
-      setMostrarAuthModal(true);
-      return;
-    }
-
-    if (idPestana !== 'resultados') {
-      setEventoResultadoAbierto(null);
-      setMenuCategoriasResultadoAbierto(false);
-    }
-
-    setPestanaActiva(idPestana);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  useEffect(() => {
-    if (PESTANAS_PROTEGIDAS.has(pestanaActiva) && !usuario) {
-      return;
-    }
-
-    if (pestanaActiva === 'inicio') {
+    if (pestanaActiva === 'inicio' || pestanaActiva === 'noticias' || pestanaActiva === 'historia') {
+      cargarConfig();
       cargarNoticias();
     } else if (pestanaActiva === 'eventos') {
       cargarEventos();
       cargarInscripciones();
-      cargarCampeonatosSelect();
+      cargarCampeonatos();
     } else if (pestanaActiva === 'resultados') {
       cargarEventos();
       cargarInscripciones();
-      cargarCampeonatosSelect();
+      cargarCampeonatos();
       cargarMiembros();
+    } else if (pestanaActiva === 'livetiming') {
+      cargarEventos();
+      cargarInscripciones();
     } else if (pestanaActiva === 'calendario') {
-      cargarCalendario();
-      cargarCalendarioOficial();
+      cargarCarrerasOficiales();
       cargarParticipacionesOficiales();
+      cargarEventosCalendario();
     } else if (pestanaActiva === 'fama') {
-      cargarMiembros();
-      cargarSalonDeLaFama();
+      cargarHallFama();
     } else if (pestanaActiva === 'miembros') {
       cargarMiembros();
-    } else if (pestanaActiva === 'historia') {
-      cargarConfiguracion();
+    } else if (pestanaActiva === 'campeonato') {
+      cargarEventos();
+      cargarInscripciones();
+      cargarCampeonatos();
     }
-  }, [pestanaActiva, esAdminEfectivo, usuario]);
+  }, [pestanaActiva]);
 
-  const exigirSesion = (mensaje = 'INICIÁ SESIÓN PARA CONTINUAR') => {
-    if (!usuario) {
-      setAvisoSesion(mensaje);
+  useEffect(() => {
+    const noticiasVisibles = noticias.filter((n) => Number(n.oculto ?? 0) === 0);
+    if (noticiasVisibles.length <= 1) return;
+    const intervalo = setInterval(() => {
+      setSlideActual((prev) => (prev + 1) % noticiasVisibles.length);
+    }, 6000);
+    return () => clearInterval(intervalo);
+  }, [noticias]);
+
+  const irAPestana = (pestana) => {
+    setMenuPrincipalAbierto(false);
+    if (PESTANAS_PROTEGIDAS.includes(pestana) && !usuario) {
+      setPestanaPendiente(pestana);
       setMostrarAuthModal(true);
-      return false;
+      return;
     }
-    return true;
+    setPestanaActiva(pestana);
   };
 
-  async function cargarNoticias() {
-    const { data, error } = await api.from('noticias').select({
-      order: 'orden.asc',
-      limit: 20
-    });
-    if (!error && Array.isArray(data)) {
-      setNoticias(data);
+  const handleSesionConfirmada = (sesionData) => {
+    const userObj = sesionData?.usuario || sesionData || obtenerSesionLocal()?.usuario;
+    const perfilObj = sesionData?.perfil || obtenerSesionLocal()?.perfil || null;
+    const adminFlag = Boolean(sesionData?.esAdmin ?? obtenerSesionLocal()?.esAdmin);
+
+    if (userObj) {
+      guardarSesionLocal({
+        ...(obtenerSesionLocal() || {}),
+        usuario: userObj,
+        perfil: perfilObj,
+        esAdmin: adminFlag,
+        sessionToken: sesionData?.sessionToken || obtenerSesionLocal()?.sessionToken || null
+      });
+      setUsuario(userObj);
+      setPerfil(perfilObj);
+      setEsAdmin(adminFlag);
+      setVistaAdminActiva(true);
     }
-  }
+    setMostrarAuthModal(false);
+    if (pestanaPendiente) {
+      setPestanaActiva(pestanaPendiente);
+      setPestanaPendiente(null);
+    }
+  };
+
+  const handleCerrarSesion = async () => {
+    try {
+      await api.logout();
+    } catch {
+      // ignorar si ya expiró
+    }
+    limpiarSesionLocal();
+    setUsuario(null);
+    setPerfil(null);
+    setEsAdmin(false);
+    setPestanaActiva('inicio');
+  };
+
+  const cargarConfig = async () => {
+    try {
+      const data = await api.getConfig();
+      if (data && typeof data === 'object') {
+        setConfig((prev) => ({
+          ...prev,
+          historia_texto: data.historia_texto ?? prev.historia_texto,
+          instagram: data.instagram ?? prev.instagram,
+          discord: data.discord ?? prev.discord,
+          tiktok: data.tiktok ?? prev.tiktok,
+          inicio_badge: data.inicio_badge ?? prev.inicio_badge,
+          inicio_titulo: data.inicio_titulo ?? prev.inicio_titulo,
+          inicio_subtitulo: data.inicio_subtitulo ?? prev.inicio_subtitulo,
+          noticias_ocultas: Number(data.noticias_ocultas ?? prev.noticias_ocultas ?? 0)
+        }));
+      }
+    } catch (err) {
+      console.error('Error cargando config:', err);
+    }
+  };
+
+  const cargarNoticias = async () => {
+    try {
+      const data = await api.getNoticias();
+      if (Array.isArray(data)) {
+        const ordenadas = [...data].sort(
+          (a, b) => (Number(a.orden) || 999) - (Number(b.orden) || 999)
+        );
+        setNoticias(ordenadas);
+        setSlideActual(0);
+      }
+    } catch (err) {
+      console.error('Error cargando noticias:', err);
+    }
+  };
+
+  const cargarEventos = async () => {
+    try {
+      const data = await api.getEventos();
+      if (Array.isArray(data)) {
+        setEventos(data);
+      }
+    } catch (err) {
+      console.error('Error cargando eventos:', err);
+    }
+  };
+
+  const cargarInscripciones = async () => {
+    try {
+      const data = await api.getInscripciones();
+      if (Array.isArray(data)) {
+        setInscripciones(data);
+      }
+    } catch (err) {
+      console.error('Error cargando inscripciones:', err);
+    }
+  };
+
+  const cargarCampeonatos = async () => {
+    try {
+      const data = await api.getCampeonatos();
+      if (Array.isArray(data)) {
+        setCampeonatosDisponibles(data);
+      }
+    } catch (err) {
+      console.error('Error cargando campeonatos:', err);
+    }
+  };
+
+  const cargarCarrerasOficiales = async () => {
+    try {
+      const data = await api.getCarrerasOficiales();
+      if (Array.isArray(data)) {
+        setCarrerasOficiales(data);
+      }
+    } catch (err) {
+      console.error('Error cargando carreras oficiales:', err);
+    }
+  };
+
+  const cargarParticipacionesOficiales = async () => {
+    try {
+      const data = await api.getParticipacionesOficiales();
+      if (Array.isArray(data)) {
+        setParticipacionesOficiales(data);
+      }
+    } catch (err) {
+      console.error('Error cargando participaciones oficiales:', err);
+    }
+  };
+
+  const cargarEventosCalendario = async () => {
+    try {
+      const data = await api.getCalendario();
+      if (Array.isArray(data)) {
+        setEventosCalendario(data);
+      }
+    } catch (err) {
+      console.error('Error cargando calendario:', err);
+    }
+  };
+
+  const cargarHallFama = async () => {
+    try {
+      const data = await api.getHallFama();
+      if (Array.isArray(data)) {
+        const ordenados = [...data].sort(
+          (a, b) => (Number(b.campeonatos) || 0) - (Number(a.campeonatos) || 0)
+        );
+        setHallFama(ordenados);
+      }
+    } catch (err) {
+      console.error('Error cargando hall de la fama:', err);
+    }
+  };
+
+  const cargarMiembros = async () => {
+    try {
+      const data = await api.getMiembros();
+      if (Array.isArray(data)) {
+        setMiembros(data);
+      }
+    } catch (err) {
+      console.error('Error cargando miembros:', err);
+    }
+  };
+
+  const handleGuardarConfig = async (e) => {
+    e.preventDefault();
+    try {
+      await api.updateConfig(config);
+      setEditandoConfig(false);
+      await cargarConfig();
+    } catch (err) {
+      alert(err.message || 'No se pudo guardar la configuración.');
+    }
+  };
+
+  const handleToggleOcultarNoticias = async () => {
+    const nuevoEstado = Number(config.noticias_ocultas) === 1 ? 0 : 1;
+    try {
+      await api.updateConfig({
+        ...config,
+        noticias_ocultas: nuevoEstado
+      });
+      setConfig((prev) => ({ ...prev, noticias_ocultas: nuevoEstado }));
+    } catch (err) {
+      alert(err.message || 'No se pudo actualizar la visibilidad de noticias.');
+    }
+  };
 
   const abrirNuevaNoticia = () => {
     setEditandoNoticiaId(null);
-    const hoyStr = new Date().toLocaleDateString('es-AR', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric'
-    }).toUpperCase();
     setFormNoticia({
       titulo: '',
-      fecha_texto: hoyStr,
+      fecha_texto: new Date().toLocaleDateString('es-AR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric'
+      }).toUpperCase(),
       resumen: '',
       contenido: '',
       imagen_url: '',
@@ -823,1511 +757,790 @@ export default function App() {
       resumen: item.resumen || '',
       contenido: item.contenido || '',
       imagen_url: item.imagen_url || '',
-      orden: item.orden ?? 0
+      orden: item.orden || 1
     });
     setMostrarFormNoticia(true);
   };
 
   const handleGuardarNoticia = async (e) => {
     e.preventDefault();
-    if (!esAdminEfectivo || !formNoticia.titulo.trim()) return;
-
+    if (!formNoticia.titulo.trim()) return;
     setGuardandoNoticia(true);
     try {
       const payload = {
-        titulo: formNoticia.titulo.trim().toUpperCase(),
-        fecha_texto: (formNoticia.fecha_texto || '').trim().toUpperCase() || 'NOVEDAD OFICIAL',
-        resumen: (formNoticia.resumen || '').trim(),
-        contenido: (formNoticia.contenido || '').trim() || (formNoticia.resumen || '').trim(),
+        titulo: formNoticia.titulo.trim(),
+        fecha_texto: formNoticia.fecha_texto.trim(),
+        resumen: formNoticia.resumen.trim(),
+        contenido: formNoticia.contenido.trim(),
         imagen_url: normalizarUrlImagen(formNoticia.imagen_url),
-        orden: parseInt(formNoticia.orden, 10) || 0,
-        activa: 1
+        orden: Number(formNoticia.orden) || 1
       };
 
-      const { error } = editandoNoticiaId
-        ? await api.from('noticias').eq('id', editandoNoticiaId).update(payload)
-        : await api.from('noticias').insert([{
-            id: crypto.randomUUID(),
-            ...payload,
-            created_at: new Date().toISOString()
-          }]);
-
-      if (error) {
-        alert('Error al guardar noticia: ' + error.message);
-        return;
+      if (editandoNoticiaId) {
+        await api.updateNoticia(editandoNoticiaId, payload);
+      } else {
+        await api.createNoticia(payload);
       }
 
       setMostrarFormNoticia(false);
       setEditandoNoticiaId(null);
       await cargarNoticias();
-      setSlideActual(0);
+    } catch (err) {
+      alert(err.message || 'Error al guardar la noticia.');
     } finally {
       setGuardandoNoticia(false);
     }
   };
 
   const handleEliminarNoticia = async (id) => {
-    if (!esAdminEfectivo) return;
-    if (!confirm('¿Eliminar esta noticia del carrusel?')) return;
-    const { error } = await api.from('noticias').eq('id', id).delete();
-    if (error) {
-      alert('Error al eliminar noticia: ' + error.message);
-      return;
-    }
-    if (noticiaLecturaModal?.id === id) {
-      setNoticiaLecturaModal(null);
-    }
-    await cargarNoticias();
-  };
-
-  const handleToggleVisibleNoticias = async (mostrar) => {
-    if (!esAdminEfectivo || noticias.length === 0) return;
-    const valor = mostrar ? 1 : 0;
-    for (const n of noticias) {
-      await api.from('noticias').eq('id', n.id).update({ activa: valor });
-    }
-    await cargarNoticias();
-    setSlideActual(0);
-  };
-
-  const cambiarSlide = (dir) => {
-    if (slidesActivos.length <= 1) return;
-    setSlideActual((prev) => (prev + dir + slidesActivos.length) % slidesActivos.length);
-  };
-
-  async function cargarConfiguracion(forzar = false) {
-    if (!forzar) {
-      const cached = leerCache('esp_config');
-      if (cached) {
-        setConfig(prev => ({ ...prev, ...cached }));
-        return;
-      }
-    }
-
-    const { data } = await api
-      .from('configuracion_equipo')
-      .eq('id', 1)
-      .single()
-      .select();
-
-    if (data) {
-      const nuevaConfig = {
-        instagram: data.instagram || 'https://instagram.com',
-        discord: data.discord || 'https://discord.gg',
-        tiktok: data.tiktok || 'https://tiktok.com',
-        historia_texto: data.historia_texto || '',
-        inicio_badge: data.inicio_badge || DEFAULT_INICIO_BADGE,
-        inicio_titulo: data.inicio_titulo || DEFAULT_INICIO_TITULO
-      };
-      setConfig(nuevaConfig);
-      guardarCache('esp_config', nuevaConfig);
-    }
-  }
-
-  async function cargarEventos() {
-    const mapaGuardado = leerMapaImagenesEventos();
-    const { data } = await api.from('eventos').select({
-      order: 'created_at.desc',
-      limit: 60
-    });
-    if (Array.isArray(data)) {
-      setEventos((prevEventos) => {
-        const mapaPrevio = new Map(prevEventos.map((item) => [String(item.id), item]));
-        return data.map((item) => {
-          const anterior = mapaPrevio.get(String(item.id));
-          const imgServidor = normalizarUrlImagen(item.imagen_url || item.imagen || item.foto || item.miniatura);
-          const imgLocal = item.id ? mapaGuardado[String(item.id)] : '';
-          const imgAnterior = normalizarUrlImagen(anterior?.imagen_url);
-          return {
-            ...anterior,
-            ...item,
-            imagen_url: imgServidor || imgLocal || imgAnterior || ''
-          };
-        });
-      });
-    }
-  }
-
-  async function cargarInscripciones() {
-    const { data } = await api.from('inscripciones').select({
-      order: 'created_at.desc'
-    });
-    if (Array.isArray(data)) setInscripciones(data);
-  }
-
-  async function cargarCampeonatosSelect() {
-    const { data } = await api.from('campeonatos').select({
-      order: 'nombre.asc'
-    });
-    if (Array.isArray(data)) setCampeonatosDisponibles(data);
-  }
-
-  async function cargarCalendario() {
-    const { data } = await api.from('calendario').select({
-      order: 'fecha.asc'
-    });
-    if (Array.isArray(data)) setCalendario(data);
-  }
-
-  async function cargarCalendarioOficial() {
-    const { data, error } = await api.from('calendario_oficial').select({
-      order: 'fecha.asc'
-    });
-    if (!error && Array.isArray(data)) {
-      setCarrerasOficiales(data);
-    }
-  }
-
-  async function cargarParticipacionesOficiales() {
-    const { data, error } = await api.from('participaciones_calendario').select();
-    if (!error && Array.isArray(data)) {
-      setParticipacionesOficiales(data);
-    }
-  }
-
-  const extraerPaisYDescripcionCarrera = (carrera) => {
-    const rawDesc = String(carrera?.descripcion || '');
-    const match = rawDesc.match(/\[PAIS:([^\]]+)\]\s*/i);
-    const pais = match ? match[1].trim().toUpperCase() : (carrera?.pais ? String(carrera.pais).toUpperCase() : 'ESPAÑA');
-    const descripcionLimpia = match ? rawDesc.replace(match[0], '').trim() : rawDesc.trim();
-    return { pais, descripcionLimpia };
-  };
-
-  const handleCrearCarreraOficial = async (e) => {
-    e.preventDefault();
-    if (!esAdminEfectivo || !nuevaCarreraOficial.titulo.trim() || !nuevaCarreraOficial.fecha) return;
-
-    const paisElegido = (nuevaCarreraOficial.pais || 'ESPAÑA').trim().toUpperCase();
-    const descripcionConPais = (nuevaCarreraOficial.descripcion || '').trim().toUpperCase();
-
-    const payload = {
-      id: crypto.randomUUID(),
-      titulo: nuevaCarreraOficial.titulo.trim().toUpperCase(),
-      subtitulo: (nuevaCarreraOficial.subtitulo || 'RALLY OFICIAL').trim().toUpperCase(),
-      fecha: nuevaCarreraOficial.fecha,
-      horario: (nuevaCarreraOficial.horario || '21:00 HS').trim().toUpperCase(),
-      descripcion: descripcionConPais
-        ? `[PAIS:${paisElegido}] ${descripcionConPais}`
-        : `[PAIS:${paisElegido}]`,
-      imagen_url: normalizarUrlImagen(nuevaCarreraOficial.imagen_url)
-    };
-
-    const { error } = await api.from('calendario_oficial').insert([payload]);
-    if (error) {
-      alert('Error al crear carrera oficial: ' + error.message);
-      return;
-    }
-
-    setNuevaCarreraOficial({
-      titulo: '',
-      subtitulo: '',
-      pais: 'ESPAÑA',
-      fecha: '',
-      horario: '',
-      descripcion: '',
-      imagen_url: ''
-    });
-    await cargarCalendarioOficial();
-  };
-
-  const abrirEditarCarreraOficial = (carrera) => {
-    if (!esAdminEfectivo || !carrera) return;
-    const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
-    setCarreraEditandoModal(carrera);
-    setFormEditarCarrera({
-      titulo: (carrera.titulo || '').toUpperCase(),
-      subtitulo: (carrera.subtitulo || 'RALLY OFICIAL').toUpperCase(),
-      pais: pais || 'ESPAÑA',
-      fecha: carrera.fecha || '',
-      horario: (carrera.horario || '21:00 HS').toUpperCase(),
-      descripcion: descripcionLimpia.toUpperCase(),
-      imagen_url: normalizarUrlImagen(carrera.imagen_url)
-    });
-  };
-
-  const handleGuardarEdicionCarreraOficial = async (e) => {
-    e.preventDefault();
-    if (!esAdminEfectivo || !carreraEditandoModal?.id || !formEditarCarrera.titulo.trim() || !formEditarCarrera.fecha) {
-      return;
-    }
-
-    setGuardandoEdicionCarrera(true);
+    if (!confirm('¿Eliminar esta noticia?')) return;
     try {
-      const paisElegido = (formEditarCarrera.pais || 'ESPAÑA').trim().toUpperCase();
-      const descLimpia = (formEditarCarrera.descripcion || '').trim().toUpperCase();
-
-      const payloadActualizacion = {
-        titulo: formEditarCarrera.titulo.trim().toUpperCase(),
-        subtitulo: (formEditarCarrera.subtitulo || 'RALLY OFICIAL').trim().toUpperCase(),
-        fecha: formEditarCarrera.fecha,
-        horario: (formEditarCarrera.horario || '21:00 HS').trim().toUpperCase(),
-        descripcion: descLimpia ? `[PAIS:${paisElegido}] ${descLimpia}` : `[PAIS:${paisElegido}]`,
-        imagen_url: normalizarUrlImagen(formEditarCarrera.imagen_url)
-      };
-
-      const { error } = await api
-        .from('calendario_oficial')
-        .eq('id', carreraEditandoModal.id)
-        .update(payloadActualizacion);
-
-      if (error) {
-        alert('Error al actualizar carrera oficial: ' + error.message);
-        return;
-      }
-
-      setCarrerasOficiales((prev) =>
-        prev.map((item) => (item.id === carreraEditandoModal.id ? { ...item, ...payloadActualizacion } : item))
-      );
-      setCarreraEditandoModal(null);
-      await cargarCalendarioOficial();
-    } finally {
-      setGuardandoEdicionCarrera(false);
-    }
-  };
-
-  const handleEliminarCarreraOficial = async (id) => {
-    if (!esAdminEfectivo) return;
-    if (!confirm('¿Eliminar esta carrera del Calendario Oficial?')) return;
-    const { error } = await api.from('calendario_oficial').eq('id', id).delete();
-    if (error) {
-      alert('Error al eliminar carrera oficial: ' + error.message);
-      return;
-    }
-    await cargarCalendarioOficial();
-  };
-
-  const handleToggleParticipoOficial = async (carrera) => {
-    if (!exigirSesion('INICIÁ SESIÓN PARA MARCAR PARTICIPACIÓN')) return;
-
-    const pilotoNombre = (
-      perfil?.nombre_piloto ||
-      usuario?.email?.split('@')[0] ||
-      'PILOTO'
-    ).trim().toUpperCase();
-
-    const existente = participacionesOficiales.find(
-      (p) =>
-        String(p.carrera_id) === String(carrera.id) &&
-        String(p.piloto_nombre || '').trim().toUpperCase() === pilotoNombre
-    );
-
-    if (existente) {
-      const { error } = await api
-        .from('participaciones_calendario')
-        .eq('id', existente.id)
-        .delete();
-      if (error) {
-        alert('Error al quitar participación: ' + error.message);
-        return;
-      }
-    } else {
-      const { error } = await api.from('participaciones_calendario').insert([
-        {
-          id: crypto.randomUUID(),
-          carrera_id: carrera.id,
-          piloto_nombre: pilotoNombre,
-          steam_id: perfil?.steam_id || '',
-          pais_origen: perfil?.nacionalidad || 'ARGENTINA',
-          equipo: perfil?.equipo || 'PILOTO INVITADO',
-          email: usuario?.email || '',
-          estado: 'participo',
-          created_at: new Date().toISOString()
-        }
-      ]);
-      if (error) {
-        alert('Error al registrar participación: ' + error.message);
-        return;
-      }
-    }
-
-    await cargarParticipacionesOficiales();
-  };
-
-  async function cargarSalonDeLaFama() {
-    const { data, error } = await api.from('salon_fama').select({
-      order: 'campeonatos.desc'
-    });
-    if (error) {
-      console.error('Error al cargar Salón de la Fama:', error);
-      setHallFama([]);
-      return;
-    }
-    if (Array.isArray(data)) {
-      const listaConPuestos = data.map((p, idx) => ({ ...p, puesto: idx + 1 }));
-      setHallFama(listaConPuestos);
-    }
-  }
-
-  async function cargarMiembros() {
-    const { data } = await api.from('perfiles').select();
-    if (Array.isArray(data)) setMiembros(data);
-  }
-
-  const abrirModalMiembroAdmin = (miembro) => {
-    const esOficialActual = Number(miembro.es_oficial) === 1 ? 1 : 0;
-    setMiembroSeleccionadoAdmin(miembro);
-    setFormMiembroAdmin({
-      nombre_piloto: miembro.nombre_piloto || '',
-      email: miembro.email || '',
-      telefono: miembro.telefono || '',
-      steam_id: miembro.steam_id || '',
-      cumpleanos: miembro.cumpleanos || '',
-      nacionalidad: miembro.nacionalidad || 'ARGENTINA 🇦🇷',
-      provincia: miembro.provincia || '',
-      equipo: miembro.equipo || (esOficialActual === 1 ? 'ESPÍNDOLA COMPETICIÓN' : 'INVITADO'),
-      es_oficial: esOficialActual,
-      avatar_url: miembro.avatar_url || ''
-    });
-  };
-
-  const handleGuardarMiembroAdmin = async (e) => {
-    e.preventDefault();
-    if (!esAdminEfectivo || !miembroSeleccionadoAdmin?.id) return;
-
-    setGuardandoMiembroAdmin(true);
-    try {
-      const nombreLimpio = (formMiembroAdmin.nombre_piloto || '').trim();
-      const emailLimpio = (formMiembroAdmin.email || '').trim().toLowerCase();
-      const fotoLimpia = normalizarUrlImagen(formMiembroAdmin.avatar_url) || null;
-      const esOficialNum = Number(formMiembroAdmin.es_oficial) === 1 ? 1 : 0;
-      const equipoIngresado = (formMiembroAdmin.equipo || '').trim().toUpperCase();
-      const equipoFinal = esOficialNum === 1
-        ? (equipoIngresado || 'ESPÍNDOLA COMPETICIÓN')
-        : (equipoIngresado || 'INVITADO');
-
-      const payloadActualizacion = {
-        nombre_piloto: nombreLimpio,
-        telefono: (formMiembroAdmin.telefono || '').trim(),
-        steam_id: (formMiembroAdmin.steam_id || '').trim(),
-        cumpleanos: (formMiembroAdmin.cumpleanos || '').trim() || null,
-        nacionalidad: (formMiembroAdmin.nacionalidad || '').trim(),
-        provincia: (formMiembroAdmin.provincia || '').trim(),
-        equipo: equipoFinal,
-        es_oficial: esOficialNum,
-        avatar_url: fotoLimpia,
-        updated_at: new Date().toISOString()
-      };
-
-      if (emailLimpio) {
-        payloadActualizacion.email = emailLimpio;
-      }
-
-      const { error } = await api
-        .from('perfiles')
-        .eq('id', miembroSeleccionadoAdmin.id)
-        .update(payloadActualizacion);
-
-      if (error) {
-        alert('Error al actualizar datos del miembro: ' + error.message);
-        return;
-      }
-
-      if (usuario?.id && String(usuario.id) === String(miembroSeleccionadoAdmin.id)) {
-        await verificarAdminYPerfil(usuario);
-      }
-
-      await cargarMiembros();
-      alert('¡Datos del piloto actualizados con éxito!');
-      setMiembroSeleccionadoAdmin(null);
+      await api.deleteNoticia(id);
+      await cargarNoticias();
     } catch (err) {
-      console.error('Error al guardar datos de miembro en vista admin:', err);
-      alert('Ocurrió un error inesperado al guardar los datos.');
-    } finally {
-      setGuardandoMiembroAdmin(false);
-    }
-  };
-
-  async function cargarAsistentesCalendario(calendarioId) {
-    const { data } = await api.from('asistencias_calendario').select({
-      eq_calendario_id: calendarioId
-    });
-    if (Array.isArray(data)) setAsistentesEvento(data);
-  }
-
-  async function verificarAdminYPerfil(user) {
-    if (!user) return null;
-    const emailNormalizado = (user.email || '').toLowerCase().trim();
-    const tienePermisoAdmin = Boolean(user.isAdmin) || ADMINS_EMAILS.includes(emailNormalizado);
-
-    setEsAdmin(tienePermisoAdmin);
-
-    if (user.id) {
-      const { data } = await api
-        .from('perfiles')
-        .eq('id', user.id)
-        .single()
-        .select();
-      if (data) {
-        setPerfil(data);
-        return data;
-      }
-    }
-    return null;
-  }
-
-  const handleSesionConfirmada = (userObj) => {
-    try {
-      localStorage.setItem(SESION_STORAGE_KEY, JSON.stringify(userObj));
-    } catch {
-      // ignorar error de storage
-    }
-    setUsuario(userObj);
-    setAvisoSesion('');
-    verificarAdminYPerfil(userObj);
-
-    if (pestanaPendiente) {
-      setPestanaActiva(pestanaPendiente);
-      setPestanaPendiente(null);
-    }
-  };
-
-  const handleLogout = () => {
-    if (typeof api.logout === 'function') {
-      api.logout();
-    }
-    try {
-      localStorage.removeItem(SESION_STORAGE_KEY);
-    } catch {
-      // ignorar error de storage
-    }
-    setUsuario(null);
-    setPerfil(null);
-    setEsAdmin(false);
-    setVistaAdminActiva(false);
-    setPestanaPendiente(null);
-    setEventoResultadoAbierto(null);
-    setMenuCategoriasResultadoAbierto(false);
-
-    if (PESTANAS_PROTEGIDAS.has(pestanaActiva) || pestanaActiva === 'perfil') {
-      setPestanaActiva('inicio');
-    }
-  };
-
-  const handleGuardarConfig = async (e) => {
-    e.preventDefault();
-    const normalizarUrl = (url) => {
-      const limpio = (url || '').trim();
-      if (!limpio) return '';
-      if (limpio.startsWith('http://') || limpio.startsWith('https://')) return limpio;
-      return `https://${limpio}`;
-    };
-
-    const configLimpia = {
-      instagram: normalizarUrl(config.instagram),
-      discord: normalizarUrl(config.discord),
-      tiktok: normalizarUrl(config.tiktok),
-      historia_texto: config.historia_texto,
-      inicio_badge: (config.inicio_badge || '').trim().toUpperCase() || DEFAULT_INICIO_BADGE,
-      inicio_titulo: (config.inicio_titulo || '').trim().toUpperCase()
-    };
-
-    const payload = {
-      id: 1,
-      ...configLimpia,
-      updated_at: new Date().toISOString()
-    };
-
-    const { error } = await api.from('configuracion_equipo').insert(payload, { upsert: true });
-
-    if (error) {
-      alert('Error al guardar configuración: ' + error.message);
-    } else {
-      setConfig(configLimpia);
-      guardarCache('esp_config', configLimpia);
-      alert('¡Cambios guardados exitosamente!');
-      setEditandoConfig(false);
+      alert(err.message || 'No se pudo eliminar la noticia.');
     }
   };
 
   const handleCrearEvento = async (e) => {
     e.preventDefault();
-    if (!nuevoEvento.titulo || !nuevoEvento.fecha) return;
-
-    const paisElegido = (nuevoEvento.pais || 'ARGENTINA').trim().toUpperCase();
-    const imagenElegida = normalizarUrlImagen(nuevoEvento.imagen_url);
-    const idNuevoEvento = crypto.randomUUID();
-
-    const datosInsertar = {
-      id: idNuevoEvento,
-      titulo: nuevoEvento.titulo.trim().toUpperCase(),
-      pais: paisElegido,
-      fecha: nuevoEvento.fecha,
-      horario: (nuevoEvento.horario || '21:00 HS').trim().toUpperCase(),
-      categorias: (nuevoEvento.categorias || '').trim().toUpperCase(),
-      modelos_autos: (nuevoEvento.modelos_autos || '').trim().toUpperCase(),
-      campeonato_id: nuevoEvento.campeonato_id ? nuevoEvento.campeonato_id : null,
-      numero_fecha: nuevoEvento.campeonato_id ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : null,
-      imagen_url: imagenElegida,
-      archivado: 0,
-      finalizado: 0
-    };
-
-    const { error } = await api.from('eventos').insert([datosInsertar]);
-
-    if (error) {
-      alert('Error al guardar el evento en la base de datos: ' + error.message);
-      return;
-    }
-
-    setImagenesEventosLocales((prev) => {
-      const siguiente = { ...prev };
-      if (imagenElegida) {
-        siguiente[String(idNuevoEvento)] = imagenElegida;
-      } else {
-        delete siguiente[String(idNuevoEvento)];
-      }
-      guardarMapaImagenesEventos(siguiente);
-      return siguiente;
-    });
-
-    setEventos((prev) => [datosInsertar, ...prev]);
-    setNuevoEvento({
-      titulo: '',
-      pais: 'ARGENTINA',
-      fecha: '',
-      horario: '',
-      categorias: '',
-      modelos_autos: '',
-      campeonato_id: '',
-      numero_fecha: 1,
-      imagen_url: ''
-    });
-    setSubVistaEventos('activos');
-    await cargarEventos();
-  };
-
-  const actualizarResultadoDeEvento = (eventoId, updater) => {
-    const key = String(eventoId);
-    setResultadosEventos((prev) => {
-      const evObj = eventos.find((e) => String(e.id) === key) || { id: eventoId };
-      const insEv = inscripciones.filter((i) => String(i.evento_id) === key);
-      const actual = prev[key] || crearDatosResultadoInicialEvento(evObj, insEv, miembros);
-      const siguienteDato = typeof updater === 'function' ? updater(actual) : { ...actual, ...updater };
-      const siguienteMapa = {
-        ...prev,
-        [key]: siguienteDato
-      };
-      guardarMapaResultadosEventos(siguienteMapa);
-      return siguienteMapa;
-    });
-  };
-
-  const handleFinalizarEvento = async (ev) => {
-    if (!esAdminEfectivo || !ev) return;
-
-    const evId = String(ev.id);
-    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
-    const datosResultado = resultadosEventos[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
-
-    setResultadosEventos((prev) => {
-      const siguiente = {
-        ...prev,
-        [evId]: {
-          ...datosResultado,
-          finalizadoEn: new Date().toISOString()
-        }
-      };
-      guardarMapaResultadosEventos(siguiente);
-      return siguiente;
-    });
-
-    const { error } = await api
-      .from('eventos')
-      .eq('id', ev.id)
-      .update({ finalizado: 1, archivado: 1 });
-
-    if (error) {
-      await api.from('eventos').eq('id', ev.id).update({ archivado: 1 });
-    }
-
-    setEventos((prev) =>
-      prev.map((item) =>
-        String(item.id) === evId ? { ...item, finalizado: 1, archivado: 1 } : item
-      )
-    );
-
-    setEventoResultadoAbierto(null);
-    setFiltroCategoriaResultado('GENERAL');
-    setMenuCategoriasResultadoAbierto(false);
-    setPestanaActiva('resultados');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleAplicarSancionResultado = (e, eventoId) => {
-    e.preventDefault();
-    if (!esAdminEfectivo || !eventoId) return;
-    const segundosPen = parseFloat(formSancionAdmin.segundos) || 0;
-    const tramoTexto = (formSancionAdmin.tramo || 'TRAMO 1').trim().toUpperCase();
-    const motivoTexto = (formSancionAdmin.motivo || 'PENALIZACIÓN DE TIEMPO').trim().toUpperCase();
-
-    actualizarResultadoDeEvento(eventoId, (actual) => {
-      const objetivoId = formSancionAdmin.pilotoId || actual.clasificacion?.[0]?.id;
-      let pilotoAfectado = null;
-
-      const nuevaClasificacion = (actual.clasificacion || []).map((p) => {
-        if (String(p.id) === String(objetivoId)) {
-          pilotoAfectado = p.piloto;
-          return {
-            ...p,
-            penalizacionSeg: (parseFloat(p.penalizacionSeg) || 0) + segundosPen,
-            motivoSancion: `${tramoTexto} • ${motivoTexto}`
-          };
-        }
-        return p;
-      });
-
-      const nuevasSanciones = pilotoAfectado
-        ? [
-            ...(actual.sanciones || []),
-            {
-              id: crypto.randomUUID(),
-              piloto: pilotoAfectado,
-              tramo: tramoTexto,
-              segundos: segundosPen,
-              motivo: motivoTexto,
-              fecha: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-            }
-          ]
-        : actual.sanciones || [];
-
-      return {
-        ...actual,
-        clasificacion: nuevaClasificacion,
-        sanciones: nuevasSanciones
-      };
-    });
-
-    setFormSancionAdmin((prev) => ({ ...prev, motivo: '' }));
-    setEstadoGuardadoAdminResultado('SANCIÓN APLICADA Y GUARDADA');
-  };
-
-  const handleAjustarPenalizacionRapida = (eventoId, pilotoId, deltaSeg, tramoLabel = 'TRAMO GENERAL') => {
-    if (!esAdminEfectivo) return;
-    actualizarResultadoDeEvento(eventoId, (actual) => {
-      let nombrePiloto = '';
-      const nuevaClasificacion = (actual.clasificacion || []).map((p) => {
-        if (String(p.id) === String(pilotoId)) {
-          nombrePiloto = p.piloto;
-          const penActual = parseFloat(p.penalizacionSeg) || 0;
-          const penNueva = Math.max(0, penActual + deltaSeg);
-          return {
-            ...p,
-            penalizacionSeg: penNueva,
-            motivoSancion: penNueva > 0 ? (p.motivoSancion || `${tramoLabel} • PENALIZACIÓN ADMIN`) : ''
-          };
-        }
-        return p;
-      });
-
-      const nuevasSanciones =
-        deltaSeg > 0 && nombrePiloto
-          ? [
-              ...(actual.sanciones || []),
-              {
-                id: crypto.randomUUID(),
-                piloto: nombrePiloto,
-                tramo: tramoLabel,
-                segundos: deltaSeg,
-                motivo: `PENALIZACIÓN +${deltaSeg}S`,
-                fecha: new Date().toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
-              }
-            ]
-          : actual.sanciones || [];
-
-      return {
-        ...actual,
-        clasificacion: nuevaClasificacion,
-        sanciones: nuevasSanciones
-      };
-    });
-    setEstadoGuardadoAdminResultado('PENALIZACIÓN ACTUALIZADA');
-  };
-
-  const handleEditarTramoPiloto = (eventoId, pilotoId, tramoIdx, nuevoTiempoStr) => {
-    if (!esAdminEfectivo) return;
-    const nuevoSeg = parsearTiempoSegundos(nuevoTiempoStr);
-    if (nuevoSeg === null) return;
-
-    actualizarResultadoDeEvento(eventoId, (actual) => {
-      const nuevaClasificacion = (actual.clasificacion || []).map((p) => {
-        if (String(p.id) !== String(pilotoId)) return p;
-        const tramosActuales = Array.isArray(p.tramosSeg) ? [...p.tramosSeg] : [60, 60, 60, 60];
-        while (tramosActuales.length <= tramoIdx) {
-          tramosActuales.push(60);
-        }
-        tramosActuales[tramoIdx] = nuevoSeg;
-        const nuevaSumaBase = tramosActuales.reduce(
-          (acc, val) => (typeof val === 'number' && !Number.isNaN(val) ? acc + val : acc),
-          0
-        );
-        return {
-          ...p,
-          tramosSeg: tramosActuales,
-          tiempoBaseSeg: nuevaSumaBase
-        };
-      });
-
-      return {
-        ...actual,
-        clasificacion: nuevaClasificacion
-      };
-    });
-    setEstadoGuardadoAdminResultado('TIEMPO DE TRAMO ACTUALIZADO');
-  };
-
-  const handleAgregarPilotoResultado = (e, eventoId) => {
-    e.preventDefault();
-    if (!esAdminEfectivo || !formAgregarPilotoResultado.piloto.trim()) return;
-    const tiempoSeg = parsearTiempoSegundos(formAgregarPilotoResultado.tiempo) ?? 245;
-
-    actualizarResultadoDeEvento(eventoId, (actual) => {
-      const nuevoPiloto = {
-        id: crypto.randomUUID(),
-        piloto: formAgregarPilotoResultado.piloto.trim().toUpperCase(),
-        categoria: (formAgregarPilotoResultado.categoria || 'GENERAL').trim().toUpperCase(),
-        auto: (formAgregarPilotoResultado.auto || 'RALLY CAR').trim().toUpperCase(),
-        pais: (formAgregarPilotoResultado.pais || 'ARGENTINA').trim().toUpperCase(),
-        foto: FOTO_DEFAULT_FAMA,
-        tiempoBaseSeg: tiempoSeg,
-        penalizacionSeg: 0,
-        motivoSancion: '',
-        tramosSeg: [tiempoSeg / 4, tiempoSeg / 4, tiempoSeg / 4, tiempoSeg / 4],
-        puntosAsignados: 10
-      };
-      return {
-        ...actual,
-        clasificacion: [...(actual.clasificacion || []), nuevoPiloto]
-      };
-    });
-
-    setFormAgregarPilotoResultado((prev) => ({ ...prev, piloto: '', auto: '' }));
-    setEstadoGuardadoAdminResultado('TIEMPO MANUAL AGREGADO');
-  };
-
-  const handleForzarGuardadoSesionResultado = (ev, datosResultado) => {
-    if (!esAdminEfectivo || !ev) return;
-    const evId = String(ev.id);
-    setResultadosEventos((prev) => {
-      const siguiente = {
-        ...prev,
-        [evId]: {
-          ...datosResultado,
-          forzadoGuardadoEn: new Date().toISOString()
-        }
-      };
-      guardarMapaResultadosEventos(siguiente);
-      return siguiente;
-    });
-    setEstadoGuardadoAdminResultado('SESIÓN FORZADA Y GUARDADA EN LOCAL');
-  };
-
-  const handleResetearResultadoEvento = (ev) => {
-    if (!esAdminEfectivo || !ev) return;
-    if (!confirm(`¿Resetear todos los tiempos, sanciones y registros de "${ev.titulo}" a los valores iniciales?`)) {
-      return;
-    }
-    const evId = String(ev.id);
-    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
-    const inicial = crearDatosResultadoInicialEvento(ev, insEv, miembros);
-
-    setResultadosEventos((prev) => {
-      const siguiente = {
-        ...prev,
-        [evId]: inicial
-      };
-      guardarMapaResultadosEventos(siguiente);
-      return siguiente;
-    });
-    setEstadoGuardadoAdminResultado('RESULTADOS RESETEADOS');
-  };
-
-  const handleDescargarPdfResultado = (ev, filas, categoriaActiva) => {
-    if (!ev) return;
-    const filasHtml = (filas || [])
-      .map(
-        (f, i) => `
-          <tr>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-weight:bold;">#${i + 1}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.piloto}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.categoria || 'GENERAL'}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.auto || '-'}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">+${parseFloat(f.penalizacionSeg) || 0}s</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-weight:bold;">${formatearTiempoRally(f.tiempoTotalSeg)}</td>
-          </tr>
-        `
-      )
-      .join('');
-
-    const ventana = window.open('', '_blank', 'width=860,height=680');
-    if (!ventana) {
-      alert('Permití las ventanas emergentes para descargar/imprimir el PDF.');
-      return;
-    }
-    ventana.document.write(`
-      <html>
-        <head>
-          <title>${ev.titulo} - Resultados (${categoriaActiva})</title>
-          <style>
-            body { font-family: Arial, sans-serif; padding: 24px; color: #111; }
-            h1 { margin: 0 0 6px; font-size: 22px; }
-            p { margin: 0 0 16px; color: #555; font-size: 13px; }
-            table { width: 100%; border-collapse: collapse; font-size: 13px; }
-            th { text-align: left; padding: 8px; background: #111; color: #fff; }
-          </style>
-        </head>
-        <body>
-          <h1>${ev.titulo} — ${categoriaActiva}</h1>
-          <p>Fecha: ${ev.fecha || '-'} • Modo: ${modoFuenteResultado}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>POS</th>
-                <th>PILOTO</th>
-                <th>CAT.</th>
-                <th>AUTO</th>
-                <th>PEN.</th>
-                <th>TOTAL</th>
-              </tr>
-            </thead>
-            <tbody>${filasHtml}</tbody>
-          </table>
-        </body>
-      </html>
-    `);
-    ventana.document.close();
-    ventana.focus();
-    ventana.print();
-  };
-
-  const handleEnviarPuntosCampeonato = async (ev, datosResultado) => {
-    if (!esAdminEfectivo || !ev) return;
-
-    const ordenada = [...(datosResultado?.clasificacion || [])].sort((a, b) => {
-      const totalA = (parseFloat(a.tiempoBaseSeg) || 0) + (parseFloat(a.penalizacionSeg) || 0);
-      const totalB = (parseFloat(b.tiempoBaseSeg) || 0) + (parseFloat(b.penalizacionSeg) || 0);
-      return totalA - totalB;
-    });
-
-    const puntosEscala = [25, 20, 16, 13, 11, 9, 7, 5, 3, 1];
-
+    if (!nuevoEvento.titulo.trim() || !nuevoEvento.fecha) return;
     try {
-      for (let i = 0; i < ordenada.length; i++) {
-        const fila = ordenada[i];
-        const pts = parseInt(fila.puntosAsignados, 10) || puntosEscala[i] || 1;
-        if (ev.campeonato_id) {
-          await api.from('puntos_campeonato').insert([
-            {
-              id: crypto.randomUUID(),
-              campeonato_id: ev.campeonato_id,
-              evento_id: ev.id,
-              numero_fecha: ev.numero_fecha || 1,
-              piloto: fila.piloto,
-              categoria: fila.categoria || 'GENERAL',
-              auto: fila.auto || '',
-              posicion: i + 1,
-              puntos: pts,
-              created_at: new Date().toISOString()
-            }
-          ]);
-        }
+      const payload = {
+        titulo: nuevoEvento.titulo.trim(),
+        pais_origen: nuevoEvento.pais,
+        fecha: nuevoEvento.fecha,
+        horario: nuevoEvento.horario.trim(),
+        categorias: nuevoEvento.categorias.trim(),
+        modelos_autos: nuevoEvento.modelos_autos.trim(),
+        campeonato_id: nuevoEvento.campeonato_id ? Number(nuevoEvento.campeonato_id) : null,
+        numero_fecha: nuevoEvento.numero_fecha ? Number(nuevoEvento.numero_fecha) : null,
+        imagen_url: normalizarUrlImagen(nuevoEvento.imagen_url)
+      };
+
+      const creado = await api.createEvento(payload);
+      if (creado?.id && nuevoEvento.imagen_url) {
+        setImagenesEventosLocales((prev) => ({
+          ...prev,
+          [String(creado.id)]: normalizarUrlImagen(nuevoEvento.imagen_url)
+        }));
       }
-    } catch {
-      // Si la tabla puntos_campeonato usa otra estructura, conservamos confirmación local
+
+      setNuevoEvento({
+        titulo: '',
+        pais: 'ARGENTINA',
+        fecha: '',
+        horario: '',
+        categorias: '',
+        modelos_autos: '',
+        campeonato_id: '',
+        numero_fecha: '',
+        imagen_url: ''
+      });
+      await cargarEventos();
+    } catch (err) {
+      alert(err.message || 'Error al crear el evento.');
     }
-
-    actualizarResultadoDeEvento(ev.id, (actual) => ({
-      ...actual,
-      puntosEnviados: true,
-      puntosEnviadosEn: new Date().toISOString()
-    }));
-
-    alert(`¡Puntos de "${ev.titulo}" enviados al campeonato con éxito! 🏆`);
   };
 
   const abrirEditarEvento = (ev) => {
-    if (!esAdminEfectivo || !ev) return;
     setEventoEditandoModal(ev);
-    const fotoActual = obtenerImagenEvento(ev, imagenesEventosLocales);
     setFormEditarEvento({
-      titulo: (ev.titulo || '').toUpperCase(),
+      titulo: ev.titulo || '',
       pais: extraerPaisEvento(ev),
       fecha: ev.fecha || '',
-      horario: (ev.horario || '').toUpperCase(),
-      categorias: (ev.categorias || '').toUpperCase(),
-      modelos_autos: (ev.modelos_autos || '').toUpperCase(),
+      horario: ev.horario || '',
+      categorias: ev.categorias || '',
+      modelos_autos: ev.modelos_autos || '',
       campeonato_id: ev.campeonato_id ? String(ev.campeonato_id) : '',
-      numero_fecha: ev.numero_fecha || 1,
-      imagen_url: fotoActual === '/FondoTaller.png' ? '' : fotoActual
+      numero_fecha: ev.numero_fecha ? String(ev.numero_fecha) : '',
+      imagen_url: obtenerImagenEvento(ev, imagenesEventosLocales)
     });
   };
 
   const handleGuardarEdicionEvento = async (e) => {
     e.preventDefault();
-    if (!esAdminEfectivo || !eventoEditandoModal?.id || !formEditarEvento.titulo.trim() || !formEditarEvento.fecha) {
-      return;
-    }
-
+    if (!eventoEditandoModal) return;
     setGuardandoEdicionEvento(true);
     try {
-      const paisElegido = (formEditarEvento.pais || 'ARGENTINA').trim().toUpperCase();
-      const imagenElegida = normalizarUrlImagen(formEditarEvento.imagen_url);
-
-      const payloadActualizacion = {
-        titulo: formEditarEvento.titulo.trim().toUpperCase(),
-        pais: paisElegido,
+      const payload = {
+        titulo: formEditarEvento.titulo.trim(),
+        pais_origen: formEditarEvento.pais,
         fecha: formEditarEvento.fecha,
-        horario: (formEditarEvento.horario || '').trim().toUpperCase(),
-        categorias: (formEditarEvento.categorias || '').trim().toUpperCase(),
-        modelos_autos: (formEditarEvento.modelos_autos || '').trim().toUpperCase(),
-        campeonato_id: formEditarEvento.campeonato_id ? formEditarEvento.campeonato_id : null,
-        numero_fecha: formEditarEvento.campeonato_id ? (parseInt(formEditarEvento.numero_fecha, 10) || 1) : null,
-        imagen_url: imagenElegida
+        horario: formEditarEvento.horario.trim(),
+        categorias: formEditarEvento.categorias.trim(),
+        modelos_autos: formEditarEvento.modelos_autos.trim(),
+        campeonato_id: formEditarEvento.campeonato_id
+          ? Number(formEditarEvento.campeonato_id)
+          : null,
+        numero_fecha: formEditarEvento.numero_fecha
+          ? Number(formEditarEvento.numero_fecha)
+          : null,
+        imagen_url: normalizarUrlImagen(formEditarEvento.imagen_url)
       };
 
-      const { error } = await api
-        .from('eventos')
-        .eq('id', eventoEditandoModal.id)
-        .update(payloadActualizacion);
-
-      if (error) {
-        alert('Error al actualizar el evento: ' + error.message);
-        return;
-      }
-
-      setImagenesEventosLocales((prev) => {
-        const siguiente = { ...prev };
-        if (imagenElegida) {
-          siguiente[String(eventoEditandoModal.id)] = imagenElegida;
-        } else {
-          delete siguiente[String(eventoEditandoModal.id)];
-        }
-        guardarMapaImagenesEventos(siguiente);
-        return siguiente;
-      });
-
-      setEventos((prev) =>
-        prev.map((item) =>
-          String(item.id) === String(eventoEditandoModal.id)
-            ? { ...item, ...payloadActualizacion }
-            : item
-        )
-      );
+      await api.updateEvento(eventoEditandoModal.id, payload);
+      setImagenesEventosLocales((prev) => ({
+        ...prev,
+        [String(eventoEditandoModal.id)]: normalizarUrlImagen(formEditarEvento.imagen_url)
+      }));
       setEventoEditandoModal(null);
       await cargarEventos();
+    } catch (err) {
+      alert(err.message || 'No se pudo actualizar el evento.');
     } finally {
       setGuardandoEdicionEvento(false);
     }
   };
 
   const handleToggleArchivarEvento = async (ev) => {
-    if (!esAdminEfectivo) return;
-    const estaArchivado = Number(ev.archivado) === 1;
-
-    if (estaArchivado) {
-      const { error } = await api
-        .from('eventos')
-        .eq('id', ev.id)
-        .update({ archivado: 0, finalizado: 0 });
-      if (error) {
-        await api.from('eventos').eq('id', ev.id).update({ archivado: 0 });
-      }
-      setEventos((prev) =>
-        prev.map((item) =>
-          item.id === ev.id ? { ...item, archivado: 0, finalizado: 0 } : item
-        )
-      );
-      setSubVistaEventos('activos');
+    try {
+      const nuevoEstado = Number(ev.archivado) === 1 ? 0 : 1;
+      await api.updateEvento(ev.id, { archivado: nuevoEstado });
       await cargarEventos();
-      return;
+    } catch (err) {
+      alert(err.message || 'No se pudo cambiar el estado del evento.');
     }
+  };
 
-    const evId = String(ev.id);
-    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
-    setResultadosEventos((prev) => {
-      if (prev[evId]) return prev;
-      const siguiente = {
+  const handleFinalizarEvento = async (ev) => {
+    try {
+      await api.updateEvento(ev.id, { finalizado: 1 });
+      const insEv = inscripciones.filter((i) => String(i.evento_id) === String(ev.id));
+      setResultadosEventos((prev) => ({
         ...prev,
-        [evId]: crearDatosResultadoInicialEvento(ev, insEv, miembros)
-      };
-      guardarMapaResultadosEventos(siguiente);
-      return siguiente;
-    });
-
-    const { error } = await api
-      .from('eventos')
-      .eq('id', ev.id)
-      .update({ archivado: 1, finalizado: 1 });
-    if (error) {
-      await api.from('eventos').eq('id', ev.id).update({ archivado: 1 });
+        [String(ev.id)]:
+          prev[String(ev.id)] ||
+          crearDatosResultadoInicialEvento(ev, insEv, miembros)
+      }));
+      await cargarEventos();
+    } catch (err) {
+      alert(err.message || 'No se pudo finalizar el evento.');
     }
-    setEventos((prev) =>
-      prev.map((item) =>
-        item.id === ev.id ? { ...item, archivado: 1, finalizado: 1 } : item
-      )
-    );
-    await cargarEventos();
   };
 
   const handleEliminarEvento = async (id) => {
-    if (!confirm('¿Seguro de eliminar este evento?')) return;
-    const { error } = await api
-      .from('eventos')
-      .eq('id', id)
-      .delete();
-    if (error) {
-      alert('Error al eliminar evento: ' + error.message);
-      return;
+    if (!confirm('¿Eliminar este evento?')) return;
+    try {
+      await api.deleteEvento(id);
+      await cargarEventos();
+    } catch (err) {
+      alert(err.message || 'No se pudo eliminar el evento.');
     }
-    setImagenesEventosLocales((prev) => {
-      const siguiente = { ...prev };
-      delete siguiente[String(id)];
-      guardarMapaImagenesEventos(siguiente);
-      return siguiente;
-    });
-    setEventos((prev) => prev.filter((item) => item.id !== id));
-    await cargarEventos();
   };
 
-  const abrirModalEvento = async (ev) => {
-    if (!exigirSesion('INICIÁ SESIÓN PARA INSCRIBIRTE AL EVENTO')) {
-      return;
-    }
-
-    let perfilActual = perfil;
-    if (!perfilActual && usuario) {
-      perfilActual = await verificarAdminYPerfil(usuario);
-    }
-
-    const categoriasLista = ev.categorias
-      ? ev.categorias.split(',').map((c) => c.trim().toUpperCase()).filter(Boolean)
-      : [];
-    const autosLista = ev.modelos_autos
-      ? ev.modelos_autos.split(',').map((m) => m.trim().toUpperCase()).filter(Boolean)
-      : [];
-
-    const nombrePerfil = (perfilActual?.nombre_piloto || usuario?.email?.split('@')[0] || '').trim().toUpperCase();
-    const paisPerfil = (perfilActual?.nacionalidad || perfilActual?.pais_origen || 'ARGENTINA').trim().toUpperCase();
-    const steamPerfil = (perfilActual?.steam_id || '').trim();
-
+  const abrirModalEvento = (ev) => {
     setEventoModalActivo(ev);
     setFormInscripcion({
-      nombre_piloto: nombrePerfil,
-      categoria_seleccionada: categoriasLista[0] || '',
-      auto_seleccionado: autosLista[0] || '',
-      pais_origen: paisPerfil,
-      steam_id: steamPerfil
+      nombre_piloto: perfil?.nombre_piloto || usuario?.email?.split('@')[0] || '',
+      categoria_seleccionada:
+        String(ev.categorias || '')
+          .split(',')[0]
+          ?.trim() || 'RC2',
+      auto_seleccionado:
+        String(ev.modelos_autos || '')
+          .split(',')[0]
+          ?.trim() || 'SKODA FABIA RS RALLY2',
+      steam_id: perfil?.steam_id || ''
     });
   };
 
   const handleEnviarInscripcion = async (e) => {
     e.preventDefault();
-    if (!exigirSesion('INICIÁ SESIÓN PARA CONFIRMAR LA INSCRIPCIÓN')) {
-      return;
-    }
-    if (!eventoModalActivo || !formInscripcion.nombre_piloto.trim()) return;
+    if (!eventoModalActivo) return;
     setEnviandoInscripcion(true);
-
-    const nombreFinal = (perfil?.nombre_piloto || formInscripcion.nombre_piloto).trim().toUpperCase();
-    const paisFinal = (perfil?.nacionalidad || formInscripcion.pais_origen || 'ARGENTINA').trim().toUpperCase();
-    const steamFinal = (perfil?.steam_id || formInscripcion.steam_id || '').trim();
-
-    const { error } = await api.from('inscripciones').insert([{
-      evento_id: eventoModalActivo.id,
-      nombre_piloto: nombreFinal,
-      categoria_seleccionada: (formInscripcion.categoria_seleccionada || 'GENERAL').trim().toUpperCase(),
-      auto_seleccionado: (formInscripcion.auto_seleccionado || 'LIBRE').trim().toUpperCase(),
-      pais_origen: paisFinal,
-      steam_id: steamFinal
-    }]);
-    setEnviandoInscripcion(false);
-    if (error) {
-      alert('Error al inscribirse: ' + error.message);
-    } else {
-      alert('¡Inscripción confirmada con éxito! 🏁');
+    try {
+      await api.createInscripcion({
+        evento_id: eventoModalActivo.id,
+        nombre_piloto: formInscripcion.nombre_piloto.trim().toUpperCase(),
+        categoria_seleccionada: formInscripcion.categoria_seleccionada.trim().toUpperCase(),
+        auto_seleccionado: formInscripcion.auto_seleccionado.trim().toUpperCase(),
+        steam_id: formInscripcion.steam_id.trim()
+      });
       setEventoModalActivo(null);
       await cargarInscripciones();
+    } catch (err) {
+      alert(err.message || 'No se pudo completar la inscripción.');
+    } finally {
+      setEnviandoInscripcion(false);
     }
   };
 
-  const handleToggleParticipoCalendario = async () => {
-    if (!exigirSesion('INICIÁ SESIÓN PARA MARCAR PARTICIPACIÓN')) {
-      return;
+  const abrirVistaResultadoEvento = (ev) => {
+    const evId = String(ev.id);
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+    setResultadosEventos((prev) => {
+      if (prev[evId]) return prev;
+      return {
+        ...prev,
+        [evId]: crearDatosResultadoInicialEvento(ev, insEv, miembros)
+      };
+    });
+    setEventoResultadoAbierto(ev);
+    setFiltroCategoriaResultado('GENERAL');
+    setSeccionIzquierdaResultado('pilotos');
+    setPanelAdminResultadoActivo(null);
+  };
+
+  const obtenerNombreCampeonato = (campeonatoId) => {
+    if (!campeonatoId) return '';
+    const encontrado = campeonatosDisponibles.find(
+      (c) => String(c.id) === String(campeonatoId)
+    );
+    return encontrado?.nombre || '';
+  };
+
+  const handleEditarTramoPiloto = (eventoId, pilotoId, tramoIdx, valorTexto) => {
+    const seg = parsearTiempoTextoASegundos(valorTexto);
+    if (Number.isNaN(seg) || seg <= 0) return;
+
+    setResultadosEventos((prev) => {
+      const actual = prev[String(eventoId)];
+      if (!actual) return prev;
+      const nuevaClas = (actual.clasificacion || []).map((p) => {
+        if (String(p.id) !== String(pilotoId)) return p;
+        const tramos = Array.isArray(p.tramosSeg) ? [...p.tramosSeg] : [0, 0, 0, 0];
+        tramos[tramoIdx] = Number(seg.toFixed(3));
+        const suma = tramos.reduce(
+          (acc, v) => (typeof v === 'number' && !Number.isNaN(v) ? acc + v : acc),
+          0
+        );
+        return {
+          ...p,
+          tramosSeg: tramos,
+          tiempoBaseSeg: Number(suma.toFixed(3))
+        };
+      });
+      return {
+        ...prev,
+        [String(eventoId)]: {
+          ...actual,
+          clasificacion: nuevaClas
+        }
+      };
+    });
+    setEstadoGuardadoAdminResultado('TIEMPO ACTUALIZADO');
+  };
+
+  const handleAjustarPenalizacionRapida = (eventoId, pilotoId, deltaSeg) => {
+    setResultadosEventos((prev) => {
+      const actual = prev[String(eventoId)];
+      if (!actual) return prev;
+      const nuevaClas = (actual.clasificacion || []).map((p) => {
+        if (String(p.id) !== String(pilotoId)) return p;
+        const actualPen = parseFloat(p.penalizacionSeg) || 0;
+        const siguientePen =
+          deltaSeg === -actualPen ? 0 : Math.max(0, Number((actualPen + deltaSeg).toFixed(3)));
+        return {
+          ...p,
+          penalizacionSeg: siguientePen
+        };
+      });
+      return {
+        ...prev,
+        [String(eventoId)]: {
+          ...actual,
+          clasificacion: nuevaClas
+        }
+      };
+    });
+    setEstadoGuardadoAdminResultado('PENALIZACIÓN ACTUALIZADA');
+  };
+
+  const handleAplicarSancionResultado = (e, eventoId) => {
+    e.preventDefault();
+    const seg = parseFloat(formSancionAdmin.segundos);
+    if (Number.isNaN(seg) || seg <= 0) return;
+
+    setResultadosEventos((prev) => {
+      const actual = prev[String(eventoId)];
+      if (!actual) return prev;
+      const pilotoObj = (actual.clasificacion || []).find(
+        (p) => String(p.id) === String(formSancionAdmin.pilotoId)
+      ) || actual.clasificacion?.[0];
+      if (!pilotoObj) return prev;
+
+      const nuevaClas = (actual.clasificacion || []).map((p) =>
+        String(p.id) === String(pilotoObj.id)
+          ? {
+              ...p,
+              penalizacionSeg: Number(((parseFloat(p.penalizacionSeg) || 0) + seg).toFixed(3))
+            }
+          : p
+      );
+
+      const nuevaSancion = {
+        id: `sanc-${Date.now()}`,
+        piloto: pilotoObj.piloto,
+        tramo: formSancionAdmin.tramo || 'TRAMO 1',
+        segundos: seg,
+        motivo: formSancionAdmin.motivo.trim() || 'PENALIZACIÓN DE TIEMPO'
+      };
+
+      return {
+        ...prev,
+        [String(eventoId)]: {
+          ...actual,
+          clasificacion: nuevaClas,
+          sanciones: [nuevaSancion, ...(actual.sanciones || [])]
+        }
+      };
+    });
+
+    setFormSancionAdmin({
+      pilotoId: '',
+      tramo: 'TRAMO 1',
+      segundos: '',
+      motivo: ''
+    });
+    setEstadoGuardadoAdminResultado('SANCIÓN APLICADA');
+  };
+
+  const handleAgregarPilotoResultado = (e, eventoId) => {
+    e.preventDefault();
+    if (!formAgregarPilotoResultado.piloto.trim()) return;
+    const totalSeg = parsearTiempoTextoASegundos(formAgregarPilotoResultado.tiempo) || 215.5;
+    const t1 = Number((totalSeg * 0.25).toFixed(3));
+    const t2 = Number((totalSeg * 0.25).toFixed(3));
+    const t3 = Number((totalSeg * 0.25).toFixed(3));
+    const t4 = Number((totalSeg - t1 - t2 - t3).toFixed(3));
+
+    setResultadosEventos((prev) => {
+      const actual = prev[String(eventoId)];
+      if (!actual) return prev;
+      const nuevoPiloto = {
+        id: `manual-${Date.now()}`,
+        piloto: formAgregarPilotoResultado.piloto.trim().toUpperCase(),
+        categoria: (formAgregarPilotoResultado.categoria || 'RC2').trim().toUpperCase(),
+        auto: (formAgregarPilotoResultado.auto || 'RALLY CAR').trim().toUpperCase(),
+        foto: FOTO_DEFAULT_FAMA,
+        pais: 'ARGENTINA',
+        tramosSeg: [t1, t2, t3, t4],
+        tiempoBaseSeg: totalSeg,
+        penalizacionSeg: 0
+      };
+      return {
+        ...prev,
+        [String(eventoId)]: {
+          ...actual,
+          clasificacion: [...(actual.clasificacion || []), nuevoPiloto]
+        }
+      };
+    });
+
+    setFormAgregarPilotoResultado({
+      piloto: '',
+      categoria: 'RC2',
+      auto: '',
+      tiempo: ''
+    });
+    setEstadoGuardadoAdminResultado('TIEMPO MANUAL AGREGADO');
+  };
+
+  const handleForzarGuardadoSesionResultado = (ev) => {
+    setEstadoGuardadoAdminResultado(`SESIÓN GUARDADA • ${ev.titulo}`);
+  };
+
+  const handleResetearResultadoEvento = (ev) => {
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === String(ev.id));
+    setResultadosEventos((prev) => ({
+      ...prev,
+      [String(ev.id)]: crearDatosResultadoInicialEvento(ev, insEv, miembros)
+    }));
+    setEstadoGuardadoAdminResultado('RESULTADOS REINICIADOS');
+  };
+
+  const handleEnviarPuntosCampeonato = (ev) => {
+    setResultadosEventos((prev) => {
+      const actual = prev[String(ev.id)];
+      if (!actual) return prev;
+      return {
+        ...prev,
+        [String(ev.id)]: {
+          ...actual,
+          puntosEnviados: true
+        }
+      };
+    });
+    setEstadoGuardadoAdminResultado('PUNTOS ENVIADOS AL CAMPEONATO');
+  };
+
+  const handleDescargarPdfResultado = (ev, filas, categoria) => {
+    const lineas = [
+      `RESULTADO OFICIAL - ${ev.titulo} (${ev.fecha})`,
+      `CATEGORIA: ${categoria}`,
+      '----------------------------------------',
+      ...filas.map(
+        (f, i) =>
+          `#${i + 1} | ${f.piloto} | ${f.categoria} | ${f.auto} | TOTAL: ${formatearTiempoRally(
+            f.tiempoTotalSeg
+          )}`
+      )
+    ];
+    const blob = new Blob([lineas.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `resultado-${ev.id}-${categoria.toLowerCase()}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleCrearCarreraOficial = async (e) => {
+    e.preventDefault();
+    if (!nuevaCarreraOficial.titulo.trim() || !nuevaCarreraOficial.fecha) return;
+    try {
+      const descripcionConPais = nuevaCarreraOficial.descripcion.trim()
+        ? `[PAÍS: ${nuevaCarreraOficial.pais}] ${nuevaCarreraOficial.descripcion.trim()}`
+        : `[PAÍS: ${nuevaCarreraOficial.pais}]`;
+
+      await api.createCarreraOficial({
+        titulo: nuevaCarreraOficial.titulo.trim(),
+        subtitulo: nuevaCarreraOficial.subtitulo.trim(),
+        fecha: nuevaCarreraOficial.fecha,
+        horario: nuevaCarreraOficial.horario.trim() || '21:00 HS',
+        descripcion: descripcionConPais,
+        imagen_url: normalizarUrlImagen(nuevaCarreraOficial.imagen_url)
+      });
+
+      setNuevaCarreraOficial({
+        titulo: '',
+        subtitulo: '',
+        pais: 'ARGENTINA',
+        fecha: '',
+        horario: '',
+        descripcion: '',
+        imagen_url: ''
+      });
+      await cargarCarrerasOficiales();
+    } catch (err) {
+      alert(err.message || 'Error al guardar la fecha oficial.');
     }
-    if (!diaSeleccionadoModal) return;
+  };
 
-    const nombrePilotoActual = (
-      perfil?.nombre_piloto ||
-      usuario?.email?.split('@')[0] ||
-      'PILOTO'
-    ).trim().toUpperCase();
+  const abrirEditarCarreraOficial = (carrera) => {
+    const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
+    setCarreraEditandoModal(carrera);
+    setFormEditarCarrera({
+      titulo: carrera.titulo || '',
+      subtitulo: carrera.subtitulo || '',
+      pais,
+      fecha: carrera.fecha || '',
+      horario: carrera.horario || '',
+      descripcion: descripcionLimpia,
+      imagen_url: normalizarUrlImagen(carrera.imagen_url)
+    });
+  };
 
-    const yaParticipa = asistentesEvento.find(
-      (a) => String(a.piloto_nombre || '').trim().toUpperCase() === nombrePilotoActual
+  const handleGuardarEdicionCarreraOficial = async (e) => {
+    e.preventDefault();
+    if (!carreraEditandoModal) return;
+    setGuardandoEdicionCarrera(true);
+    try {
+      const descripcionConPais = formEditarCarrera.descripcion.trim()
+        ? `[PAÍS: ${formEditarCarrera.pais}] ${formEditarCarrera.descripcion.trim()}`
+        : `[PAÍS: ${formEditarCarrera.pais}]`;
+
+      await api.updateCarreraOficial(carreraEditandoModal.id, {
+        titulo: formEditarCarrera.titulo.trim(),
+        subtitulo: formEditarCarrera.subtitulo.trim(),
+        fecha: formEditarCarrera.fecha,
+        horario: formEditarCarrera.horario.trim() || '21:00 HS',
+        descripcion: descripcionConPais,
+        imagen_url: normalizarUrlImagen(formEditarCarrera.imagen_url)
+      });
+      setCarreraEditandoModal(null);
+      await cargarCarrerasOficiales();
+    } catch (err) {
+      alert(err.message || 'No se pudo actualizar la carrera oficial.');
+    } finally {
+      setGuardandoEdicionCarrera(false);
+    }
+  };
+
+  const handleEliminarCarreraOficial = async (id) => {
+    if (!confirm('¿Eliminar esta fecha del calendario oficial?')) return;
+    try {
+      await api.deleteCarreraOficial(id);
+      await cargarCarrerasOficiales();
+    } catch (err) {
+      alert(err.message || 'No se pudo eliminar la carrera oficial.');
+    }
+  };
+
+  const nombrePilotoActualNormalizado = String(
+    perfil?.nombre_piloto || usuario?.email?.split('@')[0] || ''
+  )
+    .trim()
+    .toUpperCase();
+
+  const handleToggleParticipoOficial = async (carrera) => {
+    if (!nombrePilotoActualNormalizado) return;
+    const existentes = participacionesOficiales.filter(
+      (p) =>
+        String(p.carrera_id) === String(carrera.id) &&
+        String(p.piloto_nombre || '').trim().toUpperCase() === nombrePilotoActualNormalizado
     );
 
-    setEnviandoParticipacionCalendario(true);
     try {
-      if (yaParticipa) {
-        const { error } = await api
-          .from('asistencias_calendario')
-          .eq('id', yaParticipa.id)
-          .delete();
-        if (error) {
-          alert('No se pudo quitar la participación: ' + error.message);
-          return;
+      if (existentes.length > 0) {
+        for (const reg of existentes) {
+          await api.deleteParticipacionOficial(reg.id);
         }
       } else {
-        const { error } = await api.from('asistencias_calendario').insert([{
-          calendario_id: diaSeleccionadoModal.id,
-          piloto_nombre: nombrePilotoActual,
-          estado: 'participo'
-        }]);
-        if (error) {
-          alert('No se pudo registrar la participación: ' + error.message);
-          return;
-        }
+        await api.createParticipacionOficial({
+          carrera_id: carrera.id,
+          piloto_nombre: nombrePilotoActualNormalizado,
+          equipo: perfil?.equipo || 'ESPÍNDOLA COMPETICIÓN'
+        });
       }
-      await cargarAsistentesCalendario(diaSeleccionadoModal.id);
-    } finally {
-      setEnviandoParticipacionCalendario(false);
+      await cargarParticipacionesOficiales();
+    } catch (err) {
+      alert(err.message || 'No se pudo actualizar la participación.');
     }
+  };
+
+  const cambiarMes = (delta) => {
+    setFechaActualCalendario(
+      (prev) => new Date(prev.getFullYear(), prev.getMonth() + delta, 1)
+    );
+  };
+
+  const nombresMeses = [
+    'ENERO',
+    'FEBRERO',
+    'MARZO',
+    'ABRIL',
+    'MAYO',
+    'JUNIO',
+    'JULIO',
+    'AGOSTO',
+    'SEPTIEMBRE',
+    'OCTUBRE',
+    'NOVIEMBRE',
+    'DICIEMBRE'
+  ];
+
+  const obtenerDiasDelMes = () => {
+    const anio = fechaActualCalendario.getFullYear();
+    const mes = fechaActualCalendario.getMonth();
+    const primerDia = new Date(anio, mes, 1);
+    const ultimoDia = new Date(anio, mes + 1, 0);
+    const offsetInicio = (primerDia.getDay() + 6) % 7;
+
+    const celdas = [];
+    for (let i = 0; i < offsetInicio; i++) {
+      celdas.push(null);
+    }
+
+    for (let dia = 1; dia <= ultimoDia.getDate(); dia++) {
+      const fechaStr = `${anio}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+      const eventosDia = eventosCalendario.filter((ev) => ev.fecha === fechaStr);
+      celdas.push({
+        dia,
+        fecha: fechaStr,
+        eventos: eventosDia
+      });
+    }
+
+    return celdas;
   };
 
   const handleCrearCalendario = async (e) => {
     e.preventDefault();
-    if (!nuevoCalendario.titulo || !nuevoCalendario.fecha) return;
-
-    const { error } = await api.from('calendario').insert([nuevoCalendario]);
-
-    if (error) {
-      alert('Error al crear fecha de calendario: ' + error.message);
-    } else {
+    if (!nuevoCalendario.titulo.trim() || !nuevoCalendario.fecha) return;
+    try {
+      await api.createCalendario({
+        titulo: nuevoCalendario.titulo.trim(),
+        fecha: nuevoCalendario.fecha,
+        descripcion: nuevoCalendario.descripcion.trim()
+      });
       setNuevoCalendario({ titulo: '', fecha: '', descripcion: '' });
-      await cargarCalendario();
+      await cargarEventosCalendario();
+    } catch (err) {
+      alert(err.message || 'No se pudo agregar el evento al calendario.');
     }
   };
 
   const handleEliminarCalendario = async (id) => {
-    if (!confirm('¿Eliminar esta fecha del calendario?')) return;
-    const { error } = await api
-      .from('calendario')
-      .eq('id', id)
-      .delete();
-    if (error) {
-      alert('Error al eliminar fecha del calendario: ' + error.message);
-      return;
-    }
-    setCalendario((prev) => prev.filter((item) => item.id !== id));
-    await cargarCalendario();
-  };
-
-  const obtenerFotoFama = (piloto) => {
-    const fotoGuardada = String(piloto?.foto || '').trim();
-    const esFotoManual = fotoGuardada && fotoGuardada !== FOTO_DEFAULT_FAMA;
-
-    if (esFotoManual) return fotoGuardada;
-
-    const nombreBuscado = String(piloto?.nombre || '').trim().toUpperCase();
-    if (nombreBuscado) {
-      const miembroMatch = miembros.find(
-        (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreBuscado
-      );
-      if (miembroMatch?.avatar_url) return miembroMatch.avatar_url;
-    }
-
-    return FOTO_DEFAULT_FAMA;
-  };
-
-  const obtenerUbicacionFama = (piloto) => {
-    const nombreBuscado = String(piloto?.nombre || '').trim().toUpperCase();
-    const miembroMatch = miembros.find(
-      (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreBuscado
-    );
-    const provincia = (piloto?.provincia || miembroMatch?.provincia || '').trim().toUpperCase();
-    const pais = (piloto?.nacionalidad || miembroMatch?.nacionalidad || 'ARGENTINA').trim().toUpperCase();
-    return {
-      texto: provincia || pais,
-      pais
-    };
-  };
-
-  const handleDescargarSalonFamaPng = async (formato) => {
-    if (!hallFama.length || descargandoFamaFormato) return;
-    setDescargandoFamaFormato(formato);
     try {
-      await descargarImagenSalonFama(hallFama, miembros, { formato });
+      await api.deleteCalendario(id);
+      await cargarEventosCalendario();
+    } catch (err) {
+      alert(err.message || 'No se pudo eliminar el evento del calendario.');
+    }
+  };
+
+  const cargarAsistentesCalendario = async (calendarioId) => {
+    try {
+      const data = await api.getParticipacionesCalendario(calendarioId);
+      setAsistentesEvento(Array.isArray(data) ? data : []);
     } catch {
-      await descargarImagenSalonFama(hallFama, miembros);
+      setAsistentesEvento([]);
+    }
+  };
+
+  const usuarioYaParticipaEnDia = asistentesEvento.some(
+    (a) => String(a.piloto_nombre || '').trim().toUpperCase() === nombrePilotoActualNormalizado
+  );
+
+  const handleToggleParticipoCalendario = async () => {
+    if (!diaSeleccionadoModal || !nombrePilotoActualNormalizado) return;
+    setEnviandoParticipacionCalendario(true);
+    try {
+      if (usuarioYaParticipaEnDia) {
+        const propios = asistentesEvento.filter(
+          (a) =>
+            String(a.piloto_nombre || '').trim().toUpperCase() === nombrePilotoActualNormalizado
+        );
+        for (const p of propios) {
+          await api.deleteParticipacionCalendario(p.id);
+        }
+      } else {
+        await api.createParticipacionCalendario({
+          calendario_id: diaSeleccionadoModal.id,
+          piloto_nombre: nombrePilotoActualNormalizado
+        });
+      }
+      await cargarAsistentesCalendario(diaSeleccionadoModal.id);
+    } catch (err) {
+      alert(err.message || 'No se pudo actualizar la asistencia.');
     } finally {
-      setDescargandoFamaFormato('');
+      setEnviandoParticipacionCalendario(false);
     }
   };
 
   const handleGuardarPilotoFama = async (e) => {
     e.preventDefault();
     if (!nuevoPilotoFama.nombre.trim()) return;
+    try {
+      const payload = {
+        nombre: nuevoPilotoFama.nombre.trim().toUpperCase(),
+        nacionalidad: nuevoPilotoFama.nacionalidad,
+        campeonatos: Number(nuevoPilotoFama.campeonatos) || 0,
+        foto: normalizarUrlImagen(nuevoPilotoFama.foto) || FOTO_DEFAULT_FAMA
+      };
 
-    const nombreLimpio = nuevoPilotoFama.nombre.trim().toUpperCase();
-    const fotoIngresada = normalizarUrlImagen(nuevoPilotoFama.foto);
-    const miembroMatch = miembros.find(
-      (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreLimpio
-    );
+      if (editandoId !== null) {
+        await api.updateHallFama(editandoId, payload);
+        setEditandoId(null);
+      } else {
+        await api.createHallFama(payload);
+      }
 
-    const esIgualAPerfil = miembroMatch?.avatar_url && fotoIngresada === miembroMatch.avatar_url;
-    const fotoParaGuardar =
-      !fotoIngresada || fotoIngresada === FOTO_DEFAULT_FAMA || esIgualAPerfil
-        ? ''
-        : fotoIngresada;
-
-    const datosPiloto = {
-      nombre: nombreLimpio,
-      nacionalidad: (nuevoPilotoFama.nacionalidad || 'ARGENTINA').trim().toUpperCase(),
-      campeonatos: parseInt(nuevoPilotoFama.campeonatos, 10) || 0,
-      foto: fotoParaGuardar
-    };
-
-    const { error } = editandoId !== null
-      ? await api.from('salon_fama').eq('id', editandoId).update(datosPiloto)
-      : await api.from('salon_fama').insert([datosPiloto]);
-
-    if (error) {
-      alert('Error al guardar en Salón de la Fama: ' + error.message);
-      return;
+      setNuevoPilotoFama({
+        nombre: '',
+        nacionalidad: 'ARGENTINA',
+        campeonatos: '',
+        foto: ''
+      });
+      await cargarHallFama();
+    } catch (err) {
+      alert(err.message || 'Error al guardar en el Salón de la Fama.');
     }
-
-    setEditandoId(null);
-    setNuevoPilotoFama({ nombre: '', nacionalidad: 'ARGENTINA', campeonatos: '', foto: '' });
-    await cargarSalonDeLaFama();
   };
 
-  const handleEditarPilotoFama = (piloto) => {
-    setEditandoId(piloto.id);
-    const fotoGuardada = String(piloto?.foto || '').trim();
+  const handleEditarPilotoFama = (pil) => {
+    setEditandoId(pil.id);
     setNuevoPilotoFama({
-      nombre: piloto.nombre || '',
-      nacionalidad: piloto.nacionalidad || 'ARGENTINA',
-      campeonatos: piloto.campeonatos ?? '',
-      foto: fotoGuardada !== FOTO_DEFAULT_FAMA ? fotoGuardada : ''
+      nombre: pil.nombre || '',
+      nacionalidad: pil.nacionalidad || 'ARGENTINA',
+      campeonatos: pil.campeonatos ?? 0,
+      foto: pil.foto || ''
     });
-    window.scrollTo({ top: 300, behavior: 'smooth' });
   };
 
   const handleEliminarPilotoFama = async (id) => {
-    if (!confirm('¿Eliminar del Salón de la Fama?')) return;
-    const { error } = await api
-      .from('salon_fama')
-      .eq('id', id)
-      .delete();
-    if (error) {
-      alert('Error al eliminar del Salón de la Fama: ' + error.message);
-      return;
-    }
-    await cargarSalonDeLaFama();
-  };
-
-  const cambiarMes = (direccion) => {
-    const nuevo = new Date(fechaActualCalendario);
-    nuevo.setMonth(nuevo.getMonth() + direccion);
-    if (nuevo.getFullYear() >= 2027) {
-      setFechaActualCalendario(nuevo);
+    if (!confirm('¿Quitar este piloto del Salón de la Fama?')) return;
+    try {
+      await api.deleteHallFama(id);
+      await cargarHallFama();
+    } catch (err) {
+      alert(err.message || 'Error al eliminar del Salón de la Fama.');
     }
   };
 
-  const obtenerDiasDelMes = () => {
-    const año = fechaActualCalendario.getFullYear();
-    const mes = fechaActualCalendario.getMonth();
-    const primerDiaIndex = new Date(año, mes, 1).getDay();
-    const totalDias = new Date(año, mes + 1, 0).getDate();
-
-    const dias = [];
-    for (let i = 0; i < (primerDiaIndex === 0 ? 6 : primerDiaIndex - 1); i++) {
-      dias.push(null);
-    }
-    for (let d = 1; d <= totalDias; d++) {
-      const mesStr = String(mes + 1).padStart(2, '0');
-      const diaStr = String(d).padStart(2, '0');
-      const fechaFormato = `${año}-${mesStr}-${diaStr}`;
-
-      const eventosDelDia = calendario.filter(c => c.fecha === fechaFormato);
-      dias.push({ dia: d, fecha: fechaFormato, eventos: eventosDelDia });
-    }
-    return dias;
+  const obtenerUbicacionFama = (pil) => {
+    const pais = obtenerBanderaPais(pil?.nacionalidad || 'ARGENTINA');
+    return { pais, texto: pais };
   };
 
-  const nombresMeses = [
-    'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO',
-    'JULIO', 'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE'
-  ];
-
-  const restoPilotos = hallFama.slice(3);
-  const mitadResto = Math.ceil(restoPilotos.length / 2);
-  const restoPilotosParte1 = restoPilotos.slice(0, mitadResto);
-  const restoPilotosParte2 = restoPilotos.slice(mitadResto);
-
-  const inicialUsuario = perfil?.nombre_piloto
-    ? perfil.nombre_piloto.charAt(0).toUpperCase()
-    : usuario?.email
-      ? usuario.email.charAt(0).toUpperCase()
-      : 'E';
-
-  const nombrePilotoActualNormalizado = (
-    perfil?.nombre_piloto ||
-    usuario?.email?.split('@')[0] ||
-    ''
-  ).trim().toUpperCase();
-
-  const usuarioYaParticipaEnDia = Boolean(
-    usuario &&
-    asistentesEvento.some(
-      (a) => String(a.piloto_nombre || '').trim().toUpperCase() === nombrePilotoActualNormalizado
-    )
-  );
-
-  const inscriptosModalEvento = eventoListaModal
-    ? inscripciones.filter((ins) => String(ins.evento_id) === String(eventoListaModal.id))
-    : [];
-
-  const participantesCarreraModal = carreraParticipantesModal
-    ? participacionesOficiales.filter((p) => String(p.carrera_id) === String(carreraParticipantesModal.id))
-    : [];
-
-  const eventosActivos = eventos.filter((ev) => Number(ev.archivado) !== 1);
-  const eventosArchivados = eventos.filter((ev) => Number(ev.archivado) === 1);
-  const eventosFinalizados = eventos.filter(
-    (ev) => Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)])
-  );
-
-  const eventosFiltrados = (subVistaEventos === 'activos' ? eventosActivos : eventosArchivados).filter((ev) => {
-    if (filtroCampeonatoEvento === 'TODOS') return true;
-    if (filtroCampeonatoEvento === 'SIN_CAMPEONATO') return !ev.campeonato_id;
-    return String(ev.campeonato_id) === String(filtroCampeonatoEvento);
-  });
-
-  const obtenerNombreCampeonato = (campeonatoId) => {
-    if (!campeonatoId) return null;
-    const found = campeonatosDisponibles.find((c) => String(c.id) === String(campeonatoId));
-    return found?.nombre || null;
+  const obtenerFotoFama = (pil) => {
+    return normalizarUrlImagen(pil?.foto) || FOTO_DEFAULT_FAMA;
   };
 
-  const etiquetaFiltroCampeonatoActual =
-    filtroCampeonatoEvento === 'TODOS'
-      ? 'CAMPEONATO'
-      : filtroCampeonatoEvento === 'SIN_CAMPEONATO'
-        ? 'EVENTOS SUELTOS'
-        : obtenerNombreCampeonato(filtroCampeonatoEvento) || 'CAMPEONATO';
+  const handleDescargarSalonFamaPng = async (formato) => {
+    setDescargandoFamaFormato(formato);
+    try {
+      const esHorizontal = formato === '16:9';
+      const canvas = document.createElement('canvas');
+      canvas.width = esHorizontal ? 1600 : 1080;
+      canvas.height = esHorizontal ? 900 : 1920;
+      const ctx = canvas.getContext('2d');
 
-  const abrirVistaResultadoEvento = (ev) => {
-    if (!ev) return;
-    const evId = String(ev.id);
-    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
-    const datoRes = resultadosEventos[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
+      ctx.fillStyle = '#05080f';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    if (!resultadosEventos[evId]) {
-      setResultadosEventos((prev) => {
-        const siguiente = { ...prev, [evId]: datoRes };
-        guardarMapaResultadosEventos(siguiente);
-        return siguiente;
+      ctx.fillStyle = '#38bdf8';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText('ESPÍNDOLA COMPETICIÓN • SALÓN DE LA FAMA', 60, 90);
+
+      hallFama.slice(0, 10).forEach((pil, idx) => {
+        const y = 170 + idx * 68;
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(60, y - 34, canvas.width - 120, 52);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px sans-serif';
+        ctx.fillText(
+          `#${idx + 1}  ${pil.nombre}  (${obtenerBanderaPais(pil.nacionalidad)})  -  ${pil.campeonatos || 0} TÍTULOS`,
+          85,
+          y
+        );
       });
-    }
 
-    setSeccionIzquierdaResultado('pilotos');
-    setFiltroCategoriaResultado('GENERAL');
-    setMenuCategoriasResultadoAbierto(false);
-    setModoFuenteResultado('RALLY');
-    setPanelAdminResultadoActivo('sanciones');
-    setEstadoGuardadoAdminResultado('');
-    setFormSancionAdmin({
-      pilotoId: datoRes.clasificacion?.[0]?.id || '',
-      tramo: 'TRAMO 1',
-      segundos: '10',
-      motivo: ''
-    });
-    setEventoResultadoAbierto(ev);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+      const link = document.createElement('a');
+      link.download = `salon-de-la-fama-${formato.replace(':', 'x')}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    } finally {
+      setDescargandoFamaFormato(null);
+    }
   };
 
-  const pilotosOficiales = ordenarPorNacionalidad(
-    miembros.filter((m) => Number(m.es_oficial) === 1)
-  );
-  const pilotosInvitados = ordenarPorNacionalidad(
-    miembros.filter((m) => Number(m.es_oficial) !== 1)
-  );
+  const abrirEditarMiembroAdmin = (m) => {
+    setMiembroSeleccionadoAdmin(m);
+    setFormMiembroAdmin({
+      nombre_piloto: m.nombre_piloto || '',
+      equipo: m.equipo || '',
+      nacionalidad: m.nacionalidad || 'ARGENTINA',
+      provincia: m.provincia || '',
+      steam_id: m.steam_id || '',
+      es_oficial: Number(m.es_oficial) === 1 ? 1 : 0,
+      avatar_url: m.avatar_url || ''
+    });
+  };
 
-  const renderTarjetaMiembro = (m, esOficialTarjeta) => {
-    const nombrePiloto = (m.nombre_piloto || 'PILOTO SIN NOMBRE').toUpperCase();
-    const inicial = m.nombre_piloto ? m.nombre_piloto.charAt(0).toUpperCase() : 'E';
-    const provinciaTexto = (m.provincia || '').toString().trim().toUpperCase();
-    const equipoTexto = (
-      m.equipo || (esOficialTarjeta ? 'ESPÍNDOLA COMPETICIÓN' : 'PILOTO INVITADO')
-    ).toString().trim().toUpperCase();
-
-    return (
-      <div
-        key={m.id}
-        className={`backdrop-blur-md border rounded-lg px-2.5 py-2 shadow-md flex items-center justify-between gap-2 ${
-          esOficialTarjeta
-            ? 'bg-neutral-900/75 border-[#38bdf8]/35'
-            : 'bg-neutral-900/55 border-white/10'
-        }`}
-      >
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-full bg-neutral-800 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-xs flex-shrink-0">
-            {m.avatar_url ? (
-              <img
-                src={m.avatar_url}
-                alt=""
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                  if (e.currentTarget.nextSibling) {
-                    e.currentTarget.nextSibling.style.display = 'flex';
-                  }
-                }}
-                className="w-full h-full object-cover"
-              />
-            ) : null}
-            <span
-              style={{ display: m.avatar_url ? 'none' : 'flex' }}
-              className="w-full h-full items-center justify-center"
-            >
-              {inicial}
-            </span>
-          </div>
-
-          <div className="overflow-hidden leading-tight">
-            <div className="flex items-center gap-1 min-w-0">
-              <h3 className="font-wrc text-xs text-white truncate">{nombrePiloto}</h3>
-              {esOficialTarjeta && (
-                <span className="text-[7px] font-wrc bg-[#38bdf8]/20 text-[#38bdf8] border border-[#38bdf8]/40 px-1 py-0.2 rounded shrink-0">
-                  OFICIAL
-                </span>
-              )}
-            </div>
-            <p className="text-[9px] font-wrc uppercase truncate text-neutral-300">
-              <span className="text-[#38bdf8]">EQUIPO:</span> {equipoTexto}
-            </p>
-            <p className="text-[9px] font-wrc uppercase truncate text-white">
-              <span className="text-[#38bdf8]">PAÍS:</span>{' '}
-              {obtenerBanderaPais(m.nacionalidad || m.pais_origen)}
-            </p>
-            {provinciaTexto && (
-              <p className="text-[9px] font-wrc uppercase truncate text-neutral-300">
-                <span className="text-[#38bdf8]">PROV:</span> {provinciaTexto}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {esAdminEfectivo && (
-          <button
-            type="button"
-            onClick={() => abrirModalMiembroAdmin(m)}
-            className="bg-[#38bdf8]/15 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/40 font-wrc text-[9px] font-black px-2 py-1 rounded transition cursor-pointer shrink-0"
-          >
-            EDITAR
-          </button>
-        )}
-      </div>
-    );
+  const handleGuardarMiembroAdmin = async (e) => {
+    e.preventDefault();
+    if (!miembroSeleccionadoAdmin) return;
+    setGuardandoMiembroAdmin(true);
+    try {
+      await api.updateMiembro(miembroSeleccionadoAdmin.id, {
+        nombre_piloto: formMiembroAdmin.nombre_piloto.trim().toUpperCase(),
+        equipo: formMiembroAdmin.equipo.trim().toUpperCase(),
+        nacionalidad: formMiembroAdmin.nacionalidad.trim().toUpperCase(),
+        provincia: formMiembroAdmin.provincia.trim().toUpperCase(),
+        steam_id: formMiembroAdmin.steam_id.trim(),
+        es_oficial: Number(formMiembroAdmin.es_oficial) === 1 ? 1 : 0,
+        avatar_url: normalizarUrlImagen(formMiembroAdmin.avatar_url)
+      });
+      setMiembroSeleccionadoAdmin(null);
+      await cargarMiembros();
+    } catch (err) {
+      alert(err.message || 'No se pudo actualizar el miembro.');
+    } finally {
+      setGuardandoMiembroAdmin(false);
+    }
   };
 
   const renderIconosRedes = () => (
@@ -2336,356 +1549,360 @@ export default function App() {
         <a
           href={config.instagram}
           target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Instagram"
-          title="Instagram"
-          className="text-white/85 hover:text-[#38bdf8] transition transform hover:scale-110"
+          rel="noreferrer"
+          className="text-xs font-wrc text-neutral-300 hover:text-[#38bdf8] transition"
         >
-          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-          </svg>
-        </a>
-      )}
-      {config.tiktok && (
-        <a
-          href={config.tiktok}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="TikTok"
-          title="TikTok"
-          className="text-white/85 hover:text-[#38bdf8] transition transform hover:scale-110"
-        >
-          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-            <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1z" />
-          </svg>
+          INSTAGRAM
         </a>
       )}
       {config.discord && (
         <a
           href={config.discord}
           target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Discord"
-          title="Discord"
-          className="text-white/85 hover:text-[#38bdf8] transition transform hover:scale-110"
+          rel="noreferrer"
+          className="text-xs font-wrc text-neutral-300 hover:text-[#38bdf8] transition"
         >
-          <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
-            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z" />
-          </svg>
+          DISCORD
+        </a>
+      )}
+      {config.tiktok && (
+        <a
+          href={config.tiktok}
+          target="_blank"
+          rel="noreferrer"
+          className="text-xs font-wrc text-neutral-300 hover:text-[#38bdf8] transition"
+        >
+          TIKTOK
         </a>
       )}
     </div>
   );
 
-  const slideActualData = slidesActivos[slideActual] || null;
-  const textoResumenSlide = slideActualData
-    ? (slideActualData.resumen || slideActualData.contenido || '').trim()
-    : '';
+  const renderTarjetaMiembro = (m, esOficial) => {
+    const nombreVisible = (m.nombre_piloto || m.email?.split('@')[0] || 'PILOTO').toUpperCase();
+    return (
+      <div
+        key={m.id}
+        className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl p-3 flex items-center justify-between gap-2.5 shadow-lg"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-full bg-neutral-950 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-xs shrink-0">
+            {m.avatar_url ? (
+              <img
+                src={normalizarUrlImagen(m.avatar_url)}
+                alt={nombreVisible}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              nombreVisible.charAt(0)
+            )}
+          </div>
+          <div className="min-w-0 leading-tight space-y-0.5">
+            <h4 className="font-wrc text-xs text-white truncate">{nombreVisible}</h4>
+            <p className="text-[10px] font-wrc text-[#38bdf8] truncate">
+              {m.equipo || (esOficial ? 'ESPÍNDOLA COMPETICIÓN' : 'PILOTO INVITADO')}
+            </p>
+            <div className="flex items-center gap-1.5">
+              {renderBanderaRally(m.nacionalidad || 'ARGENTINA')}
+              {m.provincia && (
+                <span className="text-[9px] font-wrc text-neutral-400 truncate">
+                  {m.provincia}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
 
-  return (
-    <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
-
-      <div className="fixed inset-0 pointer-events-none z-0">
-        {fotosRally.map((foto, index) => (
-          <div
-            key={index}
-            className={`absolute inset-0 bg-cover bg-center transition-opacity duration-1000 ease-in-out ${
-              index === fondoActual ? 'opacity-75 scale-105' : 'opacity-0 scale-100'
-            }`}
-            style={{ backgroundImage: `url(${foto})` }}
-          />
-        ))}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/15 to-black/85 pointer-events-none"></div>
-      </div>
-
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;0,900;1,700&display=swap');
-
-        .font-wrc {
-          font-family: 'Barlow Condensed', sans-serif !important;
-          letter-spacing: 0.05em;
-          text-transform: uppercase;
-          font-weight: 800;
-        }
-
-        .scroll-sutil-panel {
-          scrollbar-width: thin;
-          scrollbar-color: rgba(56, 189, 248, 0.35) transparent;
-        }
-
-        .scroll-sutil-panel::-webkit-scrollbar {
-          width: 4px;
-          height: 4px;
-        }
-
-        .scroll-sutil-panel::-webkit-scrollbar-track {
-          background: transparent;
-        }
-
-        .scroll-sutil-panel::-webkit-scrollbar-thumb {
-          background: rgba(56, 189, 248, 0.25);
-          border-radius: 9999px;
-        }
-
-        .scroll-sutil-panel:hover::-webkit-scrollbar-thumb {
-          background: rgba(56, 189, 248, 0.65);
-        }
-      `}</style>
-
-      {avisoSesion && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[60] bg-neutral-950/95 border border-[#38bdf8] text-white px-4 py-2.5 rounded-2xl shadow-[0_0_25px_rgba(56,189,248,0.4)] backdrop-blur-xl flex items-center gap-3">
-          <span className="font-wrc text-xs md:text-sm text-[#38bdf8] tracking-wider">
-            {avisoSesion}
-          </span>
+        {esAdminEfectivo && (
           <button
             type="button"
-            onClick={() => setAvisoSesion('')}
-            className="text-neutral-400 hover:text-white text-xs pl-1 cursor-pointer"
+            onClick={() => abrirEditarMiembroAdmin(m)}
+            className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-white/15 font-wrc text-[9px] px-2 py-1 rounded-lg transition cursor-pointer shrink-0"
           >
-            ✕
+            EDITAR
           </button>
-        </div>
-      )}
+        )}
+      </div>
+    );
+  };
 
-      <header className="relative z-50 w-full max-w-[1400px] mx-auto px-4 pt-4 flex flex-wrap items-center justify-between gap-3">
+  const noticiasVisibles = noticias.filter((n) => Number(n.oculto ?? 0) === 0);
+  const slideActualData =
+    noticiasVisibles.length > 0
+      ? noticiasVisibles[slideActual % noticiasVisibles.length]
+      : null;
 
+  const eventosActivos = eventos.filter((ev) => Number(ev.archivado) !== 1);
+  const eventosArchivados = eventos.filter((ev) => Number(ev.archivado) === 1);
+  const eventosFinalizados = eventos.filter(
+    (ev) => Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)])
+  );
+
+  const baseEventosLista = subVistaEventos === 'archivados' ? eventosArchivados : eventosActivos;
+  const eventosFiltrados = baseEventosLista.filter((ev) => {
+    if (filtroCampeonatoEvento === 'TODOS') return true;
+    if (filtroCampeonatoEvento === 'SIN_CAMPEONATO') return !ev.campeonato_id;
+    return String(ev.campeonato_id) === String(filtroCampeonatoEvento);
+  });
+
+  const etiquetaFiltroCampeonatoActual =
+    filtroCampeonatoEvento === 'TODOS'
+      ? 'CAMPEONATOS'
+      : filtroCampeonatoEvento === 'SIN_CAMPEONATO'
+        ? 'EVENTOS SUELTOS'
+        : obtenerNombreCampeonato(filtroCampeonatoEvento) || 'CAMPEONATO';
+
+  const inscriptosModalEvento = eventoListaModal
+    ? inscripciones.filter((ins) => String(ins.evento_id) === String(eventoListaModal.id))
+    : [];
+
+  const participantesCarreraModal = carreraParticipantesModal
+    ? participacionesOficiales.filter(
+        (p) => String(p.carrera_id) === String(carreraParticipantesModal.id)
+      )
+    : [];
+
+  const totalCampeonatosEquipo = hallFama.reduce(
+    (acc, pil) => acc + (Number(pil.campeonatos) || 0),
+    0
+  );
+  const restoPilotos = hallFama.slice(3);
+  const mitadResto = Math.ceil(restoPilotos.length / 2);
+  const restoPilotosParte1 = restoPilotos.slice(0, mitadResto);
+  const restoPilotosParte2 = restoPilotos.slice(mitadResto);
+
+  const pilotosOficiales = miembros.filter((m) => Number(m.es_oficial) === 1);
+  const pilotosInvitados = miembros.filter((m) => Number(m.es_oficial) !== 1);
+
+  const inicialUsuario = (
+    perfil?.nombre_piloto ||
+    usuario?.email ||
+    'E'
+  )
+    .trim()
+    .charAt(0)
+    .toUpperCase();
+
+  return (
+    <div className="min-h-screen bg-[#06090f] text-white relative flex flex-col justify-between selection:bg-[#38bdf8] selection:text-slate-950">
+      <div
+        className="fixed inset-0 z-0 bg-cover bg-center bg-no-repeat opacity-35 pointer-events-none"
+        style={{ backgroundImage: "url('/FondoTaller.png')" }}
+      />
+      <div className="fixed inset-0 z-0 bg-gradient-to-b from-[#05080f]/80 via-[#06090f]/75 to-[#04060b]/95 pointer-events-none" />
+
+      <header className="relative z-40 w-full max-w-[1360px] mx-auto px-4 pt-4 pb-2 flex items-center justify-between gap-3">
         <button
+          type="button"
           onClick={() => irAPestana('inicio')}
-          className="cursor-pointer group flex items-center focus:outline-none"
-          title="Ir al inicio"
+          className="flex items-center gap-2.5 cursor-pointer group shrink-0"
         >
           <img
             src="/logo.svg"
-            alt="Logo Espíndola Competición"
-            onError={(e) => { e.target.src = 'https://files.catbox.moe/f3xmld.png'; }}
-            className="h-7 md:h-8 w-auto object-contain group-hover:scale-105 transition drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] opacity-90"
+            alt="Espíndola Competición"
+            onError={(e) => {
+              e.currentTarget.src = 'https://files.catbox.moe/f3xmld.png';
+            }}
+            className="h-8 sm:h-9 w-auto object-contain transition group-hover:scale-[1.02]"
           />
         </button>
 
-        <div className="relative">
-          <nav className="flex items-center gap-3 md:gap-5 px-4 md:px-6 py-2 rounded-full bg-black/50 backdrop-blur-md border border-white/30 shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
-            {[
-              { id: 'historia', label: 'HISTORIA' },
-              { id: 'eventos', label: `EVENTOS${esAdminEfectivo ? ' ⚙️' : ''}` },
-              { id: 'livetiming', label: 'LIVETIMING' },
-              { id: 'resultados', label: `RESULTADOS${esAdminEfectivo ? ' ⚙️' : ''}` },
-              { id: 'calendario', label: 'CALENDARIO' }
-            ].map((item) => (
-              <button
-                key={item.id}
-                onClick={() => irAPestana(item.id)}
-                className={`text-[11px] md:text-xs font-wrc tracking-wider transition cursor-pointer ${
-                  pestanaActiva === item.id ? 'text-[#38bdf8]' : 'text-white hover:text-white/75'
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-
+        <nav className="hidden md:flex items-center gap-1.5 bg-black/75 backdrop-blur-md border border-white/15 rounded-full px-3 py-1.5 shadow-xl relative" ref={menuRef}>
+          {[
+            { id: 'historia', label: 'HISTORIA' },
+            { id: 'eventos', label: 'EVENTOS' },
+            { id: 'livetiming', label: 'LIVETIMING' },
+            { id: 'resultados', label: 'RESULTADOS' },
+            { id: 'calendario', label: 'CALENDARIO' }
+          ].map((item) => (
             <button
-              onClick={() => {
-                setMenuPrincipalAbierto(!menuPrincipalAbierto);
-                setMenuUsuarioAbierto(false);
-              }}
-              className="pl-1 text-white hover:text-[#38bdf8] transition cursor-pointer focus:outline-none"
-              aria-label="Más secciones"
+              key={item.id}
+              type="button"
+              onClick={() => irAPestana(item.id)}
+              className={`px-3 py-1 rounded-full font-wrc text-xs tracking-wider transition cursor-pointer ${
+                pestanaActiva === item.id
+                  ? 'bg-[#38bdf8] text-slate-950 font-black'
+                  : 'text-white hover:text-[#38bdf8]'
+              }`}
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
+              {item.label}
             </button>
-          </nav>
+          ))}
+
+          <button
+            type="button"
+            onClick={() => setMenuPrincipalAbierto((prev) => !prev)}
+            aria-label="Más secciones"
+            className="ml-1 px-2.5 py-1 rounded-full text-[#38bdf8] hover:bg-white/10 font-wrc text-sm font-black transition cursor-pointer"
+          >
+            ☰
+          </button>
 
           {menuPrincipalAbierto && (
-            <div className="absolute right-0 mt-2 w-52 rounded-xl bg-black/85 backdrop-blur-xl border border-white/30 shadow-2xl py-3 px-4 flex flex-col items-center gap-2.5 z-50">
+            <div className="absolute right-0 top-full mt-2 w-52 rounded-xl bg-black/90 backdrop-blur-xl border border-white/30 shadow-2xl py-3 px-4 flex flex-col items-center gap-2.5 z-50">
               <button
+                type="button"
+                onClick={() => irAPestana('noticias')}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${
+                  pestanaActiva === 'noticias'
+                    ? 'text-[#38bdf8]'
+                    : 'text-white hover:text-sky-300'
+                }`}
+              >
+                NOTICIAS
+              </button>
+              <button
+                type="button"
                 onClick={() => irAPestana('fama')}
-                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'fama' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${
+                  pestanaActiva === 'fama'
+                    ? 'text-[#38bdf8]'
+                    : 'text-white hover:text-sky-300'
+                }`}
               >
                 SALON DE LA FAMA
               </button>
               <button
+                type="button"
                 onClick={() => irAPestana('campeonato')}
-                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'campeonato' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${
+                  pestanaActiva === 'campeonato'
+                    ? 'text-[#38bdf8]'
+                    : 'text-white hover:text-sky-300'
+                }`}
               >
                 PUNTOS CAMPEONATOS 🏆
               </button>
               <button
+                type="button"
                 onClick={() => irAPestana('miembros')}
-                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'miembros' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${
+                  pestanaActiva === 'miembros'
+                    ? 'text-[#38bdf8]'
+                    : 'text-white hover:text-sky-300'
+                }`}
               >
                 MIEMBROS
               </button>
             </div>
           )}
-        </div>
+        </nav>
 
-        <div className="relative">
+        <div className="flex items-center gap-2 shrink-0">
           {usuario ? (
-            <div className="flex items-center gap-2.5 pl-2 pr-4 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/30 shadow-[0_4px_20px_rgba(0,0,0,0.5)]">
+            <>
               <button
-                onClick={() => setMostrarPerfilModal(true)}
-                className="flex items-center gap-2 group cursor-pointer focus:outline-none"
+                type="button"
+                onClick={() => irAPestana('perfil')}
+                className="flex items-center gap-2 bg-black/75 hover:bg-neutral-900 border border-[#38bdf8]/45 rounded-full pl-1.5 pr-3 py-1 transition cursor-pointer"
               >
-                <div className="w-7 h-7 rounded-full bg-neutral-900 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-[11px]">
+                <span className="w-6 h-6 rounded-full bg-[#38bdf8] text-slate-950 font-wrc text-xs font-black flex items-center justify-center overflow-hidden">
                   {perfil?.avatar_url ? (
                     <img
-                      src={perfil.avatar_url}
+                      src={normalizarUrlImagen(perfil.avatar_url)}
                       alt=""
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        if (e.currentTarget.nextSibling) {
-                          e.currentTarget.nextSibling.style.display = 'flex';
-                        }
-                      }}
                       className="w-full h-full object-cover"
                     />
-                  ) : null}
-                  <span
-                    style={{ display: perfil?.avatar_url ? 'none' : 'flex' }}
-                    className="w-full h-full items-center justify-center"
-                  >
-                    {inicialUsuario}
-                  </span>
-                </div>
-                <span className="font-wrc text-[11px] md:text-xs tracking-wider text-white group-hover:text-[#38bdf8] transition">
+                  ) : (
+                    inicialUsuario
+                  )}
+                </span>
+                <span className="font-wrc text-[11px] text-white max-w-[120px] truncate">
                   {(perfil?.nombre_piloto || usuario.email.split('@')[0]).toUpperCase()}
                 </span>
               </button>
-
               <button
-                onClick={() => {
-                  setMenuUsuarioAbierto(!menuUsuarioAbierto);
-                  setMenuPrincipalAbierto(false);
-                }}
-                className="pl-1 text-white hover:text-[#38bdf8] transition cursor-pointer focus:outline-none"
-                aria-label="Menú de usuario"
+                type="button"
+                onClick={handleCerrarSesion}
+                className="bg-neutral-900/80 hover:bg-red-950/80 text-neutral-300 hover:text-red-300 border border-white/15 font-wrc text-[10px] px-2.5 py-1.5 rounded-full transition cursor-pointer"
               >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
+                SALIR
               </button>
-            </div>
+            </>
           ) : (
             <button
+              type="button"
               onClick={() => setMostrarAuthModal(true)}
-              className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs px-4 py-2 rounded-full transition shadow-md shadow-[#38bdf8]/20 tracking-wider cursor-pointer font-black"
+              className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-1.5 rounded-full transition cursor-pointer shadow-lg"
             >
               ACCEDER
             </button>
           )}
-
-          {usuario && menuUsuarioAbierto && (
-            <div className="absolute right-0 mt-2 w-48 rounded-xl bg-black/85 backdrop-blur-xl border border-white/30 shadow-2xl py-3 px-4 flex flex-col items-center gap-2.5 z-50">
-              <button
-                onClick={() => irAPestana('perfil')}
-                className="text-xs font-wrc tracking-wider transition text-white hover:text-sky-300 cursor-pointer"
-              >
-                MI PERFIL
-              </button>
-              {esAdmin && (
-                <button
-                  onClick={() => { setVistaAdminActiva(!vistaAdminActiva); setMenuUsuarioAbierto(false); }}
-                  className="text-xs font-wrc tracking-wider transition text-[#38bdf8] hover:text-sky-200 cursor-pointer"
-                >
-                  {vistaAdminActiva ? 'VER COMO PILOTO' : 'CAMBIAR A VISTA ADMIN'}
-                </button>
-              )}
-              <button
-                onClick={() => { setMostrarPerfilModal(true); setMenuUsuarioAbierto(false); }}
-                className="text-xs font-wrc tracking-wider transition text-white hover:text-sky-300 cursor-pointer"
-              >
-                CONFIGURACION
-              </button>
-              <button
-                onClick={() => { handleLogout(); setMenuUsuarioAbierto(false); }}
-                className="text-xs font-wrc tracking-wider transition text-red-400 hover:text-red-300 cursor-pointer"
-              >
-                SALIR
-              </button>
-            </div>
-          )}
         </div>
-
       </header>
 
-      <main className="relative z-10 max-w-[1360px] mx-auto px-4 py-4 min-h-[82vh] flex-1 w-full flex flex-col justify-between">
+      <div className="md:hidden relative z-30 max-w-[1360px] mx-auto px-4 pb-2 flex flex-wrap gap-1.5">
+        {[
+          { id: 'historia', label: 'HISTORIA' },
+          { id: 'eventos', label: 'EVENTOS' },
+          { id: 'livetiming', label: 'LIVETIMING' },
+          { id: 'resultados', label: 'RESULTADOS' },
+          { id: 'calendario', label: 'CALENDARIO' },
+          { id: 'noticias', label: 'NOTICIAS' },
+          { id: 'fama', label: 'SALÓN FAMA' },
+          { id: 'campeonato', label: 'PUNTOS 🏆' },
+          { id: 'miembros', label: 'MIEMBROS' }
+        ].map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => irAPestana(item.id)}
+            className={`px-2.5 py-1 rounded-full font-wrc text-[10px] transition cursor-pointer ${
+              pestanaActiva === item.id
+                ? 'bg-[#38bdf8] text-slate-950 font-black'
+                : 'bg-black/70 text-white border border-white/15'
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
 
+      <main className="relative z-10 flex-1 w-full px-4 py-3">
         {pestanaActiva === 'inicio' && (
-          <div className="flex-1 flex flex-col justify-center min-h-[calc(100vh-92px)] space-y-4">
+          <div className="max-w-[1360px] mx-auto space-y-4">
             {esAdminEfectivo && (
-              <div className="flex flex-wrap justify-end gap-2">
-                {noticias.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleToggleVisibleNoticias(slidesActivos.length === 0)}
-                    className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer border ${
-                      slidesActivos.length > 0
-                        ? 'bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 border-amber-400/40'
-                        : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
-                    }`}
-                  >
-                    {slidesActivos.length > 0
-                      ? '🙈 OCULTAR NOTICIAS AL PÚBLICO'
-                      : `👁️ MOSTRAR NOTICIAS (${noticias.length})`}
-                  </button>
-                )}
-
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={handleToggleOcultarNoticias}
+                  className="bg-black/80 hover:bg-neutral-900 text-amber-300 border border-amber-400/40 font-wrc text-[10px] px-3 py-1.5 rounded-lg transition cursor-pointer"
+                >
+                  {Number(config.noticias_ocultas) === 1
+                    ? 'MOSTRAR NOTICIAS AL PÚBLICO'
+                    : 'OCULTAR NOTICIAS AL PÚBLICO'}
+                </button>
                 <button
                   type="button"
                   onClick={abrirNuevaNoticia}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[10px] font-black px-3.5 py-1.5 rounded-lg transition cursor-pointer"
                 >
                   + PUBLICAR NOTICIA
                 </button>
               </div>
             )}
 
-            {slidesActivos.length > 0 && slideActualData && (
-              <section className="relative w-full max-w-6xl mx-auto min-h-[380px] sm:h-[460px] md:h-[520px] flex items-center justify-center select-none overflow-hidden">
-                <div
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    WebkitMaskImage:
-                      'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)',
-                    maskImage:
-                      'radial-gradient(ellipse 84% 80% at 50% 50%, #000 45%, rgba(0,0,0,0.62) 72%, transparent 98%)'
-                  }}
-                >
-                  <img
-                    src={slideActualData.imagen_url || '/FondoTaller.png'}
-                    alt={slideActualData.titulo}
-                    className="w-full h-full object-cover object-top transition-all duration-700"
-                  />
-                  <div
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 50% 50%, rgba(5,5,5,0.54) 0%, rgba(5,5,5,0.74) 72%, rgba(5,5,5,0.90) 100%)'
-                    }}
-                  />
-                </div>
+            {Number(config.noticias_ocultas) !== 1 && slideActualData && (
+              <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-neutral-950/90 shadow-2xl min-h-[340px] sm:min-h-[420px] flex items-center justify-center text-center px-6 py-12">
+                <img
+                  src={normalizarUrlImagen(slideActualData.imagen_url) || '/FondoTaller.png'}
+                  alt={slideActualData.titulo}
+                  className="absolute inset-0 w-full h-full object-cover object-top opacity-65"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/45" />
 
-                <div className="relative z-10 w-full flex flex-col items-center justify-center text-center px-11 sm:px-20 py-8 space-y-2.5">
+                <div className="relative z-10 max-w-3xl mx-auto space-y-3">
                   {slideActualData.fecha_texto && (
-                    <span className="font-wrc text-[10px] sm:text-xs tracking-[0.18em] text-[#38bdf8] bg-black/80 border border-[#38bdf8]/45 px-3 py-1 rounded-full backdrop-blur-sm shadow-lg">
+                    <span className="inline-block bg-black/80 border border-[#38bdf8]/45 text-[#38bdf8] font-wrc text-[10px] px-3 py-1 rounded-full">
                       {slideActualData.fecha_texto}
                     </span>
                   )}
-
-                  <h2
-                    className="font-wrc text-xl sm:text-4xl md:text-5xl font-black text-white max-w-4xl leading-tight sm:leading-[1.05] break-words px-3 py-1 rounded-xl bg-black/35"
-                    style={{ textShadow: '0 2px 18px rgba(0,0,0,1), 0 0 30px rgba(0,0,0,0.9)' }}
-                  >
+                  <h1 className="font-wrc text-2xl sm:text-4xl md:text-5xl text-white uppercase tracking-wide drop-shadow-lg">
                     {slideActualData.titulo}
-                  </h2>
-
-                  {textoResumenSlide && (
-                    <p
-                      className="text-neutral-100 text-xs sm:text-sm max-w-2xl line-clamp-2 sm:line-clamp-3 normal-case font-medium px-3 py-1 rounded-lg bg-black/40"
-                      style={{ textShadow: '0 2px 14px rgba(0,0,0,1)' }}
-                    >
-                      {textoResumenSlide}
+                  </h1>
+                  {(slideActualData.resumen || slideActualData.contenido) && (
+                    <p className="text-neutral-200 text-xs sm:text-sm max-w-2xl mx-auto normal-case leading-relaxed">
+                      {slideActualData.resumen || slideActualData.contenido}
                     </p>
                   )}
 
@@ -2693,7 +1910,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setNoticiaLecturaModal(slideActualData)}
-                      className="bg-black/85 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/75 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm shadow-lg"
+                      className="bg-black/80 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 font-wrc text-[11px] font-black px-4 py-1.5 rounded-lg transition cursor-pointer"
                     >
                       LEER NOTICIA
                     </button>
@@ -2703,14 +1920,14 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => abrirEditarNoticia(slideActualData)}
-                          className="bg-neutral-900/90 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                          className="bg-blue-950/85 hover:bg-blue-900 text-sky-200 border border-sky-400/40 font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer"
                         >
                           EDITAR
                         </button>
                         <button
                           type="button"
                           onClick={() => handleEliminarNoticia(slideActualData.id)}
-                          className="bg-red-950/85 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
+                          className="bg-red-950/85 hover:bg-red-900 text-red-200 border border-red-500/40 font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer"
                         >
                           BORRAR
                         </button>
@@ -2719,43 +1936,150 @@ export default function App() {
                   </div>
                 </div>
 
-                {slidesActivos.length > 1 && (
+                {noticiasVisibles.length > 1 && (
                   <>
                     <button
                       type="button"
-                      onClick={() => cambiarSlide(-1)}
+                      onClick={() =>
+                        setSlideActual(
+                          (prev) => (prev - 1 + noticiasVisibles.length) % noticiasVisibles.length
+                        )
+                      }
                       aria-label="Noticia anterior"
-                      className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/75 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/70 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
                     >
                       ←
                     </button>
                     <button
                       type="button"
-                      onClick={() => cambiarSlide(1)}
+                      onClick={() =>
+                        setSlideActual((prev) => (prev + 1) % noticiasVisibles.length)
+                      }
                       aria-label="Siguiente noticia"
-                      className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-black/75 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/30 flex items-center justify-center transition cursor-pointer"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/70 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/25 flex items-center justify-center transition cursor-pointer"
                     >
                       →
                     </button>
 
-                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
-                      {slidesActivos.map((item, idx) => (
+                    <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
+                      {noticiasVisibles.map((n, idx) => (
                         <button
-                          key={item.id || idx}
+                          key={n.id || idx}
                           type="button"
                           onClick={() => setSlideActual(idx)}
                           aria-label={`Ir a noticia ${idx + 1}`}
-                          className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                            idx === slideActual
-                              ? 'w-7 bg-[#38bdf8]'
-                              : 'w-2.5 bg-white/50 hover:bg-white/80'
+                          className={`h-2 rounded-full transition cursor-pointer ${
+                            idx === slideActual % noticiasVisibles.length
+                              ? 'w-5 bg-[#38bdf8]'
+                              : 'w-2 bg-white/45 hover:bg-white/80'
                           }`}
                         />
                       ))}
                     </div>
                   </>
                 )}
-              </section>
+              </div>
+            )}
+          </div>
+        )}
+
+        {pestanaActiva === 'noticias' && (
+          <div className="space-y-4 w-full max-w-6xl mx-auto">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+              <div>
+                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
+                  NOTICIAS Y NOVEDADES
+                </h2>
+                <p className="text-neutral-300 text-[11px] font-wrc">
+                  HISTORIAL COMPLETO DE COMUNICADOS Y NOTAS DE ESPÍNDOLA COMPETICIÓN
+                </p>
+              </div>
+
+              {esAdminEfectivo && (
+                <button
+                  type="button"
+                  onClick={abrirNuevaNoticia}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                >
+                  + PUBLICAR NOTICIA
+                </button>
+              )}
+            </div>
+
+            {noticias.length === 0 ? (
+              <div className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl p-6 text-center">
+                <p className="font-wrc text-xs text-neutral-300">
+                  NO HAY NOTICIAS PUBLICADAS TODAVÍA.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {noticias.map((item) => {
+                  const resumenTexto = (item.resumen || item.contenido || '').trim();
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-neutral-900/70 backdrop-blur-md border border-white/15 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="relative h-36 bg-neutral-950 overflow-hidden">
+                          <img
+                            src={normalizarUrlImagen(item.imagen_url) || '/FondoTaller.png'}
+                            alt={item.titulo}
+                            className="w-full h-full object-cover object-top"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
+                          {item.fecha_texto && (
+                            <span className="absolute top-2 left-2 bg-black/80 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[9px] px-2.5 py-0.5 rounded-full">
+                              {item.fecha_texto}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="p-3.5 space-y-1.5">
+                          <h3 className="font-wrc text-base text-white leading-snug">
+                            {item.titulo}
+                          </h3>
+                          {resumenTexto && (
+                            <p className="text-neutral-300 text-xs normal-case line-clamp-3 leading-relaxed">
+                              {resumenTexto}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="p-3.5 pt-0 flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setNoticiaLecturaModal(item)}
+                          className="flex-1 bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
+                        >
+                          LEER NOTICIA
+                        </button>
+
+                        {esAdminEfectivo && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => abrirEditarNoticia(item)}
+                              className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-white/15 font-wrc text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                            >
+                              EDITAR
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleEliminarNoticia(item.id)}
+                              className="bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                            >
+                              BORRAR
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             )}
           </div>
         )}
@@ -2769,7 +2093,8 @@ export default function App() {
               const evId = String(evAbierto.id);
               const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
               const datosRes =
-                resultadosEventos[evId] || crearDatosResultadoInicialEvento(evAbierto, insEv, miembros);
+                resultadosEventos[evId] ||
+                crearDatosResultadoInicialEvento(evAbierto, insEv, miembros);
 
               const categoriasDelEvento = Array.from(
                 new Set([
@@ -2777,7 +2102,9 @@ export default function App() {
                     .split(',')
                     .map((c) => c.trim().toUpperCase())
                     .filter(Boolean),
-                  ...(datosRes.clasificacion || []).map((p) => (p.categoria || 'GENERAL').toUpperCase())
+                  ...(datosRes.clasificacion || []).map((p) =>
+                    (p.categoria || 'GENERAL').toUpperCase()
+                  )
                 ])
               ).filter((c) => c !== 'GENERAL');
 
@@ -2787,10 +2114,12 @@ export default function App() {
                 .map((p) => {
                   const tramosArr = Array.isArray(p.tramosSeg) ? p.tramosSeg : [];
                   const sumaTramos = tramosArr.reduce(
-                    (acc, val) => (typeof val === 'number' && !Number.isNaN(val) ? acc + val : acc),
+                    (acc, val) =>
+                      typeof val === 'number' && !Number.isNaN(val) ? acc + val : acc,
                     0
                   );
-                  const base = sumaTramos > 0 ? sumaTramos : (parseFloat(p.tiempoBaseSeg) || 0);
+                  const base =
+                    sumaTramos > 0 ? sumaTramos : parseFloat(p.tiempoBaseSeg) || 0;
                   const pen = parseFloat(p.penalizacionSeg) || 0;
                   const factorModo = modoFuenteResultado === 'SERVER' ? 1.015 : 1;
                   return {
@@ -2804,19 +2133,20 @@ export default function App() {
               const filasFiltradasCategoria = todosClasificadosOrdenados.filter((p) =>
                 filtroCategoriaResultado === 'GENERAL'
                   ? true
-                  : String(p.categoria || 'GENERAL').toUpperCase() === filtroCategoriaResultado
+                  : String(p.categoria || 'GENERAL').toUpperCase() ===
+                    filtroCategoriaResultado
               );
 
               const tramosLabels = Array.from(
                 {
                   length: Math.max(
                     4,
-                    ...(filasFiltradasCategoria.map((p) =>
+                    ...filasFiltradasCategoria.map((p) =>
                       Array.isArray(p.tramosArr) ? p.tramosArr.length : 0
-                    )),
-                    ...(todosClasificadosOrdenados.map((p) =>
+                    ),
+                    ...todosClasificadosOrdenados.map((p) =>
                       Array.isArray(p.tramosArr) ? p.tramosArr.length : 0
-                    ))
+                    )
                   )
                 },
                 (_, i) => `TRAMO ${i + 1}`
@@ -2826,7 +2156,11 @@ export default function App() {
                 let mejor = null;
                 filasFiltradasCategoria.forEach((p) => {
                   const seg = p.tramosArr?.[tIdx];
-                  if (typeof seg === 'number' && !Number.isNaN(seg) && (!mejor || seg < mejor.seg)) {
+                  if (
+                    typeof seg === 'number' &&
+                    !Number.isNaN(seg) &&
+                    (!mejor || seg < mejor.seg)
+                  ) {
                     mejor = {
                       tramo: nombreTramo,
                       piloto: p.piloto,
@@ -2845,7 +2179,11 @@ export default function App() {
                 let mejorSeg = Infinity;
                 todosClasificadosOrdenados.forEach((p) => {
                   const seg = p.tramosArr?.[tIdx];
-                  if (typeof seg === 'number' && !Number.isNaN(seg) && seg < mejorSeg) {
+                  if (
+                    typeof seg === 'number' &&
+                    !Number.isNaN(seg) &&
+                    seg < mejorSeg
+                  ) {
                     mejorSeg = seg;
                     mejorPiloto = p;
                   }
@@ -2875,21 +2213,33 @@ export default function App() {
                   const pilotosCat = todosClasificadosOrdenados.filter(
                     (p) => String(p.categoria || 'GENERAL').toUpperCase() === cat
                   );
-                  const tramosCat = tramosLabels.map((nombreTramo, tIdx) => {
-                    let mejor = null;
-                    pilotosCat.forEach((p) => {
-                      const seg = p.tramosArr?.[tIdx];
-                      if (typeof seg === 'number' && !Number.isNaN(seg) && (!mejor || seg < mejor.seg)) {
-                        mejor = { tramo: nombreTramo, piloto: p.piloto, auto: p.auto, seg };
-                      }
-                    });
-                    return mejor;
-                  }).filter(Boolean);
+                  const tramosCat = tramosLabels
+                    .map((nombreTramo, tIdx) => {
+                      let mejor = null;
+                      pilotosCat.forEach((p) => {
+                        const seg = p.tramosArr?.[tIdx];
+                        if (
+                          typeof seg === 'number' &&
+                          !Number.isNaN(seg) &&
+                          (!mejor || seg < mejor.seg)
+                        ) {
+                          mejor = {
+                            tramo: nombreTramo,
+                            piloto: p.piloto,
+                            auto: p.auto,
+                            seg
+                          };
+                        }
+                      });
+                      return mejor;
+                    })
+                    .filter(Boolean);
 
                   return { categoria: cat, tramos: tramosCat };
                 });
 
-              const mejorTiempoReferencia = filasFiltradasCategoria[0]?.tiempoTotalSeg ?? 0;
+              const mejorTiempoReferencia =
+                filasFiltradasCategoria[0]?.tiempoTotalSeg ?? 0;
 
               return (
                 <section className="space-y-3 normal-case">
@@ -2903,9 +2253,16 @@ export default function App() {
                       </h2>
                       <p className="text-[10px] font-wrc text-neutral-400">
                         {obtenerNombreCampeonato(evAbierto.campeonato_id)
-                          ? `${obtenerNombreCampeonato(evAbierto.campeonato_id)}${evAbierto.numero_fecha ? ` • FECHA ${evAbierto.numero_fecha}` : ''}`
+                          ? `${obtenerNombreCampeonato(evAbierto.campeonato_id)}${
+                              evAbierto.numero_fecha
+                                ? ` • FECHA ${evAbierto.numero_fecha}`
+                                : ''
+                            }`
                           : 'EVENTO OFICIAL'}{' '}
-                        • <span className="text-sky-300">{todosClasificadosOrdenados.length} PILOTOS CLASIFICADOS</span>
+                        •{' '}
+                        <span className="text-sky-300">
+                          {todosClasificadosOrdenados.length} PILOTOS CLASIFICADOS
+                        </span>
                       </p>
                     </div>
 
@@ -2927,7 +2284,9 @@ export default function App() {
                       {esAdminEfectivo && (
                         <button
                           type="button"
-                          onClick={() => handleEnviarPuntosCampeonato(evAbierto, datosRes)}
+                          onClick={() =>
+                            handleEnviarPuntosCampeonato(evAbierto, datosRes)
+                          }
                           className={`font-wrc text-[11px] font-black px-3 py-1.5 rounded-lg border transition cursor-pointer ${
                             datosRes.puntosEnviados
                               ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50'
@@ -2980,7 +2339,11 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() =>
-                              handleDescargarPdfResultado(evAbierto, filasFiltradasCategoria, filtroCategoriaResultado)
+                              handleDescargarPdfResultado(
+                                evAbierto,
+                                filasFiltradasCategoria,
+                                filtroCategoriaResultado
+                              )
                             }
                             className="bg-sky-950/70 hover:bg-sky-900 text-sky-200 border border-sky-400/35 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer"
                           >
@@ -3000,7 +2363,9 @@ export default function App() {
                           type="button"
                           onClick={() =>
                             setPanelAdminResultadoActivo(
-                              panelAdminResultadoActivo === 'sanciones' ? null : 'sanciones'
+                              panelAdminResultadoActivo === 'sanciones'
+                                ? null
+                                : 'sanciones'
                             )
                           }
                           className={`font-wrc text-xs font-black px-3.5 py-2 rounded-xl border transition cursor-pointer ${
@@ -3030,7 +2395,9 @@ export default function App() {
 
                         <button
                           type="button"
-                          onClick={() => handleForzarGuardadoSesionResultado(evAbierto, datosRes)}
+                          onClick={() =>
+                            handleForzarGuardadoSesionResultado(evAbierto, datosRes)
+                          }
                           className="bg-red-950/75 hover:bg-red-900/85 text-red-200 border border-red-500/45 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer"
                         >
                           ⚡ FORZAR GUARDADO DE SESIÓN
@@ -3052,7 +2419,12 @@ export default function App() {
                         >
                           <select
                             value={formSancionAdmin.pilotoId}
-                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, pilotoId: e.target.value })}
+                            onChange={(e) =>
+                              setFormSancionAdmin({
+                                ...formSancionAdmin,
+                                pilotoId: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                           >
                             {(datosRes.clasificacion || []).map((p) => (
@@ -3064,7 +2436,12 @@ export default function App() {
 
                           <select
                             value={formSancionAdmin.tramo}
-                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, tramo: e.target.value })}
+                            onChange={(e) =>
+                              setFormSancionAdmin({
+                                ...formSancionAdmin,
+                                tramo: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                           >
                             {tramosLabels.map((tr) => (
@@ -3078,7 +2455,12 @@ export default function App() {
                             type="number"
                             placeholder="SEGUNDOS (EJ: 10)"
                             value={formSancionAdmin.segundos}
-                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, segundos: e.target.value })}
+                            onChange={(e) =>
+                              setFormSancionAdmin({
+                                ...formSancionAdmin,
+                                segundos: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                             required
                           />
@@ -3087,7 +2469,12 @@ export default function App() {
                             type="text"
                             placeholder="MOTIVO DE SANCIÓN"
                             value={formSancionAdmin.motivo}
-                            onChange={(e) => setFormSancionAdmin({ ...formSancionAdmin, motivo: e.target.value })}
+                            onChange={(e) =>
+                              setFormSancionAdmin({
+                                ...formSancionAdmin,
+                                motivo: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                           />
 
@@ -3109,7 +2496,12 @@ export default function App() {
                             type="text"
                             placeholder="PILOTO"
                             value={formAgregarPilotoResultado.piloto}
-                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, piloto: e.target.value })}
+                            onChange={(e) =>
+                              setFormAgregarPilotoResultado({
+                                ...formAgregarPilotoResultado,
+                                piloto: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                             required
                           />
@@ -3117,21 +2509,36 @@ export default function App() {
                             type="text"
                             placeholder="CATEGORÍA"
                             value={formAgregarPilotoResultado.categoria}
-                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, categoria: e.target.value })}
+                            onChange={(e) =>
+                              setFormAgregarPilotoResultado({
+                                ...formAgregarPilotoResultado,
+                                categoria: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                           />
                           <input
                             type="text"
                             placeholder="AUTO"
                             value={formAgregarPilotoResultado.auto}
-                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, auto: e.target.value })}
+                            onChange={(e) =>
+                              setFormAgregarPilotoResultado({
+                                ...formAgregarPilotoResultado,
+                                auto: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white outline-none focus:border-[#38bdf8]"
                           />
                           <input
                             type="text"
                             placeholder="TIEMPO (MM:SS.mmm)"
                             value={formAgregarPilotoResultado.tiempo}
-                            onChange={(e) => setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, tiempo: e.target.value })}
+                            onChange={(e) =>
+                              setFormAgregarPilotoResultado({
+                                ...formAgregarPilotoResultado,
+                                tiempo: e.target.value
+                              })
+                            }
                             className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] text-white font-mono outline-none focus:border-[#38bdf8]"
                           />
                           <button
@@ -3241,14 +2648,34 @@ export default function App() {
                                 cat === 'GENERAL'
                                   ? todosClasificadosOrdenados
                                   : todosClasificadosOrdenados.filter(
-                                      (p) => String(p.categoria || 'GENERAL').toUpperCase() === cat
+                                      (p) =>
+                                        String(p.categoria || 'GENERAL').toUpperCase() ===
+                                        cat
                                     );
 
                               const top3 = pilotosPodioCat.slice(0, 3);
                               const escalones = [
-                                { idx: 1, puestoTexto: '2º', etiqueta: '2º PUESTO', altura: 'h-14', borde: 'border-slate-300/40' },
-                                { idx: 0, puestoTexto: '1º', etiqueta: '1º PUESTO', altura: 'h-20', borde: 'border-[#38bdf8]' },
-                                { idx: 2, puestoTexto: '3º', etiqueta: '3º PUESTO', altura: 'h-11', borde: 'border-amber-500/40' }
+                                {
+                                  idx: 1,
+                                  puestoTexto: '2º',
+                                  etiqueta: '2º PUESTO',
+                                  altura: 'h-14',
+                                  borde: 'border-slate-300/40'
+                                },
+                                {
+                                  idx: 0,
+                                  puestoTexto: '1º',
+                                  etiqueta: '1º PUESTO',
+                                  altura: 'h-20',
+                                  borde: 'border-[#38bdf8]'
+                                },
+                                {
+                                  idx: 2,
+                                  puestoTexto: '3º',
+                                  etiqueta: '3º PUESTO',
+                                  altura: 'h-11',
+                                  borde: 'border-amber-500/40'
+                                }
                               ];
 
                               return (
@@ -3257,7 +2684,9 @@ export default function App() {
                                   className="rounded-xl border border-white/10 bg-neutral-950/75 p-2.5 space-y-2"
                                 >
                                   <div className="flex items-center justify-between">
-                                    <span className="font-wrc text-[11px] text-[#38bdf8]">{cat}</span>
+                                    <span className="font-wrc text-[11px] text-[#38bdf8]">
+                                      {cat}
+                                    </span>
                                     <span className="font-wrc text-[9px] text-neutral-400">
                                       {pilotosPodioCat.length > 0
                                         ? `${Math.min(3, pilotosPodioCat.length)} DE 3`
@@ -3266,45 +2695,60 @@ export default function App() {
                                   </div>
 
                                   <div className="grid grid-cols-3 gap-1.5 items-end pt-0.5">
-                                    {escalones.map(({ idx, puestoTexto, etiqueta, altura, borde }) => {
-                                      const pil = top3[idx];
-                                      return (
-                                        <div key={etiqueta} className="flex flex-col items-center text-center">
-                                          {pil ? (
-                                            <div className="mb-1 flex flex-col items-center space-y-0.5 w-full">
-                                              <img
-                                                src={pil.foto || FOTO_DEFAULT_FAMA}
-                                                alt={pil.piloto}
-                                                className="w-8 h-8 rounded-full object-cover border border-[#38bdf8]/60 bg-neutral-900"
-                                              />
-                                              <p className="font-wrc text-[9px] text-white truncate w-full px-0.5">
-                                                {pil.piloto}
-                                              </p>
-                                              <div className="scale-[0.82]">
-                                                {renderBanderaRally(pil.pais || 'ARGENTINA')}
+                                    {escalones.map(
+                                      ({
+                                        idx,
+                                        puestoTexto,
+                                        etiqueta,
+                                        altura,
+                                        borde
+                                      }) => {
+                                        const pil = top3[idx];
+                                        return (
+                                          <div
+                                            key={etiqueta}
+                                            className="flex flex-col items-center text-center"
+                                          >
+                                            {pil ? (
+                                              <div className="mb-1 flex flex-col items-center space-y-0.5 w-full">
+                                                <img
+                                                  src={pil.foto || FOTO_DEFAULT_FAMA}
+                                                  alt={pil.piloto}
+                                                  className="w-8 h-8 rounded-full object-cover border border-[#38bdf8]/60 bg-neutral-900"
+                                                />
+                                                <p className="font-wrc text-[9px] text-white truncate w-full px-0.5">
+                                                  {pil.piloto}
+                                                </p>
+                                                <div className="scale-[0.82]">
+                                                  {renderBanderaRally(
+                                                    pil.pais || 'ARGENTINA'
+                                                  )}
+                                                </div>
                                               </div>
-                                            </div>
-                                          ) : (
-                                            <div className="mb-1 flex flex-col items-center justify-center h-[62px] w-full rounded-lg border border-dashed border-white/10 bg-black/30">
-                                              <span className="font-wrc text-[9px] text-neutral-500">
-                                                VACÍO
+                                            ) : (
+                                              <div className="mb-1 flex flex-col items-center justify-center h-[62px] w-full rounded-lg border border-dashed border-white/10 bg-black/30">
+                                                <span className="font-wrc text-[9px] text-neutral-500">
+                                                  VACÍO
+                                                </span>
+                                              </div>
+                                            )}
+
+                                            <div
+                                              className={`w-full ${altura} rounded-t-lg border-t border-x ${borde} bg-gradient-to-b from-[#38bdf8]/20 to-neutral-900 flex flex-col items-center justify-center px-1`}
+                                            >
+                                              <span className="font-wrc text-xs text-white leading-none">
+                                                {puestoTexto}
+                                              </span>
+                                              <span className="font-wrc text-[8px] text-neutral-300 mt-0.5 truncate max-w-full">
+                                                {pil
+                                                  ? formatearTiempoRally(pil.tiempoTotalSeg)
+                                                  : 'SIN PILOTO'}
                                               </span>
                                             </div>
-                                          )}
-
-                                          <div
-                                            className={`w-full ${altura} rounded-t-lg border-t border-x ${borde} bg-gradient-to-b from-[#38bdf8]/20 to-neutral-900 flex flex-col items-center justify-center px-1`}
-                                          >
-                                            <span className="font-wrc text-xs text-white leading-none">
-                                              {puestoTexto}
-                                            </span>
-                                            <span className="font-wrc text-[8px] text-neutral-300 mt-0.5 truncate max-w-full">
-                                              {pil ? formatearTiempoRally(pil.tiempoTotalSeg) : 'SIN PILOTO'}
-                                            </span>
                                           </div>
-                                        </div>
-                                      );
-                                    })}
+                                        );
+                                      }
+                                    )}
                                   </div>
                                 </div>
                               );
@@ -3386,13 +2830,16 @@ export default function App() {
                                         </span>
                                       </div>
                                       <span className="font-wrc text-[9px] text-emerald-300 shrink-0">
-                                        {item.tramosGanados.length}T ({item.tramosGanados.join(', ')})
+                                        {item.tramosGanados.length}T (
+                                        {item.tramosGanados.join(', ')})
                                       </span>
                                     </div>
                                   ))}
                                 </div>
                               ) : (
-                                <p className="text-[11px] text-neutral-300">Sin datos de tramos.</p>
+                                <p className="text-[11px] text-neutral-300">
+                                  Sin datos de tramos.
+                                </p>
                               )}
                             </div>
 
@@ -3415,7 +2862,9 @@ export default function App() {
                                       </span>
                                     </div>
                                     <span className="font-mono text-[9px] font-bold text-emerald-400 shrink-0">
-                                      {rec ? formatearTiempoRally(rec.seg ?? rec.tiempoSeg) : '--:--.---'}
+                                      {rec
+                                        ? formatearTiempoRally(rec.seg ?? rec.tiempoSeg)
+                                        : '--:--.---'}
                                     </span>
                                   </div>
                                 ))}
@@ -3436,15 +2885,21 @@ export default function App() {
                                       {grupo.categoria}
                                     </span>
                                     {grupo.tramos.length === 0 ? (
-                                      <span className="text-[10px] text-neutral-500">Sin pilotos</span>
+                                      <span className="text-[10px] text-neutral-500">
+                                        Sin pilotos
+                                      </span>
                                     ) : (
                                       grupo.tramos.map((tr) => (
                                         <div
                                           key={`${grupo.categoria}-${tr.tramo}`}
                                           className="flex items-center justify-between text-[9px] font-mono text-neutral-200"
                                         >
-                                          <span className="font-wrc text-neutral-400">{tr.tramo}:</span>
-                                          <span className="font-wrc text-white truncate mx-1">{tr.piloto}</span>
+                                          <span className="font-wrc text-neutral-400">
+                                            {tr.tramo}:
+                                          </span>
+                                          <span className="font-wrc text-white truncate mx-1">
+                                            {tr.piloto}
+                                          </span>
                                           <span className="text-emerald-400 font-bold">
                                             {formatearTiempoRally(tr.seg)}
                                           </span>
@@ -3466,17 +2921,24 @@ export default function App() {
                           <div>
                             <h3 className="font-wrc text-sm sm:text-base text-white">
                               TABLA DE TIEMPO —{' '}
-                              <span className="text-[#38bdf8]">{filtroCategoriaResultado}</span>
+                              <span className="text-[#38bdf8]">
+                                {filtroCategoriaResultado}
+                              </span>
                             </h3>
                             <p className="text-[10px] text-neutral-400">
-                              Tiempos por tramo seguidos de la sumatoria total general ({modoFuenteResultado}).
+                              Tiempos por tramo seguidos de la sumatoria total general (
+                              {modoFuenteResultado}).
                             </p>
                           </div>
 
                           <div className="relative z-30">
                             <button
                               type="button"
-                              onClick={() => setMenuCategoriasResultadoAbierto(!menuCategoriasResultadoAbierto)}
+                              onClick={() =>
+                                setMenuCategoriasResultadoAbierto(
+                                  !menuCategoriasResultadoAbierto
+                                )
+                              }
                               className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black px-3.5 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5"
                             >
                               <span>CATEGORÍAS ({filtroCategoriaResultado})</span>
@@ -3499,7 +2961,9 @@ export default function App() {
                                         : 'text-white hover:bg-white/10'
                                     }`}
                                   >
-                                    <span>{cat === 'GENERAL' ? 'GENERAL (TODOS)' : cat}</span>
+                                    <span>
+                                      {cat === 'GENERAL' ? 'GENERAL (TODOS)' : cat}
+                                    </span>
                                     {filtroCategoriaResultado === cat && <span>✓</span>}
                                   </button>
                                 ))}
@@ -3517,21 +2981,30 @@ export default function App() {
                                 <th className="py-2 px-1.5">CAT.</th>
                                 <th className="py-2 px-1.5">AUTO</th>
                                 {tramosLabels.map((tr, idx) => (
-                                  <th key={tr} className="py-2 px-1.5 text-right font-mono text-sky-300">
+                                  <th
+                                    key={tr}
+                                    className="py-2 px-1.5 text-right font-mono text-sky-300"
+                                  >
                                     T{idx + 1}
                                   </th>
                                 ))}
                                 <th className="py-2 px-1.5 text-right">PEN.</th>
-                                <th className="py-2 px-2 text-right text-[#38bdf8]">TOTAL GENERAL</th>
+                                <th className="py-2 px-2 text-right text-[#38bdf8]">
+                                  TOTAL GENERAL
+                                </th>
                                 <th className="py-2 px-2 text-right">DIF 1º</th>
-                                {esAdminEfectivo && <th className="py-2 px-2 text-right">ADMIN</th>}
+                                {esAdminEfectivo && (
+                                  <th className="py-2 px-2 text-right">ADMIN</th>
+                                )}
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-white/[0.07]">
                               {filasFiltradasCategoria.length === 0 ? (
                                 <tr>
                                   <td
-                                    colSpan={7 + tramosLabels.length + (esAdminEfectivo ? 1 : 0)}
+                                    colSpan={
+                                      7 + tramosLabels.length + (esAdminEfectivo ? 1 : 0)
+                                    }
                                     className="px-4 py-8 text-center text-xs text-neutral-400 font-wrc"
                                   >
                                     NO HAY PILOTOS EN ESTA CATEGORÍA.
@@ -3539,11 +3012,17 @@ export default function App() {
                                 </tr>
                               ) : (
                                 filasFiltradasCategoria.map((fila, idx) => {
-                                  const difPrimero = idx === 0 ? 0 : fila.tiempoTotalSeg - mejorTiempoReferencia;
+                                  const difPrimero =
+                                    idx === 0
+                                      ? 0
+                                      : fila.tiempoTotalSeg - mejorTiempoReferencia;
                                   const penSeg = parseFloat(fila.penalizacionSeg) || 0;
 
                                   return (
-                                    <tr key={fila.id || idx} className="hover:bg-white/[0.04] transition">
+                                    <tr
+                                      key={fila.id || idx}
+                                      className="hover:bg-white/[0.04] transition"
+                                    >
                                       <td className="py-2 px-2 font-mono text-[11px] font-black text-[#38bdf8]">
                                         #{idx + 1}
                                       </td>
@@ -3567,7 +3046,8 @@ export default function App() {
                                       </td>
                                       {tramosLabels.map((tr, tIdx) => {
                                         const segTramo = fila.tramosArr?.[tIdx];
-                                        const mejorTramoSeg = scratchPorIndiceTramo[tIdx]?.seg;
+                                        const mejorTramoSeg =
+                                          scratchPorIndiceTramo[tIdx]?.seg;
                                         const esScratch =
                                           typeof segTramo === 'number' &&
                                           !Number.isNaN(segTramo) &&
@@ -3587,16 +3067,23 @@ export default function App() {
                                               <input
                                                 type="text"
                                                 defaultValue={
-                                                  typeof segTramo === 'number' && !Number.isNaN(segTramo)
+                                                  typeof segTramo === 'number' &&
+                                                  !Number.isNaN(segTramo)
                                                     ? formatearTiempoRally(segTramo)
                                                     : ''
                                                 }
                                                 onBlur={(e) =>
-                                                  handleEditarTramoPiloto(evAbierto.id, fila.id, tIdx, e.target.value)
+                                                  handleEditarTramoPiloto(
+                                                    evAbierto.id,
+                                                    fila.id,
+                                                    tIdx,
+                                                    e.target.value
+                                                  )
                                                 }
                                                 className="w-16 bg-neutral-950 border border-white/15 rounded px-1 py-0.5 text-right font-mono text-[10px] text-white focus:border-[#38bdf8] outline-none"
                                               />
-                                            ) : typeof segTramo === 'number' && !Number.isNaN(segTramo) ? (
+                                            ) : typeof segTramo === 'number' &&
+                                              !Number.isNaN(segTramo) ? (
                                               formatearTiempoRally(segTramo)
                                             ) : (
                                               '--:--.---'
@@ -3606,7 +3093,9 @@ export default function App() {
                                       })}
                                       <td className="whitespace-nowrap py-2 px-1.5 text-right font-mono text-[10px]">
                                         {penSeg > 0 ? (
-                                          <span className="text-red-400 font-bold">+{penSeg}s</span>
+                                          <span className="text-red-400 font-bold">
+                                            +{penSeg}s
+                                          </span>
                                         ) : (
                                           <span className="text-neutral-500">0s</span>
                                         )}
@@ -3622,14 +3111,26 @@ export default function App() {
                                           <div className="inline-flex items-center gap-1">
                                             <button
                                               type="button"
-                                              onClick={() => handleAjustarPenalizacionRapida(evAbierto.id, fila.id, 5)}
+                                              onClick={() =>
+                                                handleAjustarPenalizacionRapida(
+                                                  evAbierto.id,
+                                                  fila.id,
+                                                  5
+                                                )
+                                              }
                                               className="bg-red-500/20 hover:bg-red-500/35 text-red-300 border border-red-500/40 font-mono text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
                                             >
                                               +5s
                                             </button>
                                             <button
                                               type="button"
-                                              onClick={() => handleAjustarPenalizacionRapida(evAbierto.id, fila.id, 10)}
+                                              onClick={() =>
+                                                handleAjustarPenalizacionRapida(
+                                                  evAbierto.id,
+                                                  fila.id,
+                                                  10
+                                                )
+                                              }
                                               className="bg-red-500/20 hover:bg-red-500/35 text-red-300 border border-red-500/40 font-mono text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
                                             >
                                               +10s
@@ -3638,7 +3139,11 @@ export default function App() {
                                               <button
                                                 type="button"
                                                 onClick={() =>
-                                                  handleAjustarPenalizacionRapida(evAbierto.id, fila.id, -penSeg)
+                                                  handleAjustarPenalizacionRapida(
+                                                    evAbierto.id,
+                                                    fila.id,
+                                                    -penSeg
+                                                  )
                                                 }
                                                 className="bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-white/15 font-mono text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
                                               >
@@ -3713,12 +3218,16 @@ export default function App() {
                                 {renderBanderaRally(extraerPaisEvento(ev))}
                                 <span className="bg-black/80 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
                                   {nombreCamp
-                                    ? `${nombreCamp}${ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}`
+                                    ? `${nombreCamp}${
+                                        ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''
+                                      }`
                                     : 'FINALIZADO'}
                                 </span>
                               </div>
                               <div className="absolute bottom-2 left-3 right-3">
-                                <h3 className="font-wrc text-base text-white truncate">{ev.titulo}</h3>
+                                <h3 className="font-wrc text-base text-white truncate">
+                                  {ev.titulo}
+                                </h3>
                                 <p className="text-[10px] font-wrc text-sky-300">
                                   {ev.fecha} {ev.horario ? `• ${ev.horario}` : ''}
                                 </p>
@@ -3785,7 +3294,9 @@ export default function App() {
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => setMenuCampeonatoEventosAbierto(!menuCampeonatoEventosAbierto)}
+                      onClick={() =>
+                        setMenuCampeonatoEventosAbierto(!menuCampeonatoEventosAbierto)
+                      }
                       className={`px-3.5 py-1.5 rounded-full font-wrc text-xs transition cursor-pointer flex items-center gap-1.5 border ${
                         filtroCampeonatoEvento !== 'TODOS'
                           ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8] font-black'
@@ -3826,7 +3337,9 @@ export default function App() {
                           }`}
                         >
                           <span>EVENTOS SUELTOS</span>
-                          {filtroCampeonatoEvento === 'SIN_CAMPEONATO' && <span>✓</span>}
+                          {filtroCampeonatoEvento === 'SIN_CAMPEONATO' && (
+                            <span>✓</span>
+                          )}
                         </button>
                         {campeonatosDisponibles.map((camp) => (
                           <button
@@ -3843,7 +3356,9 @@ export default function App() {
                             }`}
                           >
                             <span>{camp.nombre}</span>
-                            {String(filtroCampeonatoEvento) === String(camp.id) && <span>✓</span>}
+                            {String(filtroCampeonatoEvento) === String(camp.id) && (
+                              <span>✓</span>
+                            )}
                           </button>
                         ))}
                       </div>
@@ -3889,13 +3404,17 @@ export default function App() {
                     type="text"
                     placeholder="TÍTULO DEL EVENTO"
                     value={nuevoEvento.titulo}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, titulo: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoEvento({ ...nuevoEvento, titulo: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     required
                   />
                   <select
                     value={nuevoEvento.pais}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, pais: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoEvento({ ...nuevoEvento, pais: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   >
                     {PAISES_RALLY_OPCIONES.map((p) => (
@@ -3907,7 +3426,9 @@ export default function App() {
                   <input
                     type="date"
                     value={nuevoEvento.fecha}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, fecha: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoEvento({ ...nuevoEvento, fecha: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     required
                   />
@@ -3915,26 +3436,40 @@ export default function App() {
                     type="text"
                     placeholder="HORARIO (EJ: 21:00 HS)"
                     value={nuevoEvento.horario}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, horario: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoEvento({ ...nuevoEvento, horario: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                   <input
                     type="text"
                     placeholder="CATEGORÍAS (EJ: RC2, R5)"
                     value={nuevoEvento.categorias}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, categorias: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoEvento({ ...nuevoEvento, categorias: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                   <input
                     type="text"
                     placeholder="AUTOS HABILITADOS"
                     value={nuevoEvento.modelos_autos}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, modelos_autos: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoEvento({
+                        ...nuevoEvento,
+                        modelos_autos: e.target.value
+                      })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
                   <select
                     value={nuevoEvento.campeonato_id}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, campeonato_id: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoEvento({
+                        ...nuevoEvento,
+                        campeonato_id: e.target.value
+                      })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   >
                     <option value="">SIN CAMPEONATO (EVENTO SUELTO)</option>
@@ -3950,7 +3485,12 @@ export default function App() {
                       min="1"
                       placeholder="N° DE FECHA"
                       value={nuevoEvento.numero_fecha}
-                      onChange={(e) => setNuevoEvento({ ...nuevoEvento, numero_fecha: e.target.value })}
+                      onChange={(e) =>
+                        setNuevoEvento({
+                          ...nuevoEvento,
+                          numero_fecha: e.target.value
+                        })
+                      }
                       className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     />
                   )}
@@ -3960,7 +3500,9 @@ export default function App() {
                   <div className="flex-1">
                     <SubirImagen
                       valorActual={nuevoEvento.imagen_url}
-                      onImagenSubida={(url) => setNuevoEvento({ ...nuevoEvento, imagen_url: url })}
+                      onImagenSubida={(url) =>
+                        setNuevoEvento((prev) => ({ ...prev, imagen_url: url }))
+                      }
                       carpeta="eventos"
                     />
                   </div>
@@ -3982,7 +3524,8 @@ export default function App() {
                 const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
                 const estaArchivado = Number(ev.archivado) === 1;
                 const finalizado =
-                  Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)]);
+                  Number(ev.finalizado) === 1 ||
+                  Boolean(resultadosEventos[String(ev.id)]);
 
                 return (
                   <div
@@ -4001,7 +3544,8 @@ export default function App() {
                           {renderBanderaRally(extraerPaisEvento(ev))}
                           {nombreCamp && (
                             <span className="bg-black/80 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
-                              {nombreCamp}{ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}
+                              {nombreCamp}
+                              {ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}
                             </span>
                           )}
                           {finalizado && (
@@ -4011,7 +3555,9 @@ export default function App() {
                           )}
                         </div>
                         <div className="absolute bottom-2 left-3 right-3">
-                          <h3 className="font-wrc text-base text-white truncate">{ev.titulo}</h3>
+                          <h3 className="font-wrc text-base text-white truncate">
+                            {ev.titulo}
+                          </h3>
                           <p className="text-[10px] font-wrc text-sky-300">
                             {ev.fecha} {ev.horario ? `• ${ev.horario}` : ''}
                           </p>
@@ -4021,7 +3567,8 @@ export default function App() {
                       <div className="p-3 space-y-1.5">
                         {ev.categorias && (
                           <p className="text-[11px] font-wrc text-neutral-300 truncate">
-                            {ev.categorias}{ev.modelos_autos ? ` • ${ev.modelos_autos}` : ''}
+                            {ev.categorias}
+                            {ev.modelos_autos ? ` • ${ev.modelos_autos}` : ''}
                           </p>
                         )}
                         <button
@@ -4117,7 +3664,9 @@ export default function App() {
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
               <div>
                 <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
-                  {subVistaCalendario === 'mensual' ? 'CALENDARIO DE CARRERAS' : 'CALENDARIO DE COMPETENCIA'}
+                  {subVistaCalendario === 'mensual'
+                    ? 'CALENDARIO DE CARRERAS'
+                    : 'CALENDARIO DE COMPETENCIA'}
                 </h2>
                 <p className="text-neutral-300 text-[11px] font-wrc">
                   {subVistaCalendario === 'mensual'
@@ -4136,7 +3685,8 @@ export default function App() {
                       ◄ ANTERIOR
                     </button>
                     <span className="font-wrc text-xs text-white px-2">
-                      {nombresMeses[fechaActualCalendario.getMonth()]} {fechaActualCalendario.getFullYear()}
+                      {nombresMeses[fechaActualCalendario.getMonth()]}{' '}
+                      {fechaActualCalendario.getFullYear()}
                     </span>
                     <button
                       type="button"
@@ -4188,7 +3738,12 @@ export default function App() {
                         type="text"
                         placeholder="TÍTULO DEL RALLY / FECHA"
                         value={nuevaCarreraOficial.titulo}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, titulo: e.target.value })}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({
+                            ...nuevaCarreraOficial,
+                            titulo: e.target.value
+                          })
+                        }
                         className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                         required
                       />
@@ -4196,12 +3751,22 @@ export default function App() {
                         type="text"
                         placeholder="SUBTÍTULO (EJ: WRC / CAMPEONATO)"
                         value={nuevaCarreraOficial.subtitulo}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, subtitulo: e.target.value })}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({
+                            ...nuevaCarreraOficial,
+                            subtitulo: e.target.value
+                          })
+                        }
                         className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       />
                       <select
                         value={nuevaCarreraOficial.pais}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, pais: e.target.value })}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({
+                            ...nuevaCarreraOficial,
+                            pais: e.target.value
+                          })
+                        }
                         className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       >
                         {PAISES_RALLY_OPCIONES.map((p) => (
@@ -4213,7 +3778,12 @@ export default function App() {
                       <input
                         type="date"
                         value={nuevaCarreraOficial.fecha}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, fecha: e.target.value })}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({
+                            ...nuevaCarreraOficial,
+                            fecha: e.target.value
+                          })
+                        }
                         className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                         required
                       />
@@ -4221,14 +3791,24 @@ export default function App() {
                         type="text"
                         placeholder="HORARIO ARG (EJ: 21:00 HS)"
                         value={nuevaCarreraOficial.horario}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, horario: e.target.value })}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({
+                            ...nuevaCarreraOficial,
+                            horario: e.target.value
+                          })
+                        }
                         className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       />
                       <input
                         type="text"
                         placeholder="DESCRIPCIÓN / TRAMOS"
                         value={nuevaCarreraOficial.descripcion}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, descripcion: e.target.value })}
+                        onChange={(e) =>
+                          setNuevaCarreraOficial({
+                            ...nuevaCarreraOficial,
+                            descripcion: e.target.value
+                          })
+                        }
                         className="sm:col-span-2 lg:col-span-3 bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       />
                     </div>
@@ -4236,7 +3816,12 @@ export default function App() {
                       <div className="flex-1">
                         <SubirImagen
                           valorActual={nuevaCarreraOficial.imagen_url}
-                          onImagenSubida={(url) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, imagen_url: url })}
+                          onImagenSubida={(url) =>
+                            setNuevaCarreraOficial((prev) => ({
+                              ...prev,
+                              imagen_url: url
+                            }))
+                          }
                           carpeta="calendario"
                         />
                       </div>
@@ -4252,13 +3837,19 @@ export default function App() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                   {carrerasOficiales.map((carrera) => {
-                    const { pais, descripcionLimpia } = extraerPaisYDescripcionCarrera(carrera);
-                    const horarioInfo = convertirHorarioDesdeArgentina(carrera.fecha, carrera.horario);
+                    const { pais, descripcionLimpia } =
+                      extraerPaisYDescripcionCarrera(carrera);
+                    const horarioInfo = convertirHorarioDesdeArgentina(
+                      carrera.fecha,
+                      carrera.horario
+                    );
                     const participantesDeCarrera = participacionesOficiales.filter(
                       (p) => String(p.carrera_id) === String(carrera.id)
                     );
                     const yoParticipo = participantesDeCarrera.some(
-                      (p) => String(p.piloto_nombre || '').trim().toUpperCase() === nombrePilotoActualNormalizado
+                      (p) =>
+                        String(p.piloto_nombre || '').trim().toUpperCase() ===
+                        nombrePilotoActualNormalizado
                     );
 
                     return (
@@ -4269,7 +3860,10 @@ export default function App() {
                         <div>
                           <div className="relative h-32 bg-neutral-950 overflow-hidden">
                             <img
-                              src={normalizarUrlImagen(carrera.imagen_url) || '/FondoTaller.png'}
+                              src={
+                                normalizarUrlImagen(carrera.imagen_url) ||
+                                '/FondoTaller.png'
+                              }
                               alt={carrera.titulo}
                               className="w-full h-full object-cover"
                             />
@@ -4283,11 +3877,15 @@ export default function App() {
                               )}
                             </div>
                             <div className="absolute bottom-2 left-3 right-3">
-                              <h3 className="font-wrc text-base text-white truncate">{carrera.titulo}</h3>
+                              <h3 className="font-wrc text-base text-white truncate">
+                                {carrera.titulo}
+                              </h3>
                               <p className="text-[10px] font-wrc text-sky-300">
                                 {carrera.fecha} • {horarioInfo.horaConvertida}
                                 {!horarioInfo.esMismaHora && (
-                                  <span className="text-neutral-400 ml-1">({horarioInfo.horaArgentina} ARG)</span>
+                                  <span className="text-neutral-400 ml-1">
+                                    ({horarioInfo.horaArgentina} ARG)
+                                  </span>
                                 )}
                               </p>
                             </div>
@@ -4333,7 +3931,9 @@ export default function App() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleEliminarCarreraOficial(carrera.id)}
+                                onClick={() =>
+                                  handleEliminarCarreraOficial(carrera.id)
+                                }
                                 className="bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
                               >
                                 ✕
@@ -4357,14 +3957,24 @@ export default function App() {
                       type="text"
                       placeholder="EVENTO / ACTIVIDAD"
                       value={nuevoCalendario.titulo}
-                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, titulo: e.target.value })}
+                      onChange={(e) =>
+                        setNuevoCalendario({
+                          ...nuevoCalendario,
+                          titulo: e.target.value
+                        })
+                      }
                       className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       required
                     />
                     <input
                       type="date"
                       value={nuevoCalendario.fecha}
-                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, fecha: e.target.value })}
+                      onChange={(e) =>
+                        setNuevoCalendario({
+                          ...nuevoCalendario,
+                          fecha: e.target.value
+                        })
+                      }
                       className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                       required
                     />
@@ -4372,7 +3982,12 @@ export default function App() {
                       type="text"
                       placeholder="DETALLE / NOTA"
                       value={nuevoCalendario.descripcion}
-                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, descripcion: e.target.value })}
+                      onChange={(e) =>
+                        setNuevoCalendario({
+                          ...nuevoCalendario,
+                          descripcion: e.target.value
+                        })
+                      }
                       className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     />
                     <button
@@ -4387,14 +4002,21 @@ export default function App() {
                 <div className="bg-[#070b12]/80 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 shadow-2xl space-y-2">
                   <div className="grid grid-cols-7 gap-1.5 text-center font-wrc text-[10px] text-[#38bdf8]">
                     {['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'].map((d) => (
-                      <div key={d} className="py-1">{d}</div>
+                      <div key={d} className="py-1">
+                        {d}
+                      </div>
                     ))}
                   </div>
 
                   <div className="grid grid-cols-7 gap-1.5">
                     {obtenerDiasDelMes().map((celda, idx) => {
                       if (!celda) {
-                        return <div key={`empty-${idx}`} className="h-14 sm:h-16 rounded-lg bg-black/25" />;
+                        return (
+                          <div
+                            key={`empty-${idx}`}
+                            className="h-14 sm:h-16 rounded-lg bg-black/25"
+                          />
+                        );
                       }
                       const tieneEvento = celda.eventos && celda.eventos.length > 0;
                       return (
@@ -4414,7 +4036,11 @@ export default function App() {
                           }`}
                         >
                           <div className="flex items-center justify-between">
-                            <span className={`font-wrc text-[11px] ${tieneEvento ? 'text-[#38bdf8]' : 'text-neutral-300'}`}>
+                            <span
+                              className={`font-wrc text-[11px] ${
+                                tieneEvento ? 'text-[#38bdf8]' : 'text-neutral-300'
+                              }`}
+                            >
                               {celda.dia}
                             </span>
                             {esAdminEfectivo && tieneEvento && (
@@ -4480,7 +4106,9 @@ export default function App() {
                       onClick={() => handleDescargarSalonFamaPng('16:9')}
                       className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black px-3 py-2 rounded-xl transition cursor-pointer shadow-md"
                     >
-                      {descargandoFamaFormato === '16:9' ? 'GENERANDO...' : '16:9 PNG 🖼️'}
+                      {descargandoFamaFormato === '16:9'
+                        ? 'GENERANDO...'
+                        : '16:9 PNG 🖼️'}
                     </button>
                     <button
                       type="button"
@@ -4488,7 +4116,9 @@ export default function App() {
                       onClick={() => handleDescargarSalonFamaPng('9:16')}
                       className="bg-neutral-900/90 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/50 font-wrc text-[11px] font-black px-3 py-2 rounded-xl transition cursor-pointer shadow-md"
                     >
-                      {descargandoFamaFormato === '9:16' ? 'GENERANDO...' : '9:16 PNG 📱'}
+                      {descargandoFamaFormato === '9:16'
+                        ? 'GENERANDO...'
+                        : '9:16 PNG 📱'}
                     </button>
                   </>
                 )}
@@ -4501,20 +4131,32 @@ export default function App() {
                 className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 space-y-2"
               >
                 <h3 className="font-wrc text-xs text-[#38bdf8]">
-                  {editandoId !== null ? 'EDITAR PILOTO DEL SALÓN DE LA FAMA' : '+ AGREGAR PILOTO AL SALÓN DE LA FAMA'}
+                  {editandoId !== null
+                    ? 'EDITAR PILOTO DEL SALÓN DE LA FAMA'
+                    : '+ AGREGAR PILOTO AL SALÓN DE LA FAMA'}
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
                     placeholder="NOMBRE DEL PILOTO"
                     value={nuevoPilotoFama.nombre}
-                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nombre: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoPilotoFama({
+                        ...nuevoPilotoFama,
+                        nombre: e.target.value
+                      })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     required
                   />
                   <select
                     value={nuevoPilotoFama.nacionalidad}
-                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nacionalidad: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoPilotoFama({
+                        ...nuevoPilotoFama,
+                        nacionalidad: e.target.value
+                      })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   >
                     {PAISES_RALLY_OPCIONES.map((p) => (
@@ -4528,7 +4170,12 @@ export default function App() {
                     min="0"
                     placeholder="CANTIDAD DE CAMPEONATOS"
                     value={nuevoPilotoFama.campeonatos}
-                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, campeonatos: e.target.value })}
+                    onChange={(e) =>
+                      setNuevoPilotoFama({
+                        ...nuevoPilotoFama,
+                        campeonatos: e.target.value
+                      })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                     required
                   />
@@ -4537,7 +4184,9 @@ export default function App() {
                   <div className="flex-1">
                     <SubirImagen
                       valorActual={nuevoPilotoFama.foto}
-                      onImagenSubida={(url) => setNuevoPilotoFama({ ...nuevoPilotoFama, foto: url })}
+                      onImagenSubida={(url) =>
+                        setNuevoPilotoFama((prev) => ({ ...prev, foto: url }))
+                      }
                       carpeta="salon_fama"
                     />
                   </div>
@@ -4553,7 +4202,12 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setEditandoId(null);
-                          setNuevoPilotoFama({ nombre: '', nacionalidad: 'ARGENTINA', campeonatos: '', foto: '' });
+                          setNuevoPilotoFama({
+                            nombre: '',
+                            nacionalidad: 'ARGENTINA',
+                            campeonatos: '',
+                            foto: ''
+                          });
                         }}
                         className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-3 py-1.5 rounded-lg cursor-pointer"
                       >
@@ -4592,7 +4246,13 @@ export default function App() {
                               : 'bg-amber-600/90 text-white'
                         }`}
                       >
-                        <span>{podioIdx === 0 ? '🥇 1º PUESTO' : podioIdx === 1 ? '🥈 2º PUESTO' : '🥉 3º PUESTO'}</span>
+                        <span>
+                          {podioIdx === 0
+                            ? '🥇 1º PUESTO'
+                            : podioIdx === 1
+                              ? '🥈 2º PUESTO'
+                              : '🥉 3º PUESTO'}
+                        </span>
                       </div>
 
                       <div
@@ -4611,7 +4271,9 @@ export default function App() {
 
                       <h3
                         className={`font-wrc tracking-wide leading-tight ${
-                          esPrimero ? 'text-lg md:text-xl text-[#38bdf8]' : 'text-base md:text-lg text-white'
+                          esPrimero
+                            ? 'text-lg md:text-xl text-[#38bdf8]'
+                            : 'text-base md:text-lg text-white'
                         }`}
                       >
                         {pil.nombre}
@@ -4634,7 +4296,9 @@ export default function App() {
                         }`}
                       >
                         <span>{esPrimero ? 'TÍTULOS ABSOLUTOS:' : 'TÍTULOS:'}</span>
-                        <span className="text-[#38bdf8] font-black text-xs">{pil.campeonatos || 0}</span>
+                        <span className="text-[#38bdf8] font-black text-xs">
+                          {pil.campeonatos || 0}
+                        </span>
                         <span>🏆</span>
                       </div>
 
@@ -4665,8 +4329,16 @@ export default function App() {
             {restoPilotos.length > 0 && (
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
                 {[
-                  { titulo: 'RANKING COMPLETO • PARTE 1', lista: restoPilotosParte1, offset: 4 },
-                  { titulo: 'RANKING COMPLETO • PARTE 2', lista: restoPilotosParte2, offset: 4 + restoPilotosParte1.length }
+                  {
+                    titulo: 'RANKING COMPLETO • PARTE 1',
+                    lista: restoPilotosParte1,
+                    offset: 4
+                  },
+                  {
+                    titulo: 'RANKING COMPLETO • PARTE 2',
+                    lista: restoPilotosParte2,
+                    offset: 4 + restoPilotosParte1.length
+                  }
                 ]
                   .filter((col) => col.lista.length > 0)
                   .map((col) => (
@@ -4812,28 +4484,36 @@ export default function App() {
                     type="text"
                     placeholder="INSTAGRAM URL"
                     value={config.instagram}
-                    onChange={(e) => setConfig({ ...config, instagram: e.target.value })}
+                    onChange={(e) =>
+                      setConfig({ ...config, instagram: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                   />
                   <input
                     type="text"
                     placeholder="DISCORD URL"
                     value={config.discord}
-                    onChange={(e) => setConfig({ ...config, discord: e.target.value })}
+                    onChange={(e) =>
+                      setConfig({ ...config, discord: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                   />
                   <input
                     type="text"
                     placeholder="TIKTOK URL"
                     value={config.tiktok}
-                    onChange={(e) => setConfig({ ...config, tiktok: e.target.value })}
+                    onChange={(e) =>
+                      setConfig({ ...config, tiktok: e.target.value })
+                    }
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                   />
                 </div>
                 <textarea
                   rows={8}
                   value={config.historia_texto}
-                  onChange={(e) => setConfig({ ...config, historia_texto: e.target.value })}
+                  onChange={(e) =>
+                    setConfig({ ...config, historia_texto: e.target.value })
+                  }
                   placeholder="Escribí la historia del equipo..."
                   className="w-full bg-neutral-950 border border-white/15 rounded-lg p-3 text-xs text-white normal-case"
                 />
@@ -4861,24 +4541,44 @@ export default function App() {
               <div className="flex items-center gap-3">
                 <div className="w-14 h-14 rounded-full bg-neutral-800 border border-[#38bdf8]/60 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-lg">
                   {perfil?.avatar_url ? (
-                    <img src={perfil.avatar_url} alt="" className="w-full h-full object-cover" />
+                    <img
+                      src={normalizarUrlImagen(perfil.avatar_url)}
+                      alt=""
+                      className="w-full h-full object-cover"
+                    />
                   ) : (
                     inicialUsuario
                   )}
                 </div>
                 <div>
                   <h2 className="font-wrc text-xl text-white">
-                    {(perfil?.nombre_piloto || usuario.email.split('@')[0]).toUpperCase()}
+                    {(
+                      perfil?.nombre_piloto || usuario.email.split('@')[0]
+                    ).toUpperCase()}
                   </h2>
-                  <p className="text-xs text-neutral-400 normal-case">{usuario.email}</p>
+                  <p className="text-xs text-neutral-400 normal-case">
+                    {usuario.email}
+                  </p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-wrc pt-2">
-                <p><span className="text-[#38bdf8]">EQUIPO:</span> {perfil?.equipo || 'INVITADO'}</p>
-                <p><span className="text-[#38bdf8]">PAÍS:</span> {obtenerBanderaPais(perfil?.nacionalidad || 'ARGENTINA')}</p>
-                <p><span className="text-[#38bdf8]">PROVINCIA:</span> {perfil?.provincia || '-'}</p>
-                <p><span className="text-[#38bdf8]">STEAM ID:</span> {perfil?.steam_id || '-'}</p>
+                <p>
+                  <span className="text-[#38bdf8]">EQUIPO:</span>{' '}
+                  {perfil?.equipo || 'INVITADO'}
+                </p>
+                <p>
+                  <span className="text-[#38bdf8]">PAÍS:</span>{' '}
+                  {obtenerBanderaPais(perfil?.nacionalidad || 'ARGENTINA')}
+                </p>
+                <p>
+                  <span className="text-[#38bdf8]">PROVINCIA:</span>{' '}
+                  {perfil?.provincia || '-'}
+                </p>
+                <p>
+                  <span className="text-[#38bdf8]">STEAM ID:</span>{' '}
+                  {perfil?.steam_id || '-'}
+                </p>
               </div>
 
               <div className="flex flex-wrap gap-2 pt-3">
@@ -4900,7 +4600,6 @@ export default function App() {
             </div>
           </div>
         )}
-
       </main>
 
       <footer className="relative z-10 w-full bg-gradient-to-t from-black via-black/85 to-transparent mt-10 normal-case">
@@ -4910,7 +4609,9 @@ export default function App() {
               <img
                 src="/logo.svg"
                 alt="Logo Espíndola Competición"
-                onError={(e) => { e.target.src = 'https://files.catbox.moe/f3xmld.png'; }}
+                onError={(e) => {
+                  e.target.src = 'https://files.catbox.moe/f3xmld.png';
+                }}
                 className="h-8 w-auto object-contain opacity-95"
               />
               <p className="font-wrc text-xs text-[#38bdf8] tracking-wider">
@@ -4919,9 +4620,7 @@ export default function App() {
               <p className="text-xs text-neutral-300 max-w-md leading-relaxed">
                 {DEFAULT_FOOTER_TEXTO}
               </p>
-              <div className="pt-1">
-                {renderIconosRedes()}
-              </div>
+              <div className="pt-1">{renderIconosRedes()}</div>
             </div>
 
             <div className="lg:col-span-7 space-y-5">
@@ -4936,6 +4635,13 @@ export default function App() {
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
                   >
                     Inicio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => irAPestana('noticias')}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Noticias
                   </button>
                   <button
                     type="button"
@@ -5007,7 +4713,9 @@ export default function App() {
           </div>
 
           <div className="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-neutral-400">
-            <span>© 2026–2027 Espíndola Competición. Todos los derechos reservados.</span>
+            <span>
+              © 2026–2027 Espíndola Competición. Todos los derechos reservados.
+            </span>
             <span>Temporada Oficial 2027 • 10 Años de Espíndola Competición</span>
           </div>
         </div>
@@ -5044,7 +4752,7 @@ export default function App() {
 
             {noticiaLecturaModal.imagen_url && (
               <img
-                src={noticiaLecturaModal.imagen_url}
+                src={normalizarUrlImagen(noticiaLecturaModal.imagen_url)}
                 alt={noticiaLecturaModal.titulo}
                 className="w-full max-h-72 object-cover rounded-xl border border-white/10"
               />
@@ -5084,7 +4792,9 @@ export default function App() {
               type="text"
               placeholder="TÍTULO DE LA NOTICIA"
               value={formNoticia.titulo}
-              onChange={(e) => setFormNoticia({ ...formNoticia, titulo: e.target.value })}
+              onChange={(e) =>
+                setFormNoticia({ ...formNoticia, titulo: e.target.value })
+              }
               className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               required
             />
@@ -5093,14 +4803,18 @@ export default function App() {
                 type="text"
                 placeholder="FECHA TEXTO"
                 value={formNoticia.fecha_texto}
-                onChange={(e) => setFormNoticia({ ...formNoticia, fecha_texto: e.target.value })}
+                onChange={(e) =>
+                  setFormNoticia({ ...formNoticia, fecha_texto: e.target.value })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="number"
                 placeholder="ORDEN"
                 value={formNoticia.orden}
-                onChange={(e) => setFormNoticia({ ...formNoticia, orden: e.target.value })}
+                onChange={(e) =>
+                  setFormNoticia({ ...formNoticia, orden: e.target.value })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
             </div>
@@ -5108,19 +4822,25 @@ export default function App() {
               rows={2}
               placeholder="RESUMEN BREVE"
               value={formNoticia.resumen}
-              onChange={(e) => setFormNoticia({ ...formNoticia, resumen: e.target.value })}
+              onChange={(e) =>
+                setFormNoticia({ ...formNoticia, resumen: e.target.value })
+              }
               className="w-full bg-neutral-900 border border-white/15 rounded-lg p-2.5 text-xs text-white normal-case"
             />
             <textarea
               rows={4}
               placeholder="CONTENIDO COMPLETO"
               value={formNoticia.contenido}
-              onChange={(e) => setFormNoticia({ ...formNoticia, contenido: e.target.value })}
+              onChange={(e) =>
+                setFormNoticia({ ...formNoticia, contenido: e.target.value })
+              }
               className="w-full bg-neutral-900 border border-white/15 rounded-lg p-2.5 text-xs text-white normal-case"
             />
             <SubirImagen
               valorActual={formNoticia.imagen_url}
-              onImagenSubida={(url) => setFormNoticia({ ...formNoticia, imagen_url: url })}
+              onImagenSubida={(url) =>
+                setFormNoticia((prev) => ({ ...prev, imagen_url: url }))
+              }
               carpeta="noticias"
             />
 
@@ -5171,7 +4891,12 @@ export default function App() {
               type="text"
               placeholder="NOMBRE DEL PILOTO"
               value={formInscripcion.nombre_piloto}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, nombre_piloto: e.target.value })}
+              onChange={(e) =>
+                setFormInscripcion({
+                  ...formInscripcion,
+                  nombre_piloto: e.target.value
+                })
+              }
               className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               required
             />
@@ -5179,21 +4904,33 @@ export default function App() {
               type="text"
               placeholder="CATEGORÍA"
               value={formInscripcion.categoria_seleccionada}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })}
+              onChange={(e) =>
+                setFormInscripcion({
+                  ...formInscripcion,
+                  categoria_seleccionada: e.target.value
+                })
+              }
               className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
             />
             <input
               type="text"
               placeholder="AUTO"
               value={formInscripcion.auto_seleccionado}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })}
+              onChange={(e) =>
+                setFormInscripcion({
+                  ...formInscripcion,
+                  auto_seleccionado: e.target.value
+                })
+              }
               className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
             />
             <input
               type="text"
               placeholder="STEAM ID"
               value={formInscripcion.steam_id}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })}
+              onChange={(e) =>
+                setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })
+              }
               className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
             />
 
@@ -5230,7 +4967,9 @@ export default function App() {
               </button>
             </div>
             {inscriptosModalEvento.length === 0 ? (
-              <p className="text-xs text-neutral-400 font-wrc">NO HAY PILOTOS INSCRIPTOS TODAVÍA.</p>
+              <p className="text-xs text-neutral-400 font-wrc">
+                NO HAY PILOTOS INSCRIPTOS TODAVÍA.
+              </p>
             ) : (
               <div className="space-y-1.5 max-h-72 overflow-y-auto scroll-sutil-panel">
                 {inscriptosModalEvento.map((ins, idx) => (
@@ -5238,8 +4977,12 @@ export default function App() {
                     key={ins.id || idx}
                     className="bg-neutral-900 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between text-xs font-wrc"
                   >
-                    <span className="text-white">{idx + 1}. {ins.nombre_piloto}</span>
-                    <span className="text-[#38bdf8]">{ins.categoria_seleccionada} • {ins.auto_seleccionado}</span>
+                    <span className="text-white">
+                      {idx + 1}. {ins.nombre_piloto}
+                    </span>
+                    <span className="text-[#38bdf8]">
+                      {ins.categoria_seleccionada} • {ins.auto_seleccionado}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -5272,53 +5015,85 @@ export default function App() {
               <input
                 type="text"
                 value={formEditarEvento.titulo}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, titulo: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarEvento({
+                    ...formEditarEvento,
+                    titulo: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 required
               />
               <select
                 value={formEditarEvento.pais}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, pais: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarEvento({
+                    ...formEditarEvento,
+                    pais: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               >
                 {PAISES_RALLY_OPCIONES.map((p) => (
-                  <option key={p.codigo} value={p.nombre}>{p.nombre}</option>
+                  <option key={p.codigo} value={p.nombre}>
+                    {p.nombre}
+                  </option>
                 ))}
               </select>
               <input
                 type="date"
                 value={formEditarEvento.fecha}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, fecha: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarEvento({
+                    ...formEditarEvento,
+                    fecha: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 required
               />
               <input
                 type="text"
                 value={formEditarEvento.horario}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, horario: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarEvento({
+                    ...formEditarEvento,
+                    horario: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
-                placeholder="CATEGORÍAS"
                 value={formEditarEvento.categorias}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, categorias: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarEvento({
+                    ...formEditarEvento,
+                    categorias: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
-                placeholder="AUTOS"
                 value={formEditarEvento.modelos_autos}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarEvento({
+                    ...formEditarEvento,
+                    modelos_autos: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
             </div>
             <SubirImagen
               valorActual={formEditarEvento.imagen_url}
-              onImagenSubida={(url) => setFormEditarEvento({ ...formEditarEvento, imagen_url: url })}
+              onImagenSubida={(url) =>
+                setFormEditarEvento((prev) => ({ ...prev, imagen_url: url }))
+              }
               carpeta="eventos"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setEventoEditandoModal(null)}
@@ -5338,45 +5113,6 @@ export default function App() {
         </div>
       )}
 
-      {carreraParticipantesModal && (
-        <div
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setCarreraParticipantesModal(null)}
-        >
-          <div
-            className="bg-neutral-950 border border-white/20 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="font-wrc text-base text-[#38bdf8]">
-                PILOTOS • {carreraParticipantesModal.titulo}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCarreraParticipantesModal(null)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-            {participantesCarreraModal.length === 0 ? (
-              <p className="text-xs font-wrc text-neutral-400">NADIE MARCÓ PARTICIPACIÓN AÚN.</p>
-            ) : (
-              <div className="space-y-1.5">
-                {participantesCarreraModal.map((p, idx) => (
-                  <div
-                    key={p.id || idx}
-                    className="bg-neutral-900 border border-white/10 rounded-lg px-3 py-2 text-xs font-wrc text-white"
-                  >
-                    {idx + 1}. {p.piloto_nombre}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
       {carreraEditandoModal && esAdminEfectivo && (
         <div
           className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
@@ -5388,7 +5124,9 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR CARRERA OFICIAL</h3>
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                EDITAR CARRERA OFICIAL
+              </h3>
               <button
                 type="button"
                 onClick={() => setCarreraEditandoModal(null)}
@@ -5401,51 +5139,85 @@ export default function App() {
               <input
                 type="text"
                 value={formEditarCarrera.titulo}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, titulo: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarCarrera({
+                    ...formEditarCarrera,
+                    titulo: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 required
               />
               <input
                 type="text"
                 value={formEditarCarrera.subtitulo}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, subtitulo: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarCarrera({
+                    ...formEditarCarrera,
+                    subtitulo: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <select
                 value={formEditarCarrera.pais}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, pais: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarCarrera({
+                    ...formEditarCarrera,
+                    pais: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               >
                 {PAISES_RALLY_OPCIONES.map((p) => (
-                  <option key={p.codigo} value={p.nombre}>{p.nombre}</option>
+                  <option key={p.codigo} value={p.nombre}>
+                    {p.nombre}
+                  </option>
                 ))}
               </select>
               <input
                 type="date"
                 value={formEditarCarrera.fecha}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, fecha: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarCarrera({
+                    ...formEditarCarrera,
+                    fecha: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 required
               />
               <input
                 type="text"
                 value={formEditarCarrera.horario}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, horario: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarCarrera({
+                    ...formEditarCarrera,
+                    horario: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
                 value={formEditarCarrera.descripcion}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, descripcion: e.target.value })}
+                onChange={(e) =>
+                  setFormEditarCarrera({
+                    ...formEditarCarrera,
+                    descripcion: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
             </div>
             <SubirImagen
               valorActual={formEditarCarrera.imagen_url}
-              onImagenSubida={(url) => setFormEditarCarrera({ ...formEditarCarrera, imagen_url: url })}
+              onImagenSubida={(url) =>
+                setFormEditarCarrera((prev) => ({ ...prev, imagen_url: url }))
+              }
               carpeta="calendario"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setCarreraEditandoModal(null)}
@@ -5458,10 +5230,54 @@ export default function App() {
                 disabled={guardandoEdicionCarrera}
                 className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer"
               >
-                {guardandoEdicionCarrera ? 'GUARDANDO...' : 'GUARDAR'}
+                {guardandoEdicionCarrera ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {carreraParticipantesModal && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setCarreraParticipantesModal(null)}
+        >
+          <div
+            className="bg-neutral-950 border border-white/20 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                PILOTOS ANOTADOS • {carreraParticipantesModal.titulo}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCarreraParticipantesModal(null)}
+                className="text-neutral-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            {participantesCarreraModal.length === 0 ? (
+              <p className="text-xs text-neutral-400 font-wrc">
+                NADIE CONFIRMÓ PARTICIPACIÓN TODAVÍA.
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-64 overflow-y-auto scroll-sutil-panel">
+                {participantesCarreraModal.map((p, idx) => (
+                  <div
+                    key={p.id || idx}
+                    className="bg-neutral-900 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between text-xs font-wrc"
+                  >
+                    <span className="text-white">
+                      {idx + 1}. {p.piloto_nombre}
+                    </span>
+                    <span className="text-[#38bdf8]">{p.equipo || 'PILOTO'}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -5475,10 +5291,9 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <div>
-                <span className="font-wrc text-[10px] text-[#38bdf8]">{diaSeleccionadoModal.fecha}</span>
-                <h3 className="font-wrc text-lg text-white">{diaSeleccionadoModal.titulo}</h3>
-              </div>
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                {diaSeleccionadoModal.titulo} • {diaSeleccionadoModal.fecha}
+              </h3>
               <button
                 type="button"
                 onClick={() => setDiaSeleccionadoModal(null)}
@@ -5487,11 +5302,26 @@ export default function App() {
                 ✕
               </button>
             </div>
-
             {diaSeleccionadoModal.descripcion && (
-              <p className="text-xs text-neutral-300 normal-case">{diaSeleccionadoModal.descripcion}</p>
+              <p className="text-xs text-neutral-300 normal-case">
+                {diaSeleccionadoModal.descripcion}
+              </p>
             )}
-
+            <div className="space-y-1">
+              <p className="font-wrc text-[10px] text-[#38bdf8]">
+                PILOTOS CONFIRMADOS ({asistentesEvento.length})
+              </p>
+              <div className="max-h-40 overflow-y-auto space-y-1">
+                {asistentesEvento.map((a, idx) => (
+                  <div
+                    key={a.id || idx}
+                    className="text-xs font-wrc text-white bg-neutral-900 px-2.5 py-1 rounded"
+                  >
+                    {a.piloto_nombre}
+                  </div>
+                ))}
+              </div>
+            </div>
             <button
               type="button"
               disabled={enviandoParticipacionCalendario}
@@ -5502,19 +5332,8 @@ export default function App() {
                   : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
               }`}
             >
-              {usuarioYaParticipaEnDia ? '✓ PARTICIPANDO' : 'CONFIRMAR PARTICIPACIÓN'}
+              {usuarioYaParticipaEnDia ? '✓ PARTICIPANDO (QUITAR)' : 'PARTICIPO'}
             </button>
-
-            <div className="pt-2 border-t border-white/10 space-y-1">
-              <p className="font-wrc text-[10px] text-[#38bdf8]">
-                ASISTENTES ({asistentesEvento.length})
-              </p>
-              {asistentesEvento.map((a, idx) => (
-                <p key={a.id || idx} className="font-wrc text-xs text-white">
-                  • {a.piloto_nombre}
-                </p>
-              ))}
-            </div>
           </div>
         </div>
       )}
@@ -5530,7 +5349,7 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR MIEMBRO</h3>
+              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR PILOTO</h3>
               <button
                 type="button"
                 onClick={() => setMiembroSeleccionadoAdmin(null)}
@@ -5539,60 +5358,89 @@ export default function App() {
                 ✕
               </button>
             </div>
-
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="text"
                 placeholder="NOMBRE PILOTO"
                 value={formMiembroAdmin.nombre_piloto}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nombre_piloto: e.target.value })}
+                onChange={(e) =>
+                  setFormMiembroAdmin({
+                    ...formMiembroAdmin,
+                    nombre_piloto: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
                 placeholder="EQUIPO"
                 value={formMiembroAdmin.equipo}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, equipo: e.target.value })}
+                onChange={(e) =>
+                  setFormMiembroAdmin({
+                    ...formMiembroAdmin,
+                    equipo: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
                 placeholder="NACIONALIDAD"
                 value={formMiembroAdmin.nacionalidad}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nacionalidad: e.target.value })}
+                onChange={(e) =>
+                  setFormMiembroAdmin({
+                    ...formMiembroAdmin,
+                    nacionalidad: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
               <input
                 type="text"
                 placeholder="PROVINCIA"
                 value={formMiembroAdmin.provincia}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, provincia: e.target.value })}
+                onChange={(e) =>
+                  setFormMiembroAdmin({
+                    ...formMiembroAdmin,
+                    provincia: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
-              <select
-                value={formMiembroAdmin.es_oficial}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, es_oficial: Number(e.target.value) })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              >
-                <option value={1}>PILOTO OFICIAL</option>
-                <option value={0}>PILOTO INVITADO</option>
-              </select>
               <input
                 type="text"
                 placeholder="STEAM ID"
                 value={formMiembroAdmin.steam_id}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, steam_id: e.target.value })}
+                onChange={(e) =>
+                  setFormMiembroAdmin({
+                    ...formMiembroAdmin,
+                    steam_id: e.target.value
+                  })
+                }
                 className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
               />
+              <select
+                value={formMiembroAdmin.es_oficial}
+                onChange={(e) =>
+                  setFormMiembroAdmin({
+                    ...formMiembroAdmin,
+                    es_oficial: Number(e.target.value)
+                  })
+                }
+                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+              >
+                <option value={0}>PILOTO INVITADO</option>
+                <option value={1}>PILOTO OFICIAL</option>
+              </select>
             </div>
-
             <SubirImagen
               valorActual={formMiembroAdmin.avatar_url}
-              onImagenSubida={(url) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: url })}
-              carpeta="avatares"
+              onImagenSubida={(url) =>
+                setFormMiembroAdmin((prev) => ({ ...prev, avatar_url: url }))
+              }
+              carpeta="perfiles"
             />
-
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setMiembroSeleccionadoAdmin(null)}
@@ -5615,25 +5463,25 @@ export default function App() {
       {mostrarPerfilModal && usuario && (
         <PerfilModal
           usuario={usuario}
-          perfilActual={perfil}
+          perfil={perfil}
           onClose={() => setMostrarPerfilModal(false)}
-          onPerfilActualizado={() => {
-            verificarAdminYPerfil(usuario);
+          onPerfilActualizado={(nuevoPerfil) => {
+            setPerfil(nuevoPerfil);
             cargarMiembros();
           }}
         />
       )}
 
       {mostrarAuthModal && (
-  <AuthModal
-    onClose={() => {
-      setMostrarAuthModal(false);
-      setPestanaPendiente(null);
-    }}
-    onLoginExitoso={handleSesionConfirmada}
-    onSesionIniciada={handleSesionConfirmada}
-  />
-)}
+        <AuthModal
+          onClose={() => {
+            setMostrarAuthModal(false);
+            setPestanaPendiente(null);
+          }}
+          onLoginExitoso={handleSesionConfirmada}
+          onSesionIniciada={handleSesionConfirmada}
+        />
+      )}
 
       {mostrarCambiarPasswordModal && usuario && (
         <CambiarPasswordModal
@@ -5641,7 +5489,6 @@ export default function App() {
           onClose={() => setMostrarCambiarPasswordModal(false)}
         />
       )}
-
     </div>
   );
 }
