@@ -44,12 +44,15 @@ function comprimirImagen(file, maxAncho = 1400, calidad = 0.9) {
 
 export default function SubirImagen({
   onUpload,
+  onImagenSubida,
   currentUrl,
+  valorActual,
   inicial = 'E',
   maxAncho = 1400,
   calidad = 0.9
 }) {
-  const [subiendo, setSubiendo] = useState(false);
+  const urlActual = currentUrl ?? valorActual ?? '';
+  const manejarSubida = onUpload || onImagenSubida;
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0];
