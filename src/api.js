@@ -1,6 +1,5 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 const TOKEN_STORAGE_KEY = 'espindola_session_token';
-const SESSION_STORAGE_KEY = 'espindola_session_data';
 
 function getToken() {
   try {
@@ -17,35 +16,6 @@ function setToken(token) {
     } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
     }
-  } catch {
-    // ignorar si storage no está disponible
-  }
-}
-
-export function obtenerSesionLocal() {
-  try {
-    const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function guardarSesionLocal(sesion) {
-  try {
-    if (sesion) {
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sesion));
-    } else {
-      localStorage.removeItem(SESSION_STORAGE_KEY);
-    }
-  } catch {
-    // ignorar si storage no está disponible
-  }
-}
-
-export function limpiarSesionLocal() {
-  try {
-    localStorage.removeItem(SESSION_STORAGE_KEY);
   } catch {
     // ignorar si storage no está disponible
   }
@@ -248,7 +218,7 @@ export const api = {
       });
       return { data, error: null };
     } catch (error) {
-      return { data, error: null };
+      return { data: null, error };
     }
   },
 
@@ -260,7 +230,7 @@ export const api = {
       });
       return { data, error: null };
     } catch (error) {
-      return { data, error: null };
+      return { data: null, error };
     }
   },
 
