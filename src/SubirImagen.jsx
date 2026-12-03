@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-function comprimirImagen(file, maxAncho = 1400, calidad = 0.9) {
+function comprimirImagen(file, maxAncho = 1000, calidad = 0.8) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) {
       reject(new Error('Seleccioná una imagen válida (JPG, PNG, WEBP).'));
@@ -48,9 +48,10 @@ export default function SubirImagen({
   currentUrl,
   valorActual,
   inicial = 'E',
-  maxAncho = 1400,
-  calidad = 0.9
+  maxAncho = 1000,
+  calidad = 0.8
 }) {
+  const [subiendo, setSubiendo] = useState(false);
   const urlActual = currentUrl ?? valorActual ?? '';
   const manejarSubida = onUpload || onImagenSubida;
 
@@ -61,8 +62,8 @@ export default function SubirImagen({
     setSubiendo(true);
     try {
       const imagenComprimida = await comprimirImagen(file, maxAncho, calidad);
-      if (onUpload) {
-        onUpload(imagenComprimida);
+      if (manejarSubida) {
+        manejarSubida(imagenComprimida);
       }
     } catch (err) {
       alert(err.message || 'Error al procesar la imagen.');
@@ -76,9 +77,9 @@ export default function SubirImagen({
     <div className="space-y-2">
       <div className="flex items-center gap-3">
         <div className="w-12 h-12 rounded-full bg-neutral-950 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-base flex-shrink-0">
-          {currentUrl ? (
+          {urlActual ? (
             <img
-              src={currentUrl}
+              src={urlActual}
               alt="Vista previa"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
@@ -90,7 +91,7 @@ export default function SubirImagen({
             />
           ) : null}
           <span
-            style={{ display: currentUrl ? 'none' : 'flex' }}
+            style={{ display: urlActual ? 'none' : 'flex' }}
             className="w-full h-full items-center justify-center"
           >
             {inicial}
