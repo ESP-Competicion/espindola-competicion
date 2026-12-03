@@ -5625,14 +5625,15 @@ export default function App() {
       )}
 
       {mostrarAuthModal && (
-        <AuthModal
-          onClose={() => {
-            setMostrarAuthModal(false);
-            setPestanaPendiente(null);
-          }}
-          onSesionIniciada={handleSesionConfirmada}
-        />
-      )}
+  <AuthModal
+    onClose={() => {
+      setMostrarAuthModal(false);
+      setPestanaPendiente(null);
+    }}
+    onLoginExitoso={handleSesionConfirmada}
+    onSesionIniciada={handleSesionConfirmada}
+  />
+)}
 
       {mostrarCambiarPasswordModal && usuario && (
         <CambiarPasswordModal
