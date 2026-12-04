@@ -755,10 +755,6 @@ export default function App() {
       setMenuCategoriasResultadoAbierto(false);
     }
 
-    if (idPestana !== 'noticias') {
-      setNoticiaSeleccionadaPestana(null);
-    }
-
     setPestanaActiva(idPestana);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -826,8 +822,9 @@ export default function App() {
     if (!error && Array.isArray(data)) {
       setNoticias(data);
       setNoticiaSeleccionadaPestana((prev) => {
-        if (!data.length || !prev) return null;
-        return data.find((n) => String(n.id) === String(prev.id)) || null;
+        if (!data.length) return null;
+        if (!prev) return data.find((n) => Number(n.activa ?? 1) === 1) || data[0];
+        return data.find((n) => String(n.id) === String(prev.id)) || prev;
       });
     }
   }
@@ -915,14 +912,16 @@ export default function App() {
     await cargarNoticias();
   };
 
-  const handleToggleVisibleNoticias = async (mostrar) => {
-    if (!esAdminEfectivo || noticias.length === 0) return;
-    const valor = mostrar ? 1 : 0;
-    for (const n of noticias) {
-      await api.from('noticias').eq('id', n.id).update({ activa: valor });
+  const handleToggleNoticiaActiva = async (item) => {
+    if (!esAdminEfectivo || !item) return;
+    const estaActiva = Number(item.activa ?? 1) === 1;
+    const nuevoValor = estaActiva ? 0 : 1;
+    const { error } = await api.from('noticias').eq('id', item.id).update({ activa: nuevoValor });
+    if (error) {
+      alert('Error al actualizar visibilidad de la noticia: ' + error.message);
+      return;
     }
     await cargarNoticias();
-    setSlideActual(0);
   };
 
   const cambiarSlide = (dir) => {
@@ -3249,34 +3248,6 @@ export default function App() {
 
         {pestanaActiva === 'inicio' && (
           <div className="flex flex-col justify-center h-[calc(100vh-92px)] space-y-4">
-            {esAdminEfectivo && (
-              <div className="flex flex-wrap justify-end gap-2">
-                {noticias.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleToggleVisibleNoticias(slidesActivos.length === 0)}
-                    className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer border ${
-                      slidesActivos.length > 0
-                        ? 'bg-neutral-900/90 hover:bg-neutral-800 text-amber-300 border-amber-400/40'
-                        : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950 border-emerald-400'
-                    }`}
-                  >
-                    {slidesActivos.length > 0
-                      ? '🙈 OCULTAR NOTICIAS AL PÚBLICO'
-                      : `👁️ MOSTRAR NOTICIAS (${noticias.length})`}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={abrirNuevaNoticia}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
-                >
-                  + PUBLICAR NOTICIA
-                </button>
-              </div>
-            )}
-
             {slidesActivos.length > 0 && slideActualData && (
               <section className="relative w-full max-w-6xl mx-auto min-h-[380px] sm:h-[460px] md:h-[520px] flex items-center justify-center select-none overflow-hidden">
                 <div
@@ -3334,24 +3305,6 @@ export default function App() {
                       LEER NOTICIA
                     </button>
 
-                    {esAdminEfectivo && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => abrirEditarNoticia(slideActualData)}
-                          className="bg-neutral-900/90 hover:bg-neutral-800 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                        >
-                          EDITAR
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEliminarNoticia(slideActualData.id)}
-                          className="bg-red-950/85 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-2 rounded-lg transition cursor-pointer"
-                        >
-                          BORRAR
-                        </button>
-                      </>
-                    )}
                   </div>
                 </div>
 
@@ -3401,6 +3354,7 @@ export default function App() {
           const noticiaActiva =
             (noticiaSeleccionadaPestana &&
               listaNoticiasVista.find((n) => String(n.id) === String(noticiaSeleccionadaPestana.id))) ||
+            listaNoticiasVista[0] ||
             null;
 
           return (
@@ -3408,44 +3362,27 @@ export default function App() {
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                 <div>
                   <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
-                    {noticiaActiva ? noticiaActiva.titulo : 'NOTICIAS Y NOVEDADES'}
+                    NOTICIAS Y NOVEDADES
                   </h2>
                   <p className="text-neutral-300 text-[11px] font-wrc">
-                    {noticiaActiva
-                      ? 'LECTURA COMPLETA • ESPÍNDOLA COMPETICIÓN'
-                      : 'ELEGÍ UNA TARJETA PARA LEER LA NOTICIA EN GRANDE'}
+                    CRÓNICAS, COMUNICADOS Y ACTUALIDAD DE ESPÍNDOLA COMPETICIÓN
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {noticiaActiva && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNoticiaSeleccionadaPestana(null);
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
-                      className="bg-neutral-900 hover:bg-neutral-800 text-white border border-white/20 font-wrc text-xs px-4 py-2 rounded-xl transition cursor-pointer"
-                    >
-                      ← VER TODAS LAS NOTICIAS
-                    </button>
-                  )}
-
-                  {esAdminEfectivo && (
-                    <button
-                      type="button"
-                      onClick={abrirNuevaNoticia}
-                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
-                    >
-                      + PUBLICAR NOTICIA
-                    </button>
-                  )}
-                </div>
+                {esAdminEfectivo && (
+                  <button
+                    type="button"
+                    onClick={abrirNuevaNoticia}
+                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                  >
+                    + PUBLICAR NOTICIA
+                  </button>
+                )}
               </div>
 
               {noticiaActiva ? (
                 <article className="bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/35 rounded-2xl overflow-hidden shadow-2xl">
-                  <div className="relative w-full h-64 sm:h-80 md:h-[440px] bg-black overflow-hidden border-b border-white/10">
+                  <div className="relative w-full h-64 sm:h-80 md:h-[430px] bg-black overflow-hidden border-b border-white/10">
                     <img
                       src={normalizarUrlImagen(noticiaActiva.imagen_url) || '/FondoTaller.png'}
                       alt={noticiaActiva.titulo}
@@ -3466,7 +3403,18 @@ export default function App() {
                       </h1>
 
                       {esAdminEfectivo && (
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleNoticiaActiva(noticiaActiva)}
+                            className={`border font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                              Number(noticiaActiva.activa ?? 1) === 1
+                                ? 'bg-amber-950/75 hover:bg-amber-900/80 text-amber-300 border-amber-400/40'
+                                : 'bg-emerald-950/75 hover:bg-emerald-900/80 text-emerald-300 border-emerald-400/40'
+                            }`}
+                          >
+                            {Number(noticiaActiva.activa ?? 1) === 1 ? 'OCULTAR' : 'MOSTRAR'}
+                          </button>
                           <button
                             type="button"
                             onClick={() => abrirEditarNoticia(noticiaActiva)}
@@ -3496,88 +3444,118 @@ export default function App() {
                     </div>
                   </div>
                 </article>
-              ) : listaNoticiasVista.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {listaNoticiasVista.map((item) => {
-                    const textoTarjeta = (item.resumen || item.contenido || '').trim();
-
-                    return (
-                      <div
-                        key={item.id}
-                        onClick={() => {
-                          setNoticiaSeleccionadaPestana(item);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        }}
-                        className="bg-neutral-900/65 backdrop-blur-md border border-white/15 hover:border-[#38bdf8]/60 rounded-xl overflow-hidden shadow-lg flex flex-col justify-between transition cursor-pointer"
-                      >
-                        <div>
-                          <div className="relative h-40 bg-neutral-950 overflow-hidden">
-                            <img
-                              src={normalizarUrlImagen(item.imagen_url) || '/FondoTaller.png'}
-                              alt={item.titulo}
-                              className="w-full h-full object-cover object-top"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
-                            {item.fecha_texto && (
-                              <span className="absolute top-2 left-2 bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
-                                {item.fecha_texto}
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="p-3.5 space-y-1.5 normal-case">
-                            <h4 className="font-wrc text-base text-white uppercase line-clamp-2 leading-snug">
-                              {item.titulo}
-                            </h4>
-                            {textoTarjeta && (
-                              <p className="text-xs text-neutral-300 line-clamp-3 leading-relaxed">
-                                {textoTarjeta}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="px-3.5 pb-3.5 pt-1 flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setNoticiaSeleccionadaPestana(item);
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
-                            className="flex-1 bg-neutral-800 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
-                          >
-                            LEER NOTICIA
-                          </button>
-
-                          {esAdminEfectivo && (
-                            <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                type="button"
-                                onClick={() => abrirEditarNoticia(item)}
-                                className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-white/15 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
-                              >
-                                EDITAR
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleEliminarNoticia(item.id)}
-                                className="bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
               ) : (
                 <div className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center">
                   <p className="font-wrc text-sm text-neutral-300">
                     NO HAY NOTICIAS PUBLICADAS EN ESTE MOMENTO.
                   </p>
+                </div>
+              )}
+
+              {listaNoticiasVista.length > 0 && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-wrc text-sm md:text-base text-[#38bdf8] tracking-wide">
+                      TODAS LAS NOTICIAS ({listaNoticiasVista.length})
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {listaNoticiasVista.map((item) => {
+                      const seleccionada = noticiaActiva && String(item.id) === String(noticiaActiva.id);
+                      const textoTarjeta = (item.resumen || item.contenido || '').trim();
+
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => {
+                            setNoticiaSeleccionadaPestana(item);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className={`bg-neutral-900/65 backdrop-blur-md border rounded-xl overflow-hidden shadow-lg flex flex-col justify-between transition cursor-pointer ${
+                            seleccionada
+                              ? 'border-[#38bdf8] ring-1 ring-[#38bdf8]/50'
+                              : 'border-white/15 hover:border-[#38bdf8]/55'
+                          }`}
+                        >
+                          <div>
+                            <div className="relative h-40 bg-neutral-950 overflow-hidden">
+                              <img
+                                src={normalizarUrlImagen(item.imagen_url) || '/FondoTaller.png'}
+                                alt={item.titulo}
+                                className="w-full h-full object-cover object-top"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+                              {item.fecha_texto && (
+                                <span className="absolute top-2 left-2 bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
+                                  {item.fecha_texto}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="p-3.5 space-y-1.5 normal-case">
+                              <h4 className="font-wrc text-base text-white uppercase line-clamp-2 leading-snug">
+                                {item.titulo}
+                              </h4>
+                              {textoTarjeta && (
+                                <p className="text-xs text-neutral-300 line-clamp-3 leading-relaxed">
+                                  {textoTarjeta}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="px-3.5 pb-3.5 pt-1 flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setNoticiaSeleccionadaPestana(item);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className={`flex-1 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer ${
+                                seleccionada
+                                  ? 'bg-[#38bdf8] text-slate-950'
+                                  : 'bg-neutral-800 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15'
+                              }`}
+                            >
+                              {seleccionada ? 'LEYENDO AHORA' : 'LEER NOTICIA'}
+                            </button>
+
+                            {esAdminEfectivo && (
+                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleToggleNoticiaActiva(item)}
+                                  className={`border font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer ${
+                                    Number(item.activa ?? 1) === 1
+                                      ? 'bg-amber-950/75 hover:bg-amber-900/80 text-amber-300 border-amber-400/40'
+                                      : 'bg-emerald-950/75 hover:bg-emerald-900/80 text-emerald-300 border-emerald-400/40'
+                                  }`}
+                                >
+                                  {Number(item.activa ?? 1) === 1 ? 'OCULTAR' : 'MOSTRAR'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => abrirEditarNoticia(item)}
+                                  className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-white/15 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
+                                >
+                                  EDITAR
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEliminarNoticia(item.id)}
+                                  className="bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
