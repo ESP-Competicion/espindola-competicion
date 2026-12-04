@@ -536,7 +536,6 @@ export default function App() {
 
   const [noticias, setNoticias] = useState([]);
   const [slideActual, setSlideActual] = useState(0);
-  const [noticiaSeleccionadaPestana, setNoticiaSeleccionadaPestana] = useState(null);
   const [noticiaLecturaModal, setNoticiaLecturaModal] = useState(null);
   const [mostrarFormNoticia, setMostrarFormNoticia] = useState(false);
   const [editandoNoticiaId, setEditandoNoticiaId] = useState(null);
@@ -761,7 +760,6 @@ export default function App() {
 
   const abrirNoticiaEnPestana = (noticiaItem) => {
     if (!noticiaItem) return;
-    setNoticiaSeleccionadaPestana(noticiaItem);
     setNoticiaLecturaModal(null);
     setMenuPrincipalAbierto(false);
     setMenuUsuarioAbierto(false);
@@ -821,11 +819,6 @@ export default function App() {
     });
     if (!error && Array.isArray(data)) {
       setNoticias(data);
-      setNoticiaSeleccionadaPestana((prev) => {
-        if (!data.length) return null;
-        if (!prev) return data.find((n) => Number(n.activa ?? 1) === 1) || data[0];
-        return data.find((n) => String(n.id) === String(prev.id)) || prev;
-      });
     }
   }
 
@@ -3351,14 +3344,9 @@ export default function App() {
 
         {pestanaActiva === 'noticias' && (() => {
           const listaNoticiasVista = esAdminEfectivo ? noticias : slidesActivos;
-          const noticiaActiva =
-            (noticiaSeleccionadaPestana &&
-              listaNoticiasVista.find((n) => String(n.id) === String(noticiaSeleccionadaPestana.id))) ||
-            listaNoticiasVista[0] ||
-            null;
 
           return (
-            <div className="space-y-6 w-full max-w-6xl mx-auto">
+            <div className="space-y-5 w-full max-w-6xl mx-auto">
               <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
                 <div>
                   <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
@@ -3375,187 +3363,108 @@ export default function App() {
                     onClick={abrirNuevaNoticia}
                     className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
                   >
-                    + PUBLICAR NOTICIA
+                    + AGREGAR NOTICIA
                   </button>
                 )}
               </div>
 
-              {noticiaActiva ? (
-                <article className="bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/35 rounded-2xl overflow-hidden shadow-2xl">
-                  <div className="relative w-full h-64 sm:h-80 md:h-[430px] bg-black overflow-hidden border-b border-white/10">
-                    <img
-                      src={normalizarUrlImagen(noticiaActiva.imagen_url) || '/FondoTaller.png'}
-                      alt={noticiaActiva.titulo}
-                      className="w-full h-full object-cover object-top"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                    {noticiaActiva.fecha_texto && (
-                      <span className="absolute top-4 left-4 font-wrc text-[11px] tracking-[0.16em] text-[#38bdf8] bg-black/85 border border-[#38bdf8]/45 px-3 py-1 rounded-full">
-                        {noticiaActiva.fecha_texto}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="p-5 sm:p-8 space-y-4 normal-case">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
-                      <h1 className="font-wrc text-2xl sm:text-3xl md:text-4xl text-white uppercase leading-tight">
-                        {noticiaActiva.titulo}
-                      </h1>
-
-                      {esAdminEfectivo && (
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleNoticiaActiva(noticiaActiva)}
-                            className={`border font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer ${
-                              Number(noticiaActiva.activa ?? 1) === 1
-                                ? 'bg-amber-950/75 hover:bg-amber-900/80 text-amber-300 border-amber-400/40'
-                                : 'bg-emerald-950/75 hover:bg-emerald-900/80 text-emerald-300 border-emerald-400/40'
-                            }`}
-                          >
-                            {Number(noticiaActiva.activa ?? 1) === 1 ? 'OCULTAR' : 'MOSTRAR'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => abrirEditarNoticia(noticiaActiva)}
-                            className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer"
-                          >
-                            EDITAR
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleEliminarNoticia(noticiaActiva.id)}
-                            className="bg-red-950/85 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer"
-                          >
-                            BORRAR
-                          </button>
-                        </div>
-                      )}
-                    </div>
-
-                    {noticiaActiva.resumen && noticiaActiva.contenido && noticiaActiva.resumen !== noticiaActiva.contenido && (
-                      <p className="text-sky-200/95 font-medium text-sm sm:text-base leading-relaxed">
-                        {noticiaActiva.resumen}
-                      </p>
-                    )}
-
-                    <div className="text-neutral-200 text-sm sm:text-base leading-relaxed whitespace-pre-line">
-                      {noticiaActiva.contenido || noticiaActiva.resumen}
-                    </div>
-                  </div>
-                </article>
-              ) : (
+              {listaNoticiasVista.length === 0 ? (
                 <div className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center">
                   <p className="font-wrc text-sm text-neutral-300">
                     NO HAY NOTICIAS PUBLICADAS EN ESTE MOMENTO.
                   </p>
                 </div>
-              )}
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {listaNoticiasVista.map((item) => {
+                    const estaActiva = Number(item.activa ?? 1) === 1;
+                    const textoTarjeta = (item.resumen || item.contenido || '').trim();
 
-              {listaNoticiasVista.length > 0 && (
-                <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-wrc text-sm md:text-base text-[#38bdf8] tracking-wide">
-                      TODAS LAS NOTICIAS ({listaNoticiasVista.length})
-                    </h3>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {listaNoticiasVista.map((item) => {
-                      const seleccionada = noticiaActiva && String(item.id) === String(noticiaActiva.id);
-                      const textoTarjeta = (item.resumen || item.contenido || '').trim();
-
-                      return (
-                        <div
-                          key={item.id}
-                          onClick={() => {
-                            setNoticiaSeleccionadaPestana(item);
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
-                          className={`bg-neutral-900/65 backdrop-blur-md border rounded-xl overflow-hidden shadow-lg flex flex-col justify-between transition cursor-pointer ${
-                            seleccionada
-                              ? 'border-[#38bdf8] ring-1 ring-[#38bdf8]/50'
-                              : 'border-white/15 hover:border-[#38bdf8]/55'
-                          }`}
-                        >
-                          <div>
-                            <div className="relative h-40 bg-neutral-950 overflow-hidden">
-                              <img
-                                src={normalizarUrlImagen(item.imagen_url) || '/FondoTaller.png'}
-                                alt={item.titulo}
-                                className="w-full h-full object-cover object-top"
-                              />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+                    return (
+                      <div
+                        key={item.id}
+                        className={`bg-neutral-900/65 backdrop-blur-md border rounded-xl overflow-hidden shadow-lg flex flex-col justify-between transition ${
+                          estaActiva
+                            ? 'border-white/15 hover:border-[#38bdf8]/55'
+                            : 'border-amber-500/40 opacity-75'
+                        }`}
+                      >
+                        <div>
+                          <div className="relative h-44 bg-neutral-950 overflow-hidden">
+                            <img
+                              src={normalizarUrlImagen(item.imagen_url) || '/FondoTaller.png'}
+                              alt={item.titulo}
+                              className="w-full h-full object-cover object-top"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+                            <div className="absolute top-2 left-2 flex flex-wrap items-center gap-1.5">
                               {item.fecha_texto && (
-                                <span className="absolute top-2 left-2 bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
+                                <span className="bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
                                   {item.fecha_texto}
                                 </span>
                               )}
-                            </div>
-
-                            <div className="p-3.5 space-y-1.5 normal-case">
-                              <h4 className="font-wrc text-base text-white uppercase line-clamp-2 leading-snug">
-                                {item.titulo}
-                              </h4>
-                              {textoTarjeta && (
-                                <p className="text-xs text-neutral-300 line-clamp-3 leading-relaxed">
-                                  {textoTarjeta}
-                                </p>
+                              {esAdminEfectivo && !estaActiva && (
+                                <span className="bg-amber-950/90 text-amber-300 border border-amber-400/50 font-wrc text-[9px] px-2 py-0.5 rounded">
+                                  OCULTA
+                                </span>
                               )}
                             </div>
                           </div>
 
-                          <div className="px-3.5 pb-3.5 pt-1 flex items-center justify-between gap-2">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setNoticiaSeleccionadaPestana(item);
-                                window.scrollTo({ top: 0, behavior: 'smooth' });
-                              }}
-                              className={`flex-1 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer ${
-                                seleccionada
-                                  ? 'bg-[#38bdf8] text-slate-950'
-                                  : 'bg-neutral-800 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15'
-                              }`}
-                            >
-                              {seleccionada ? 'LEYENDO AHORA' : 'LEER NOTICIA'}
-                            </button>
-
-                            {esAdminEfectivo && (
-                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleNoticiaActiva(item)}
-                                  className={`border font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer ${
-                                    Number(item.activa ?? 1) === 1
-                                      ? 'bg-amber-950/75 hover:bg-amber-900/80 text-amber-300 border-amber-400/40'
-                                      : 'bg-emerald-950/75 hover:bg-emerald-900/80 text-emerald-300 border-emerald-400/40'
-                                  }`}
-                                >
-                                  {Number(item.activa ?? 1) === 1 ? 'OCULTAR' : 'MOSTRAR'}
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => abrirEditarNoticia(item)}
-                                  className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-white/15 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
-                                >
-                                  EDITAR
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleEliminarNoticia(item.id)}
-                                  className="bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
-                                >
-                                  ✕
-                                </button>
-                              </div>
+                          <div className="p-3.5 space-y-1.5 normal-case">
+                            <h3 className="font-wrc text-base text-white uppercase line-clamp-2 leading-snug">
+                              {item.titulo}
+                            </h3>
+                            {textoTarjeta && (
+                              <p className="text-xs text-neutral-300 line-clamp-3 leading-relaxed">
+                                {textoTarjeta}
+                              </p>
                             )}
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
+
+                        <div className="px-3.5 pb-3.5 pt-1 space-y-2">
+                          <button
+                            type="button"
+                            onClick={() => setNoticiaLecturaModal(item)}
+                            className="w-full bg-neutral-800 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
+                          >
+                            LEER NOTICIA
+                          </button>
+
+                          {esAdminEfectivo && (
+                            <div className="flex items-center gap-1.5 pt-1 border-t border-white/10">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleNoticiaActiva(item)}
+                                className={`flex-1 border font-wrc text-[10px] py-1.5 rounded-lg transition cursor-pointer ${
+                                  estaActiva
+                                    ? 'bg-amber-950/75 hover:bg-amber-900/80 text-amber-300 border-amber-400/40'
+                                    : 'bg-emerald-950/75 hover:bg-emerald-900/80 text-emerald-300 border-emerald-400/40'
+                                }`}
+                              >
+                                {estaActiva ? 'OCULTAR' : 'MOSTRAR'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => abrirEditarNoticia(item)}
+                                className="flex-1 bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-white/15 font-wrc text-[10px] py-1.5 rounded-lg transition cursor-pointer"
+                              >
+                                EDITAR
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleEliminarNoticia(item.id)}
+                                className="bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[10px] px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                              >
+                                ELIMINAR
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -5539,29 +5448,28 @@ export default function App() {
                             alt={pil.nombre}
                             className="w-8 h-8 rounded-full object-cover border border-white/20 bg-neutral-950 shrink-0"
                           />
-                          <div className="min-w-0 leading-tight">
-                            <h4 className="font-wrc text-xs md:text-sm text-white truncate">
+                          <div className="min-w-0">
+                            <p className="font-wrc text-xs md:text-sm text-white truncate leading-tight">
                               {pil.nombre}
-                            </h4>
-                            <div className="flex items-center gap-1 text-[9px] font-wrc text-neutral-400">
-                              <span className="truncate">{ubicacion.texto}</span>
+                            </p>
+                            <div className="flex items-center gap-1.5 font-wrc text-[9px] text-neutral-300 mt-0.5">
+                              <span>{ubicacion.texto}</span>
                               <img
                                 src={`https://flagcdn.com/w40/${isoPais}.png`}
                                 alt={ubicacion.pais}
-                                className="w-3 h-2 object-cover rounded-[1px] border border-white/20 shrink-0"
+                                className="w-3 h-2 object-cover rounded-[1px] border border-white/20"
                               />
                             </div>
                           </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                          <div className="font-wrc text-[11px] text-[#38bdf8] flex items-center gap-1">
-                            <span>{pil.campeonatos || 0} TÍTULOS</span>
-                            <span>🏆</span>
-                          </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className="font-wrc text-xs text-[#38bdf8]">
+                            {pil.campeonatos || 0} TÍTULOS 🏆
+                          </span>
 
                           {esAdminEfectivo && (
-                            <div className="flex gap-1">
+                            <div className="flex items-center gap-1">
                               <button
                                 type="button"
                                 onClick={() => handleEditarPilotoFama(pil)}
@@ -5572,9 +5480,9 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() => handleEliminarPilotoFama(pil.id)}
-                                className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
+                                className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[9px] px-2 py-0.5 rounded cursor-pointer"
                               >
-                                ✕
+                                BORRAR
                               </button>
                             </div>
                           )}
@@ -5590,48 +5498,81 @@ export default function App() {
 
         {pestanaActiva === 'miembros' && (
           <div className="space-y-4 w-full max-w-6xl mx-auto">
-            <div>
-              <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
-                MIEMBROS DEL EQUIPO Y PILOTOS
-              </h2>
-              <p className="text-neutral-300 text-[11px] font-wrc">
-                LINEUP OFICIAL DE ESPÍNDOLA COMPETICIÓN Y PILOTOS INVITADOS
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8]">
-                PILOTOS OFICIALES ({pilotosOficiales.length})
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                {pilotosOficiales.map((m) => renderTarjetaMiembro(m, true))}
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+              <div>
+                <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
+                  MIEMBROS Y PILOTOS
+                </h2>
+                <p className="text-neutral-300 text-[11px] font-wrc">
+                  PILOTOS OFICIALES DEL EQUIPO Y PILOTOS INVITADOS REGISTRADOS EN LA COMUNIDAD
+                </p>
               </div>
+              {esAdminEfectivo && (
+                <span className="text-[10px] font-wrc px-2.5 py-1 rounded-full bg-[#38bdf8]/15 border border-[#38bdf8]/40 text-[#38bdf8]">
+                  ⚙️ MODO ADMIN ACTIVO • PODÉS EDITAR CUALQUIER PILOTO
+                </span>
+              )}
             </div>
 
-            <div className="space-y-2">
-              <h3 className="font-wrc text-xs md:text-sm text-neutral-300">
-                PILOTOS INVITADOS / COMUNIDAD ({pilotosInvitados.length})
-              </h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
-                {pilotosInvitados.map((m) => renderTarjetaMiembro(m, false))}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+              <div className="bg-[#070b12]/70 backdrop-blur-md border border-[#38bdf8]/30 rounded-xl p-3 space-y-2.5 shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                  <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8] tracking-wider">
+                    PILOTOS OFICIALES
+                  </h3>
+                  <span className="font-wrc text-[10px] text-neutral-300 bg-white/5 px-2 py-0.5 rounded-full">
+                    {pilotosOficiales.length}
+                  </span>
+                </div>
+
+                {pilotosOficiales.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {pilotosOficiales.map((m) => renderTarjetaMiembro(m, true))}
+                  </div>
+                ) : (
+                  <p className="text-neutral-400 font-wrc text-[11px] py-4 text-center">
+                    NO HAY PILOTOS OFICIALES REGISTRADOS TODAVÍA.
+                  </p>
+                )}
+              </div>
+
+              <div className="bg-[#070b12]/70 backdrop-blur-md border border-white/15 rounded-xl p-3 space-y-2.5 shadow-xl">
+                <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
+                  <h3 className="font-wrc text-xs md:text-sm text-white tracking-wider">
+                    PILOTOS INVITADOS
+                  </h3>
+                  <span className="font-wrc text-[10px] text-neutral-300 bg-white/5 px-2 py-0.5 rounded-full">
+                    {pilotosInvitados.length}
+                  </span>
+                </div>
+
+                {pilotosInvitados.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {pilotosInvitados.map((m) => renderTarjetaMiembro(m, false))}
+                  </div>
+                ) : (
+                  <p className="text-neutral-400 font-wrc text-[11px] py-4 text-center">
+                    NO HAY PILOTOS INVITADOS REGISTRADOS TODAVÍA.
+                  </p>
+                )}
               </div>
             </div>
           </div>
         )}
 
         {pestanaActiva === 'historia' && (
-          <div className="space-y-4 w-full max-w-4xl mx-auto">
-            <div className="flex items-center justify-between">
-              <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
-                HISTORIA DE ESPÍNDOLA COMPETICIÓN
+          <div className="space-y-3 w-full max-w-4xl mx-auto">
+            <div className="flex justify-between items-center">
+              <h2 className="font-wrc text-lg md:text-xl text-[#38bdf8] tracking-wide">
+                NUESTRA HISTORIA
               </h2>
               {esAdminEfectivo && (
                 <button
                   type="button"
                   onClick={() => setEditandoConfig(!editandoConfig)}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-3.5 py-1.5 rounded-lg transition cursor-pointer"
+                  className="bg-neutral-800 hover:bg-neutral-700 text-white font-wrc text-[10px] px-3 py-1.5 rounded-lg border border-white/10 transition cursor-pointer"
                 >
-                  {editandoConfig ? 'CERRAR EDICIÓN' : 'EDITAR HISTORIA'}
+                  {editandoConfig ? 'CANCELAR' : 'EDITAR HISTORIA'}
                 </button>
               )}
             </div>
@@ -5639,49 +5580,49 @@ export default function App() {
             {editandoConfig && esAdminEfectivo ? (
               <form
                 onSubmit={handleGuardarConfig}
-                className="bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/40 rounded-xl p-4 space-y-3"
+                className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl p-4 space-y-3"
               >
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <textarea
+                  rows="8"
+                  value={config.historia_texto}
+                  onChange={(e) => setConfig({ ...config, historia_texto: e.target.value })}
+                  className="w-full bg-neutral-950 border border-white/15 rounded-lg p-3 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <input
                     type="text"
                     placeholder="INSTAGRAM URL"
                     value={config.instagram}
                     onChange={(e) => setConfig({ ...config, instagram: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
                   />
                   <input
                     type="text"
                     placeholder="DISCORD URL"
                     value={config.discord}
                     onChange={(e) => setConfig({ ...config, discord: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
                   />
                   <input
                     type="text"
                     placeholder="TIKTOK URL"
                     value={config.tiktok}
                     onChange={(e) => setConfig({ ...config, tiktok: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
                   />
                 </div>
-                <textarea
-                  rows={8}
-                  value={config.historia_texto}
-                  onChange={(e) => setConfig({ ...config, historia_texto: e.target.value })}
-                  className="w-full bg-neutral-950 border border-white/15 rounded-lg p-3 text-xs text-white normal-case outline-none focus:border-[#38bdf8]"
-                />
                 <button
                   type="submit"
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer"
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-lg transition cursor-pointer"
                 >
-                  GUARDAR CONFIGURACIÓN
+                  GUARDAR HISTORIA
                 </button>
               </form>
             ) : (
-              <div className="bg-neutral-900/70 backdrop-blur-md border border-white/15 rounded-2xl p-6 space-y-3 shadow-xl normal-case">
-                <p className="text-neutral-200 leading-relaxed whitespace-pre-line text-sm">
+              <div className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-xl p-4 md:p-5 space-y-3 normal-case">
+                <p className="text-neutral-200 text-xs md:text-sm leading-relaxed whitespace-pre-line">
                   {config.historia_texto ||
-                    'Espíndola Competición nace con la pasión por el rally virtual, la precisión cronométrica y el trabajo en equipo. A lo largo de una década hemos construido campeonatos, tramos exigentes y una comunidad de pilotos unida por la velocidad.'}
+                    'Espíndola Competición nació con la pasión por el rally y el simracing, reuniendo pilotos, organizadores y entusiastas en cada tramo y campeonato.'}
                 </p>
               </div>
             )}
@@ -5689,10 +5630,10 @@ export default function App() {
         )}
 
         {pestanaActiva === 'perfil' && usuario && (
-          <div className="max-w-2xl mx-auto w-full bg-neutral-900/75 backdrop-blur-md border border-white/15 rounded-2xl p-6 space-y-4 shadow-2xl">
+          <div className="space-y-4 w-full max-w-2xl mx-auto bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-5 shadow-2xl">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-full bg-neutral-800 border border-[#38bdf8] flex items-center justify-center overflow-hidden font-wrc text-xl text-[#38bdf8]">
+                <div className="w-12 h-12 rounded-full bg-neutral-800 border border-[#38bdf8]/50 flex items-center justify-center overflow-hidden font-wrc text-[#38bdf8] text-lg">
                   {perfil?.avatar_url ? (
                     <img src={perfil.avatar_url} alt="" className="w-full h-full object-cover" />
                   ) : (
@@ -5700,684 +5641,616 @@ export default function App() {
                   )}
                 </div>
                 <div>
-                  <h2 className="font-wrc text-xl text-white">
-                    {(perfil?.nombre_piloto || usuario.email).toUpperCase()}
+                  <h2 className="font-wrc text-lg text-white">
+                    {(perfil?.nombre_piloto || usuario.email.split('@')[0]).toUpperCase()}
                   </h2>
-                  <p className="text-xs text-[#38bdf8] font-wrc">
-                    {perfil?.equipo || 'PILOTO ESPÍNDOLA COMPETICIÓN'}
-                  </p>
+                  <p className="text-xs text-neutral-400 normal-case">{usuario.email}</p>
                 </div>
               </div>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setMostrarPerfilModal(true)}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer"
-                >
-                  EDITAR PERFIL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMostrarCambiarPasswordModal(true)}
-                  className="bg-neutral-800 hover:bg-neutral-700 text-white border border-white/15 font-wrc text-xs px-3 py-2 rounded-xl transition cursor-pointer"
-                >
-                  CONTRASEÑA
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-white/10 text-xs font-wrc">
-              <div className="bg-black/45 p-3 rounded-xl border border-white/10">
-                <span className="text-neutral-400 block text-[10px]">NACIONALIDAD</span>
-                <span className="text-white">{obtenerBanderaPais(perfil?.nacionalidad || 'ARGENTINA')}</span>
-              </div>
-              <div className="bg-black/45 p-3 rounded-xl border border-white/10">
-                <span className="text-neutral-400 block text-[10px]">PROVINCIA / REGIÓN</span>
-                <span className="text-white">{perfil?.provincia || 'NO ESPECIFICADA'}</span>
-              </div>
-              <div className="bg-black/45 p-3 rounded-xl border border-white/10">
-                <span className="text-neutral-400 block text-[10px]">STEAM ID</span>
-                <span className="text-white">{perfil?.steam_id || 'NO CARGADO'}</span>
-              </div>
-              <div className="bg-black/45 p-3 rounded-xl border border-white/10">
-                <span className="text-neutral-400 block text-[10px]">CORREO</span>
-                <span className="text-white lowercase">{usuario.email}</span>
-              </div>
+              <button
+                type="button"
+                onClick={() => setMostrarPerfilModal(true)}
+                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer"
+              >
+                EDITAR PERFIL
+              </button>
             </div>
           </div>
         )}
 
       </main>
 
-      <footer className="relative z-10 w-full mt-[25vh] pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
-        <div className="max-w-[1360px] mx-auto flex flex-col gap-8">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Columna izquierda: Logo del equipo, Temporada, Descripción y Redes */}
-            <div className="lg:col-span-5 flex flex-col items-start gap-3">
+      <footer className="relative z-20 w-full mt-12 border-t border-white/15 bg-black/80 backdrop-blur-md">
+        <div className="max-w-[1360px] mx-auto px-4 py-5 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 md:gap-6">
+            {SPONSORS_FOOTER_SVG.map((sp) => (
               <img
-                src="/logo.svg"
-                alt="Logo Espíndola Competición"
+                key={sp.src}
+                src={sp.src}
+                alt={sp.alt}
                 onError={(e) => {
-                  e.currentTarget.src = 'https://files.catbox.moe/f3xmld.png';
+                  e.currentTarget.style.display = 'none';
                 }}
-                className="h-9 sm:h-10 w-auto object-contain opacity-95"
+                className="h-6 md:h-7 w-auto object-contain opacity-80 hover:opacity-100 transition"
               />
-
-              <span className="font-wrc text-[11px] font-black tracking-wider text-[#38bdf8] uppercase mt-1">
-                TEMPORADA OFICIAL 2027
-              </span>
-
-              <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed max-w-md normal-case">
-                {DEFAULT_FOOTER_TEXTO}
-              </p>
-
-              <div className="pt-1">
-                {renderIconosRedes()}
-              </div>
-            </div>
-
-            {/* Columna derecha: Enlaces y Secciones + Sponsors debajo */}
-            <div className="lg:col-span-7 flex flex-col gap-5">
-              <div>
-                <h4 className="font-wrc text-[11px] font-black tracking-wider text-[#38bdf8] uppercase mb-3">
-                  ENLACES Y SECCIONES
-                </h4>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2.5 text-xs text-neutral-200 normal-case">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('inicio');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Inicio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('historia');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Historia
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('eventos');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Eventos
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('livetiming');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    LiveTiming
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('resultados');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Resultados
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('calendario');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Calendario
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('campeonato');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Puntos Campeonatos
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('fama');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Salón de la Fama
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('noticias');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Noticias
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      irAPestana('miembros');
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Miembros
-                  </button>
-                </div>
-              </div>
-
-              {/* Sponsors (archivo /public/sponsor.svg) debajo de Enlaces y Secciones */}
-              <div className="pt-4 border-t border-white/10 flex items-center justify-start">
-                <img
-                  src="/sponsor.svg"
-                  alt="Sponsors Oficiales Espíndola Competición"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                  className="h-6 sm:h-7 w-auto max-w-full object-contain opacity-85 hover:opacity-100 transition"
-                />
-              </div>
-            </div>
+            ))}
           </div>
 
-          {/* Barra inferior de Copyright */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-4 border-t border-white/10 text-[11px] text-neutral-400 normal-case">
-            <span>© 2026–2027 Espíndola Competición. Todos los derechos reservados.</span>
-            <span>Temporada Oficial 2027 • 10 Años de Espíndola Competición</span>
+          <div className="flex flex-col sm:flex-row items-center gap-3 md:gap-5 text-center md:text-right">
+            <p className="text-[10px] md:text-[11px] font-wrc text-neutral-300 tracking-wider normal-case">
+              {DEFAULT_FOOTER_TEXTO}
+            </p>
+            {renderIconosRedes()}
           </div>
         </div>
       </footer>
 
-      {noticiaLecturaModal && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl normal-case">
-            <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-hidden">
-              {noticiaLecturaModal.imagen_url && (
-                <div className="md:col-span-6 h-52 sm:h-64 md:h-auto bg-black flex items-center justify-center p-2 overflow-hidden border-b md:border-b-0 md:border-r border-white/10 shrink-0">
-                  <img
-                    src={noticiaLecturaModal.imagen_url}
-                    alt={noticiaLecturaModal.titulo}
-                    className="max-h-full max-w-full w-auto h-auto object-contain"
-                  />
-                </div>
-              )}
-
-              <div
-                className={`${
-                  noticiaLecturaModal.imagen_url ? 'md:col-span-6' : 'md:col-span-12'
-                } p-5 sm:p-6 space-y-3 overflow-y-auto scroll-sutil-panel flex-1`}
-              >
-                {noticiaLecturaModal.fecha_texto && (
-                  <span className="font-wrc text-[11px] text-[#38bdf8] block">
-                    {noticiaLecturaModal.fecha_texto}
-                  </span>
-                )}
-                <h3 className="font-wrc text-xl sm:text-2xl text-white uppercase leading-snug">
-                  {noticiaLecturaModal.titulo}
-                </h3>
-                <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed whitespace-pre-line">
-                  {noticiaLecturaModal.contenido || noticiaLecturaModal.resumen}
-                </p>
-              </div>
-            </div>
-
-            <div className="px-5 py-3 bg-neutral-900/90 border-t border-white/10 flex justify-end shrink-0">
-              <button
-                type="button"
-                onClick={() => setNoticiaLecturaModal(null)}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer transition"
-              >
-                CERRAR
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {mostrarFormNoticia && esAdminEfectivo && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <form
-            onSubmit={handleGuardarNoticia}
-            className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl"
-          >
-            <h3 className="font-wrc text-base text-[#38bdf8]">
-              {editandoNoticiaId ? 'EDITAR NOTICIA' : 'PUBLICAR NUEVA NOTICIA'}
-            </h3>
-            <input
-              type="text"
-              placeholder="TÍTULO DE LA NOTICIA"
-              value={formNoticia.titulo}
-              onChange={(e) => setFormNoticia({ ...formNoticia, titulo: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              required
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                placeholder="FECHA / ETIQUETA"
-                value={formNoticia.fecha_texto}
-                onChange={(e) => setFormNoticia({ ...formNoticia, fecha_texto: e.target.value })}
-                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="number"
-                placeholder="ORDEN"
-                value={formNoticia.orden}
-                onChange={(e) => setFormNoticia({ ...formNoticia, orden: e.target.value })}
-                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-            </div>
-            <input
-              type="text"
-              placeholder="RESUMEN CORTO"
-              value={formNoticia.resumen}
-              onChange={(e) => setFormNoticia({ ...formNoticia, resumen: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white normal-case"
-            />
-            <textarea
-              rows={4}
-              placeholder="CONTENIDO COMPLETO"
-              value={formNoticia.contenido}
-              onChange={(e) => setFormNoticia({ ...formNoticia, contenido: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white normal-case"
-            />
-            <SubirImagen
-              valorActual={formNoticia.imagen_url}
-              onImagenSubida={(url) => setFormNoticia({ ...formNoticia, imagen_url: url })}
-              carpeta="noticias"
-            />
-            <div className="flex justify-end gap-2 pt-2">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                {editandoNoticiaId ? 'EDITAR NOTICIA' : '+ AGREGAR NUEVA NOTICIA'}
+              </h3>
               <button
                 type="button"
                 onClick={() => {
                   setMostrarFormNoticia(false);
                   setEditandoNoticiaId(null);
                 }}
-                className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-lg cursor-pointer"
-              >
-                CANCELAR
-              </button>
-              <button
-                type="submit"
-                disabled={guardandoNoticia}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
-              >
-                {guardandoNoticia ? 'GUARDANDO...' : 'GUARDAR'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {eventoModalActivo && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <form
-            onSubmit={handleEnviarInscripcion}
-            className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl"
-          >
-            <h3 className="font-wrc text-base text-[#38bdf8]">
-              INSCRIPCIÓN • {eventoModalActivo.titulo}
-            </h3>
-            <input
-              type="text"
-              placeholder="NOMBRE DEL PILOTO"
-              value={formInscripcion.nombre_piloto}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, nombre_piloto: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              required
-            />
-            <input
-              type="text"
-              placeholder="CATEGORÍA"
-              value={formInscripcion.categoria_seleccionada}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-            />
-            <input
-              type="text"
-              placeholder="AUTO"
-              value={formInscripcion.auto_seleccionado}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-            />
-            <select
-              value={formInscripcion.pais_origen}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, pais_origen: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-            >
-              {PAISES_RALLY_OPCIONES.map((p) => (
-                <option key={p.codigo} value={p.nombre}>
-                  {p.nombre}
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              placeholder="STEAM ID"
-              value={formInscripcion.steam_id}
-              onChange={(e) => setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })}
-              className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEventoModalActivo(null)}
-                className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-lg cursor-pointer"
-              >
-                CANCELAR
-              </button>
-              <button
-                type="submit"
-                disabled={enviandoInscripcion}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
-              >
-                {enviandoInscripcion ? 'ENVIANDO...' : 'CONFIRMAR'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {eventoListaModal && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <h3 className="font-wrc text-sm text-[#38bdf8]">
-                PILOTOS ANOTADOS • {eventoListaModal.titulo} ({inscriptosModalEvento.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEventoListaModal(null)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <div className="max-h-72 overflow-y-auto scroll-sutil-panel space-y-1.5">
-              {inscriptosModalEvento.length === 0 ? (
-                <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
-                  NO HAY PILOTOS INSCRIPTOS TODAVÍA.
-                </p>
-              ) : (
-                inscriptosModalEvento.map((ins, i) => (
-                  <div
-                    key={ins.id || i}
-                    className="bg-neutral-900/75 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs font-wrc"
+
+            <form onSubmit={handleGuardarNoticia} className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  placeholder="TÍTULO DE LA NOTICIA"
+                  value={formNoticia.titulo}
+                  onChange={(e) => setFormNoticia({ ...formNoticia, titulo: e.target.value })}
+                  className="sm:col-span-2 bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  required
+                />
+                <input
+                  type="text"
+                  placeholder="FECHA (EJ: 12 MARZO 2027)"
+                  value={formNoticia.fecha_texto}
+                  onChange={(e) => setFormNoticia({ ...formNoticia, fecha_texto: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <input
+                type="text"
+                placeholder="RESUMEN BREVE (SE VE EN PORTADA Y TARJETAS)"
+                value={formNoticia.resumen}
+                onChange={(e) => setFormNoticia({ ...formNoticia, resumen: e.target.value })}
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
+              />
+
+              <textarea
+                rows="4"
+                placeholder="CONTENIDO COMPLETO DE LA NOTICIA..."
+                value={formNoticia.contenido}
+                onChange={(e) => setFormNoticia({ ...formNoticia, contenido: e.target.value })}
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
+              />
+
+              <SubirImagen
+                valorActual={formNoticia.imagen_url}
+                onImagenSubida={(url) => setFormNoticia({ ...formNoticia, imagen_url: url })}
+                carpeta="noticias"
+              />
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMostrarFormNoticia(false);
+                    setEditandoNoticiaId(null);
+                  }}
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-xl transition cursor-pointer"
+                >
+                  CANCELAR
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoNoticia}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-xl transition cursor-pointer"
+                >
+                  {guardandoNoticia ? 'GUARDANDO...' : 'PUBLICAR NOTICIA'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {noticiaLecturaModal && (
+        <div className="fixed inset-0 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-white/20 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl max-h-[90vh] flex flex-col">
+            <div className="relative h-56 bg-neutral-900 shrink-0">
+              <img
+                src={normalizarUrlImagen(noticiaLecturaModal.imagen_url) || '/FondoTaller.png'}
+                alt={noticiaLecturaModal.titulo}
+                className="w-full h-full object-cover object-top"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-black/30 to-transparent" />
+              <button
+                type="button"
+                onClick={() => setNoticiaLecturaModal(null)}
+                className="absolute top-3 right-3 bg-black/75 hover:bg-neutral-800 text-white w-8 h-8 rounded-full flex items-center justify-center text-xs cursor-pointer"
+              >
+                ✕
+              </button>
+              {noticiaLecturaModal.fecha_texto && (
+                <span className="absolute bottom-3 left-5 bg-black/80 border border-[#38bdf8]/40 text-[#38bdf8] font-wrc text-[10px] px-2.5 py-0.5 rounded-full">
+                  {noticiaLecturaModal.fecha_texto}
+                </span>
+              )}
+            </div>
+
+            <div className="p-5 overflow-y-auto scroll-sutil-panel space-y-3 normal-case">
+              <h3 className="font-wrc text-2xl text-white uppercase leading-tight">
+                {noticiaLecturaModal.titulo}
+              </h3>
+              <p className="text-neutral-200 text-sm leading-relaxed whitespace-pre-line">
+                {noticiaLecturaModal.contenido || noticiaLecturaModal.resumen || ''}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {eventoModalActivo && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                INSCRIBIRSE • {eventoModalActivo.titulo}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEventoModalActivo(null)}
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleEnviarInscripcion} className="space-y-2.5">
+              <div>
+                <label className="block font-wrc text-[10px] text-neutral-400 mb-1">PILOTO</label>
+                <input
+                  type="text"
+                  value={formInscripcion.nombre_piloto}
+                  onChange={(e) => setFormInscripcion({ ...formInscripcion, nombre_piloto: e.target.value })}
+                  className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  required
+                />
+              </div>
+
+              {eventoModalActivo.categorias && (
+                <div>
+                  <label className="block font-wrc text-[10px] text-neutral-400 mb-1">CATEGORÍA</label>
+                  <select
+                    value={formInscripcion.categoria_seleccionada}
+                    onChange={(e) => setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })}
+                    className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   >
-                    <div className="truncate">
-                      <span className="text-white">{ins.nombre_piloto}</span>
-                      <span className="text-neutral-400 ml-2 text-[10px]">
-                        {ins.categoria_seleccionada || 'GENERAL'} • {ins.auto_seleccionado || 'AUTO'}
-                      </span>
+                    {eventoModalActivo.categorias
+                      .split(',')
+                      .map((c) => c.trim().toUpperCase())
+                      .filter(Boolean)
+                      .map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              {eventoModalActivo.modelos_autos && (
+                <div>
+                  <label className="block font-wrc text-[10px] text-neutral-400 mb-1">AUTO</label>
+                  <select
+                    value={formInscripcion.auto_seleccionado}
+                    onChange={(e) => setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })}
+                    className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    {eventoModalActivo.modelos_autos
+                      .split(',')
+                      .map((m) => m.trim().toUpperCase())
+                      .filter(Boolean)
+                      .map((mod) => (
+                        <option key={mod} value={mod}>
+                          {mod}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-wrc text-[10px] text-neutral-400 mb-1">PAÍS</label>
+                  <select
+                    value={formInscripcion.pais_origen}
+                    onChange={(e) => setFormInscripcion({ ...formInscripcion, pais_origen: e.target.value })}
+                    className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    {PAISES_RALLY_OPCIONES.map((p) => (
+                      <option key={p.codigo} value={p.nombre}>
+                        {p.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-wrc text-[10px] text-neutral-400 mb-1">STEAM ID</label>
+                  <input
+                    type="text"
+                    value={formInscripcion.steam_id}
+                    onChange={(e) => setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })}
+                    className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEventoModalActivo(null)}
+                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  CANCELAR
+                </button>
+                <button
+                  type="submit"
+                  disabled={enviandoInscripcion}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-xl transition cursor-pointer"
+                >
+                  {enviandoInscripcion ? 'ENVIANDO...' : 'CONFIRMAR INSCRIPCIÓN'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {eventoListaModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-white/20 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                PILOTOS ANOTADOS • {eventoListaModal.titulo}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setEventoListaModal(null)}
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {inscriptosModalEvento.length === 0 ? (
+              <p className="text-neutral-400 font-wrc text-xs py-4 text-center">
+                TODAVÍA NO HAY PILOTOS ANOTADOS EN ESTE EVENTO.
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-72 overflow-y-auto scroll-sutil-panel">
+                {inscriptosModalEvento.map((ins, idx) => (
+                  <div
+                    key={ins.id || idx}
+                    className="bg-neutral-900 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-wrc text-xs text-white truncate">
+                        #{idx + 1} • {ins.nombre_piloto}
+                      </p>
+                      <p className="font-wrc text-[10px] text-neutral-400 truncate">
+                        {ins.categoria_seleccionada || 'GENERAL'} • {ins.auto_seleccionado || 'LIBRE'}
+                      </p>
                     </div>
                     {renderBanderaRally(ins.pais_origen || 'ARGENTINA')}
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {eventoEditandoModal && esAdminEfectivo && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <form
-            onSubmit={handleGuardarEdicionEvento}
-            className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl"
-          >
-            <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR EVENTO</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                placeholder="TÍTULO"
-                value={formEditarEvento.titulo}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, titulo: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                required
-              />
-              <select
-                value={formEditarEvento.pais}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, pais: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              >
-                {PAISES_RALLY_OPCIONES.map((p) => (
-                  <option key={p.codigo} value={p.nombre}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="date"
-                value={formEditarEvento.fecha}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, fecha: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                required
-              />
-              <input
-                type="text"
-                placeholder="HORARIO"
-                value={formEditarEvento.horario}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, horario: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="CATEGORÍAS"
-                value={formEditarEvento.categorias}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, categorias: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="AUTOS"
-                value={formEditarEvento.modelos_autos}
-                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-            </div>
-            <SubirImagen
-              valorActual={formEditarEvento.imagen_url}
-              onImagenSubida={(url) => setFormEditarEvento({ ...formEditarEvento, imagen_url: url })}
-              carpeta="eventos"
-            />
-            <div className="flex justify-end gap-2 pt-2">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR EVENTO</h3>
               <button
                 type="button"
                 onClick={() => setEventoEditandoModal(null)}
-                className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-lg cursor-pointer"
-              >
-                CANCELAR
-              </button>
-              <button
-                type="submit"
-                disabled={guardandoEdicionEvento}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
-              >
-                {guardandoEdicionEvento ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {carreraEditandoModal && esAdminEfectivo && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <form
-            onSubmit={handleGuardarEdicionCarreraOficial}
-            className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl"
-          >
-            <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR CARRERA OFICIAL</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                placeholder="TÍTULO"
-                value={formEditarCarrera.titulo}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, titulo: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                required
-              />
-              <input
-                type="text"
-                placeholder="SUBTÍTULO"
-                value={formEditarCarrera.subtitulo}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, subtitulo: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <select
-                value={formEditarCarrera.pais}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, pais: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              >
-                {PAISES_RALLY_OPCIONES.map((p) => (
-                  <option key={p.codigo} value={p.nombre}>
-                    {p.nombre}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="date"
-                value={formEditarCarrera.fecha}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, fecha: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                required
-              />
-              <input
-                type="text"
-                placeholder="HORARIO"
-                value={formEditarCarrera.horario}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, horario: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="DESCRIPCIÓN"
-                value={formEditarCarrera.descripcion}
-                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, descripcion: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-            </div>
-            <SubirImagen
-              valorActual={formEditarCarrera.imagen_url}
-              onImagenSubida={(url) => setFormEditarCarrera({ ...formEditarCarrera, imagen_url: url })}
-              carpeta="calendario"
-            />
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setCarreraEditandoModal(null)}
-                className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-lg cursor-pointer"
-              >
-                CANCELAR
-              </button>
-              <button
-                type="submit"
-                disabled={guardandoEdicionCarrera}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
-              >
-                {guardandoEdicionCarrera ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {carreraParticipantesModal && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 pb-2">
-              <h3 className="font-wrc text-sm text-[#38bdf8]">
-                PILOTOS ANOTADOS • {carreraParticipantesModal.titulo} ({participantesCarreraModal.length})
-              </h3>
-              <button
-                type="button"
-                onClick={() => setCarreraParticipantesModal(null)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
               >
                 ✕
               </button>
             </div>
-            <div className="max-h-64 overflow-y-auto scroll-sutil-panel space-y-1.5">
-              {participantesCarreraModal.length === 0 ? (
-                <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
-                  NADIE CONFIRMÓ PARTICIPACIÓN AÚN.
-                </p>
-              ) : (
-                participantesCarreraModal.map((p, idx) => (
-                  <div
-                    key={p.id || idx}
-                    className="bg-neutral-900/75 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between text-xs font-wrc"
-                  >
-                    <span className="text-white">{p.piloto_nombre}</span>
-                    {renderBanderaRally(p.pais_origen || 'ARGENTINA')}
-                  </div>
-                ))
-              )}
+
+            <form onSubmit={handleGuardarEdicionEvento} className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={formEditarEvento.titulo}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, titulo: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  required
+                />
+                <select
+                  value={formEditarEvento.pais}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, pais: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                >
+                  {PAISES_RALLY_OPCIONES.map((p) => (
+                    <option key={p.codigo} value={p.nombre}>
+                      {p.nombre}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={formEditarEvento.fecha}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, fecha: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  required
+                />
+                <input
+                  type="text"
+                  value={formEditarEvento.horario}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, horario: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <input
+                  type="text"
+                  placeholder="CATEGORÍAS"
+                  value={formEditarEvento.categorias}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, categorias: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <input
+                  type="text"
+                  placeholder="AUTOS"
+                  value={formEditarEvento.modelos_autos}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <select
+                  value={formEditarEvento.campeonato_id}
+                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, campeonato_id: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                >
+                  <option value="">SIN CAMPEONATO</option>
+                  {campeonatosDisponibles.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.nombre}
+                    </option>
+                  ))}
+                </select>
+                {formEditarEvento.campeonato_id && (
+                  <input
+                    type="number"
+                    min="1"
+                    value={formEditarEvento.numero_fecha}
+                    onChange={(e) => setFormEditarEvento({ ...formEditarEvento, numero_fecha: e.target.value })}
+                    className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                )}
+              </div>
+
+              <SubirImagen
+                valorActual={formEditarEvento.imagen_url}
+                onImagenSubida={(url) => setFormEditarEvento({ ...formEditarEvento, imagen_url: url })}
+                carpeta="eventos"
+              />
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEventoEditandoModal(null)}
+                  className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  CANCELAR
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoEdicionEvento}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-xl transition cursor-pointer"
+                >
+                  {guardandoEdicionEvento ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {carreraEditandoModal && esAdminEfectivo && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR FECHA OFICIAL</h3>
+              <button
+                type="button"
+                onClick={() => setCarreraEditandoModal(null)}
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
+              >
+                ✕
+              </button>
             </div>
+
+            <form onSubmit={handleGuardarEdicionCarreraOficial} className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={formEditarCarrera.titulo}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, titulo: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  required
+                />
+                <input
+                  type="text"
+                  value={formEditarCarrera.subtitulo}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, subtitulo: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <select
+                  value={formEditarCarrera.pais}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, pais: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                >
+                  {PAISES_RALLY_OPCIONES.map((p) => (
+                    <option key={p.codigo} value={p.nombre}>
+                      {p.nombre}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="date"
+                  value={formEditarCarrera.fecha}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, fecha: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  required
+                />
+                <input
+                  type="text"
+                  value={formEditarCarrera.horario}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, horario: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <input
+                  type="text"
+                  value={formEditarCarrera.descripcion}
+                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, descripcion: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <SubirImagen
+                valorActual={formEditarCarrera.imagen_url}
+                onImagenSubida={(url) => setFormEditarCarrera({ ...formEditarCarrera, imagen_url: url })}
+                carpeta="calendario"
+              />
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCarreraEditandoModal(null)}
+                  className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  CANCELAR
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoEdicionCarrera}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-xl transition cursor-pointer"
+                >
+                  {guardandoEdicionCarrera ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {carreraParticipantesModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-white/20 rounded-2xl max-w-lg w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                PILOTOS ANOTADOS • {carreraParticipantesModal.titulo}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCarreraParticipantesModal(null)}
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            {participantesCarreraModal.length === 0 ? (
+              <p className="text-neutral-400 font-wrc text-xs py-4 text-center">
+                TODAVÍA NO HAY PILOTOS ANOTADOS EN ESTA FECHA.
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-72 overflow-y-auto scroll-sutil-panel">
+                {participantesCarreraModal.map((part, idx) => (
+                  <div
+                    key={part.id || idx}
+                    className="bg-neutral-900 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between gap-2"
+                  >
+                    <span className="font-wrc text-xs text-white">
+                      #{idx + 1} • {part.piloto_nombre}
+                    </span>
+                    {renderBanderaRally(part.pais_origen || 'ARGENTINA')}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {diaSeleccionadoModal && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-3">
             <div className="flex items-center justify-between border-b border-white/10 pb-2">
               <div>
-                <h3 className="font-wrc text-sm text-[#38bdf8]">{diaSeleccionadoModal.titulo}</h3>
-                <p className="text-[10px] font-wrc text-neutral-400">{diaSeleccionadoModal.fecha}</p>
+                <h3 className="font-wrc text-base text-[#38bdf8]">{diaSeleccionadoModal.titulo}</h3>
+                <p className="font-wrc text-[10px] text-neutral-400">{diaSeleccionadoModal.fecha}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setDiaSeleccionadoModal(null)}
-                className="text-neutral-400 hover:text-white cursor-pointer"
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
               >
                 ✕
               </button>
             </div>
+
             {diaSeleccionadoModal.descripcion && (
               <p className="text-xs text-neutral-200 normal-case">{diaSeleccionadoModal.descripcion}</p>
             )}
+
             <div className="space-y-1.5">
-              <p className="text-[10px] font-wrc text-[#38bdf8]">
-                PILOTOS CONFIRMADOS ({asistentesEvento.length})
+              <p className="font-wrc text-[10px] text-[#38bdf8]">
+                PILOTOS PARTICIPANDO ({asistentesEvento.length})
               </p>
-              <div className="max-h-40 overflow-y-auto scroll-sutil-panel space-y-1">
-                {asistentesEvento.map((a, i) => (
-                  <div key={a.id || i} className="bg-neutral-900 px-3 py-1.5 rounded-lg text-xs font-wrc text-white">
-                    {a.piloto_nombre}
-                  </div>
-                ))}
-              </div>
+              {asistentesEvento.length === 0 ? (
+                <p className="text-[11px] text-neutral-400 font-wrc">NADIE CONFIRMÓ AÚN.</p>
+              ) : (
+                <div className="space-y-1 max-h-40 overflow-y-auto scroll-sutil-panel">
+                  {asistentesEvento.map((as, idx) => (
+                    <div
+                      key={as.id || idx}
+                      className="bg-neutral-900 border border-white/10 rounded-lg px-3 py-1.5 font-wrc text-xs text-white"
+                    >
+                      {as.piloto_nombre}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
+
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                disabled={enviandoParticipacionCalendario}
                 onClick={handleToggleParticipoCalendario}
-                className={`font-wrc text-xs font-black px-4 py-2 rounded-lg cursor-pointer ${
+                disabled={enviandoParticipacionCalendario}
+                className={`font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer ${
                   usuarioYaParticipaEnDia
                     ? 'bg-emerald-500 text-slate-950'
                     : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
@@ -6391,84 +6264,111 @@ export default function App() {
       )}
 
       {miembroSeleccionadoAdmin && esAdminEfectivo && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <form
-            onSubmit={handleGuardarMiembroAdmin}
-            className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl"
-          >
-            <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR PILOTO / MIEMBRO</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                placeholder="NOMBRE DEL PILOTO"
-                value={formMiembroAdmin.nombre_piloto}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nombre_piloto: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                required
-              />
-              <input
-                type="text"
-                placeholder="EQUIPO"
-                value={formMiembroAdmin.equipo}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, equipo: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="NACIONALIDAD"
-                value={formMiembroAdmin.nacionalidad}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nacionalidad: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="PROVINCIA"
-                value={formMiembroAdmin.provincia}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, provincia: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                placeholder="STEAM ID"
-                value={formMiembroAdmin.steam_id}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, steam_id: e.target.value })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              />
-              <select
-                value={formMiembroAdmin.es_oficial}
-                onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, es_oficial: parseInt(e.target.value, 10) })}
-                className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-              >
-                <option value={1}>PILOTO OFICIAL</option>
-                <option value={0}>INVITADO / COMUNIDAD</option>
-              </select>
-            </div>
-            <SubirImagen
-              valorActual={formMiembroAdmin.avatar_url}
-              onImagenSubida={(url) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: url })}
-              carpeta="avatars"
-            />
-            <div className="flex justify-end gap-2 pt-2">
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-3">
+            <div className="flex items-center justify-between border-b border-white/10 pb-2">
+              <h3 className="font-wrc text-base text-[#38bdf8]">
+                EDITAR PILOTO • {miembroSeleccionadoAdmin.nombre_piloto || miembroSeleccionadoAdmin.email}
+              </h3>
               <button
                 type="button"
                 onClick={() => setMiembroSeleccionadoAdmin(null)}
-                className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-lg cursor-pointer"
+                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
               >
-                CANCELAR
-              </button>
-              <button
-                type="submit"
-                disabled={guardandoMiembroAdmin}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
-              >
-                {guardandoMiembroAdmin ? 'GUARDANDO...' : 'GUARDAR'}
+                ✕
               </button>
             </div>
-          </form>
+
+            <form onSubmit={handleGuardarMiembroAdmin} className="space-y-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="NOMBRE DE PILOTO"
+                  value={formMiembroAdmin.nombre_piloto}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nombre_piloto: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  required
+                />
+                <input
+                  type="email"
+                  placeholder="EMAIL"
+                  value={formMiembroAdmin.email}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, email: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
+                />
+                <input
+                  type="text"
+                  placeholder="NACIONALIDAD"
+                  value={formMiembroAdmin.nacionalidad}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nacionalidad: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <input
+                  type="text"
+                  placeholder="PROVINCIA"
+                  value={formMiembroAdmin.provincia}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, provincia: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <input
+                  type="text"
+                  placeholder="EQUIPO"
+                  value={formMiembroAdmin.equipo}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, equipo: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+                <select
+                  value={formMiembroAdmin.es_oficial}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, es_oficial: parseInt(e.target.value, 10) })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                >
+                  <option value={0}>PILOTO INVITADO</option>
+                  <option value={1}>PILOTO OFICIAL</option>
+                </select>
+                <input
+                  type="text"
+                  placeholder="STEAM ID"
+                  value={formMiembroAdmin.steam_id}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, steam_id: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8] normal-case"
+                />
+                <input
+                  type="text"
+                  placeholder="TELÉFONO"
+                  value={formMiembroAdmin.telefono}
+                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, telefono: e.target.value })}
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                />
+              </div>
+
+              <SubirImagen
+                valorActual={formMiembroAdmin.avatar_url}
+                onImagenSubida={(url) => setFormMiembroAdmin({ ...formMiembroAdmin, avatar_url: url })}
+                carpeta="perfiles"
+              />
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setMiembroSeleccionadoAdmin(null)}
+                  className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-xl cursor-pointer"
+                >
+                  CANCELAR
+                </button>
+                <button
+                  type="submit"
+                  disabled={guardandoMiembroAdmin}
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-xl transition cursor-pointer"
+                >
+                  {guardandoMiembroAdmin ? 'GUARDANDO...' : 'GUARDAR PILOTO'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
-      {mostrarPerfilModal && usuario && (
+      {mostrarPerfilModal && (
         <PerfilModal
           usuario={usuario}
           perfil={perfil}
@@ -6484,20 +6384,23 @@ export default function App() {
         />
       )}
 
-      {mostrarCambiarPasswordModal && usuario && (
-        <CambiarPasswordModal
-          usuario={usuario}
-          onClose={() => setMostrarCambiarPasswordModal(false)}
-        />
-      )}
-
       {mostrarAuthModal && (
         <AuthModal
           onClose={() => {
             setMostrarAuthModal(false);
             setPestanaPendiente(null);
           }}
-          onAuthSuccess={handleSesionConfirmada}
+          onSuccess={(u) => {
+            handleSesionConfirmada(u);
+            setMostrarAuthModal(false);
+          }}
+        />
+      )}
+
+      {mostrarCambiarPasswordModal && (
+        <CambiarPasswordModal
+          usuario={usuario}
+          onClose={() => setMostrarCambiarPasswordModal(false)}
         />
       )}
 
