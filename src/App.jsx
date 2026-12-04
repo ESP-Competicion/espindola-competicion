@@ -3214,7 +3214,7 @@ export default function App() {
 
       </header>
 
-      <main className="relative z-10 max-w-[1360px] mx-auto px-4 py-4 min-h-[82vh] flex-1 w-full flex flex-col justify-between">
+      <main className="relative z-10 max-w-[1360px] mx-auto px-4 py-4 min-h-[calc(100vh-80px)] flex-1 w-full flex flex-col justify-between">
 
         {pestanaActiva === 'inicio' && (
           <div className="flex-1 flex flex-col justify-center min-h-[calc(100vh-92px)] space-y-4">
@@ -5556,26 +5556,16 @@ export default function App() {
       <footer className="relative z-10 w-full mt-auto pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
         <div className="max-w-[1360px] mx-auto flex flex-col gap-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Columna izquierda: Logo, Temporada, Descripción y Redes */}
+            {/* Columna izquierda: Logo del equipo, Temporada, Descripción y Redes */}
             <div className="lg:col-span-5 flex flex-col items-start gap-3">
-              <div className="flex items-center gap-3">
-                <img
-                  src="/logo-espindola.png"
-                  alt="Espíndola Competición"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                  className="h-9 w-auto object-contain"
-                />
-                <div className="leading-none">
-                  <span className="block font-wrc font-black text-base tracking-wider text-white">
-                    ESPÍNDOLA
-                  </span>
-                  <span className="block font-wrc text-[11px] tracking-[0.22em] text-neutral-300">
-                    COMPETICIÓN
-                  </span>
-                </div>
-              </div>
+              <img
+                src="/logo.svg"
+                alt="Logo Espíndola Competición"
+                onError={(e) => {
+                  e.currentTarget.src = 'https://files.catbox.moe/f3xmld.png';
+                }}
+                className="h-9 sm:h-10 w-auto object-contain opacity-95"
+              />
 
               <span className="font-wrc text-[11px] font-black tracking-wider text-[#38bdf8] uppercase mt-1">
                 TEMPORADA OFICIAL 2027
@@ -5601,7 +5591,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('inicio');
+                      irAPestana('inicio');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5611,7 +5601,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('historia');
+                      irAPestana('historia');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5621,7 +5611,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('eventos');
+                      irAPestana('eventos');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5632,7 +5622,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('livetiming');
+                      irAPestana('livetiming');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5642,7 +5632,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('resultados');
+                      irAPestana('resultados');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5652,7 +5642,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('calendario');
+                      irAPestana('calendario');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5663,7 +5653,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('campeonatos');
+                      irAPestana('campeonato');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5673,7 +5663,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('salon-fama');
+                      irAPestana('fama');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5683,7 +5673,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => {
-                      setPestanaActiva('miembros');
+                      irAPestana('miembros');
                       window.scrollTo({ top: 0, behavior: 'smooth' });
                     }}
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
@@ -5693,19 +5683,16 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Lista de Sponsors debajo de Enlaces y Secciones */}
-              <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-start gap-5 sm:gap-7">
-                {SPONSORS_FOOTER_SVG.map((sp) => (
-                  <img
-                    key={sp.src}
-                    src={sp.src}
-                    alt={sp.alt}
-                    onError={(e) => {
-                      e.currentTarget.style.display = 'none';
-                    }}
-                    className="h-5 sm:h-6 w-auto object-contain opacity-80 hover:opacity-100 transition"
-                  />
-                ))}
+              {/* Sponsors (archivo /public/sponsor.svg) debajo de Enlaces y Secciones */}
+              <div className="pt-4 border-t border-white/10 flex items-center justify-start">
+                <img
+                  src="/sponsor.svg"
+                  alt="Sponsors Oficiales Espíndola Competición"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                  className="h-6 sm:h-7 w-auto max-w-full object-contain opacity-85 hover:opacity-100 transition"
+                />
               </div>
             </div>
           </div>
