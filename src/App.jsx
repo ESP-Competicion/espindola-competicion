@@ -663,6 +663,7 @@ export default function App() {
   });
   const [editandoId, setEditandoId] = useState(null);
   const [descargandoFamaFormato, setDescargandoFamaFormato] = useState('');
+  const [menuDescargasFamaAbierto, setMenuDescargasFamaAbierto] = useState(false);
 
   const [miembros, setMiembros] = useState([]);
   const [miembroSeleccionadoAdmin, setMiembroSeleccionadoAdmin] = useState(null);
