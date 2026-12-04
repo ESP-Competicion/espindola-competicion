@@ -5707,21 +5707,21 @@ export default function App() {
 
       {noticiaLecturaModal && (
         <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
-          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl normal-case">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl normal-case">
             <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-hidden">
               {noticiaLecturaModal.imagen_url && (
-                <div className="md:col-span-5 h-48 sm:h-56 md:h-auto bg-neutral-900 overflow-hidden border-b md:border-b-0 md:border-r border-white/10 shrink-0">
+                <div className="md:col-span-6 h-52 sm:h-64 md:h-auto bg-black flex items-center justify-center p-2 overflow-hidden border-b md:border-b-0 md:border-r border-white/10 shrink-0">
                   <img
                     src={noticiaLecturaModal.imagen_url}
                     alt={noticiaLecturaModal.titulo}
-                    className="w-full h-full object-cover object-top"
+                    className="max-h-full max-w-full w-auto h-auto object-contain"
                   />
                 </div>
               )}
 
               <div
                 className={`${
-                  noticiaLecturaModal.imagen_url ? 'md:col-span-7' : 'md:col-span-12'
+                  noticiaLecturaModal.imagen_url ? 'md:col-span-6' : 'md:col-span-12'
                 } p-5 sm:p-6 space-y-3 overflow-y-auto scroll-sutil-panel flex-1`}
               >
                 {noticiaLecturaModal.fecha_texto && (
