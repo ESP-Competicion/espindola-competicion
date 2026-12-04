@@ -2056,9 +2056,15 @@ export default function App() {
     if (!hallFama.length || descargandoFamaFormato) return;
     setDescargandoFamaFormato(formato);
     try {
-      await descargarImagenSalonFama(hallFama, miembros, { formato });
-    } catch {
-      await descargarImagenSalonFama(hallFama, miembros);
+      await descargarImagenSalonFama({
+        hallFama,
+        totalTitulos: totalCampeonatosEquipo,
+        obtenerFoto: obtenerFotoFama,
+        formato
+      });
+    } catch (err) {
+      console.error('Error al exportar Salón de la Fama:', err);
+      alert('No se pudo generar la imagen PNG del Salón de la Fama.');
     } finally {
       setDescargandoFamaFormato('');
     }

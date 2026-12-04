@@ -532,10 +532,35 @@ export async function descargarImagenSalonFama({
   ctx.textBaseline = 'middle';
   ctx.fillText('ESPÍNDOLA COMPETICIÓN • SALÓN DE LA FAMA OFICIAL', width / 2, height - 28);
 
-  const link = document.createElement('a');
-  link.download = esVertical
+  const nombreArchivo = esVertical
     ? 'salon-de-la-fama-espindola-9x16.png'
     : 'salon-de-la-fama-espindola-16x9.png';
-  link.href = canvas.toDataURL('image/png');
-  link.click();
+
+  const dispararDescarga = (href, revocar = false) => {
+    const link = document.createElement('a');
+    link.download = nombreArchivo;
+    link.href = href;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    if (revocar) {
+      setTimeout(() => URL.revokeObjectURL(href), 1500);
+    }
+  };
+
+  if (typeof canvas.toBlob === 'function') {
+    await new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          reject(new Error('No se pudo generar el blob PNG'));
+          return;
+        }
+        const blobUrl = URL.createObjectURL(blob);
+        dispararDescarga(blobUrl, true);
+        resolve();
+      }, 'image/png');
+    });
+  } else {
+    dispararDescarga(canvas.toDataURL('image/png'));
+  }
 }
