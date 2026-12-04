@@ -1659,6 +1659,19 @@ export default function App() {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
+    const totalTramosColumnas = Math.max(
+      4,
+      ...(clasificacionGeneral.map((p) => {
+        const arr = Array.isArray(p.tramosArr) ? p.tramosArr : p.tramosSeg;
+        return Array.isArray(arr) ? arr.length : 0;
+      }))
+    );
+
+    const headersTramosHtml = Array.from(
+      { length: totalTramosColumnas },
+      (_, idx) => `<th style="width:74px;text-align:right;">TRAMO ${idx + 1}</th>`
+    ).join('');
+
     const mejorGeneralSeg = clasificacionGeneral[0]?.tiempoTotalSeg ?? 0;
 
     const renderTablaClasificacion = (lista, mostrarColumnaCat = true) => {
@@ -1666,6 +1679,18 @@ export default function App() {
         return `<div class="vacio">Sin pilotos clasificados en esta división.</div>`;
       }
       const mejorSeg = lista[0]?.tiempoTotalSeg ?? 0;
+
+      const mejoresPorTramo = Array.from({ length: totalTramosColumnas }, (_, tIdx) => {
+        let minVal = Infinity;
+        for (const p of lista) {
+          const arr = Array.isArray(p.tramosArr) ? p.tramosArr : p.tramosSeg;
+          const val = arr?.[tIdx];
+          if (typeof val === 'number' && !Number.isNaN(val) && val < minVal) {
+            minVal = val;
+          }
+        }
+        return minVal === Infinity ? null : minVal;
+      });
 
       const rows = lista
         .map((f, idx) => {
@@ -1675,12 +1700,36 @@ export default function App() {
           const badgePosClass =
             idx === 0 ? 'pos-1' : idx === 1 ? 'pos-2' : idx === 2 ? 'pos-3' : 'pos-n';
 
+          const tramosPiloto = Array.isArray(f.tramosArr)
+            ? f.tramosArr
+            : Array.isArray(f.tramosSeg)
+              ? f.tramosSeg
+              : [];
+
+          const celdasTramos = Array.from({ length: totalTramosColumnas }, (_, tIdx) => {
+            const segTramo = tramosPiloto[tIdx];
+            const mejorTramo = mejoresPorTramo[tIdx];
+            const esScratch =
+              typeof segTramo === 'number' &&
+              !Number.isNaN(segTramo) &&
+              typeof mejorTramo === 'number' &&
+              Math.abs(segTramo - mejorTramo) < 0.0001;
+
+            const textoTramo =
+              typeof segTramo === 'number' && !Number.isNaN(segTramo)
+                ? formatearTiempoRally(segTramo)
+                : '--:--.---';
+
+            return `<td class="mono tramo-cell ${esScratch ? 'scratch-cell' : ''}">${textoTramo}</td>`;
+          }).join('');
+
           return `
             <tr class="${idx % 2 === 1 ? 'fila-alt' : ''}">
               <td><span class="pos-badge ${badgePosClass}">#${idx + 1}</span></td>
               <td class="piloto-cell">${escaparHtml(f.piloto)}</td>
               ${mostrarColumnaCat ? `<td><span class="cat-pill">${escaparHtml(f.categoria || 'GENERAL')}</span></td>` : ''}
               <td class="auto-cell">${escaparHtml(f.auto || '-')}</td>
+              ${celdasTramos}
               <td class="mono ${pen > 0 ? 'pen-activa' : 'pen-cero'}">${pen > 0 ? `+${pen}s` : '0s'}</td>
               <td class="mono dif-cell">${difTexto}</td>
               <td class="mono total-cell">${formatearTiempoRally(f.tiempoTotalSeg)}</td>
@@ -1690,20 +1739,23 @@ export default function App() {
         .join('');
 
       return `
-        <table>
-          <thead>
-            <tr>
-              <th style="width:54px;">POS</th>
-              <th>PILOTO</th>
-              ${mostrarColumnaCat ? '<th style="width:92px;">CAT.</th>' : ''}
-              <th>AUTO / VEHÍCULO</th>
-              <th style="width:68px;text-align:right;">PEN.</th>
-              <th style="width:96px;text-align:right;">DIF.</th>
-              <th style="width:108px;text-align:right;">TIEMPO TOTAL</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:48px;">POS</th>
+                <th>PILOTO</th>
+                ${mostrarColumnaCat ? '<th style="width:82px;">CAT.</th>' : ''}
+                <th>AUTO</th>
+                ${headersTramosHtml}
+                <th style="width:56px;text-align:right;">PEN.</th>
+                <th style="width:88px;text-align:right;">DIF.</th>
+                <th style="width:98px;text-align:right;">TOTAL</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
       `;
     };
 
@@ -1793,7 +1845,7 @@ export default function App() {
         </table>
       `;
 
-    const ventana = window.open('', '_blank', 'width=1024,height=820');
+    const ventana = window.open('', '_blank', 'width=1180,height=840');
     if (!ventana) {
       alert('Permití las ventanas emergentes para descargar/imprimir el PDF.');
       return;
@@ -1810,8 +1862,8 @@ export default function App() {
           <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
           <style>
             @page {
-              size: A4 portrait;
-              margin: 10mm;
+              size: A4 landscape;
+              margin: 8mm;
             }
             * {
               box-sizing: border-box;
@@ -1820,18 +1872,18 @@ export default function App() {
             }
             body {
               margin: 0;
-              padding: 22px;
+              padding: 18px;
               background: #050811;
               color: #f8fafc;
               font-family: 'Inter', Arial, sans-serif;
             }
             .sheet {
-              max-width: 960px;
+              max-width: 1180px;
               margin: 0 auto;
               background: linear-gradient(180deg, #0b1220 0%, #070b14 100%);
               border: 1px solid rgba(56, 189, 248, 0.35);
               border-radius: 16px;
-              padding: 22px 24px;
+              padding: 20px 22px;
               box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
             }
             .header {
@@ -1839,9 +1891,9 @@ export default function App() {
               align-items: center;
               justify-content: space-between;
               gap: 16px;
-              padding-bottom: 16px;
+              padding-bottom: 14px;
               border-bottom: 2px solid rgba(56, 189, 248, 0.3);
-              margin-bottom: 18px;
+              margin-bottom: 16px;
             }
             .header-left {
               display: flex;
@@ -1849,7 +1901,7 @@ export default function App() {
               gap: 16px;
             }
             .logo {
-              height: 54px;
+              height: 50px;
               width: auto;
               object-fit: contain;
             }
@@ -1864,7 +1916,7 @@ export default function App() {
             h1 {
               font-family: 'Barlow Condensed', sans-serif;
               font-weight: 900;
-              font-size: 30px;
+              font-size: 28px;
               line-height: 1.05;
               margin: 2px 0 4px;
               color: #ffffff;
@@ -1874,7 +1926,7 @@ export default function App() {
             .sub {
               font-family: 'Barlow Condensed', sans-serif;
               font-weight: 700;
-              font-size: 13px;
+              font-size: 12px;
               color: #94a3b8;
               letter-spacing: 0.06em;
               text-transform: uppercase;
@@ -1883,7 +1935,7 @@ export default function App() {
               background: rgba(56, 189, 248, 0.1);
               border: 1px solid rgba(56, 189, 248, 0.4);
               border-radius: 12px;
-              padding: 10px 14px;
+              padding: 9px 14px;
               text-align: right;
               min-width: 170px;
             }
@@ -1905,14 +1957,14 @@ export default function App() {
               display: grid;
               grid-template-columns: repeat(3, 1fr);
               gap: 12px;
-              margin-bottom: 18px;
+              margin-bottom: 16px;
               align-items: stretch;
             }
             .podio-card {
               background: rgba(15, 23, 42, 0.85);
               border: 1px solid rgba(255, 255, 255, 0.14);
               border-radius: 12px;
-              padding: 12px;
+              padding: 10px 12px;
               text-align: center;
             }
             .podio-1 {
@@ -1931,13 +1983,13 @@ export default function App() {
               font-weight: 900;
               letter-spacing: 0.1em;
               color: #38bdf8;
-              margin-bottom: 4px;
+              margin-bottom: 3px;
             }
             .podio-2 .podio-rank { color: #e2e8f0; }
             .podio-3 .podio-rank { color: #fbbf24; }
             .podio-name {
               font-family: 'Barlow Condensed', sans-serif;
-              font-size: 20px;
+              font-size: 19px;
               font-weight: 900;
               color: #ffffff;
               text-transform: uppercase;
@@ -1946,12 +1998,12 @@ export default function App() {
               font-size: 10px;
               font-weight: 600;
               color: #94a3b8;
-              margin: 2px 0 6px;
+              margin: 2px 0 5px;
               text-transform: uppercase;
             }
             .podio-time {
               font-family: monospace;
-              font-size: 14px;
+              font-size: 13px;
               font-weight: 800;
               color: #7dd3fc;
             }
@@ -1963,7 +2015,7 @@ export default function App() {
               margin-top: 2px;
             }
             .bloque {
-              margin-top: 16px;
+              margin-top: 14px;
               border: 1px solid rgba(255, 255, 255, 0.12);
               border-radius: 12px;
               overflow: hidden;
@@ -1977,7 +2029,7 @@ export default function App() {
               display: flex;
               align-items: center;
               justify-content: space-between;
-              padding: 9px 14px;
+              padding: 8px 14px;
               background: linear-gradient(90deg, rgba(56, 189, 248, 0.16) 0%, rgba(15, 23, 42, 0.9) 100%);
               border-bottom: 1px solid rgba(255, 255, 255, 0.1);
             }
@@ -1989,7 +2041,7 @@ export default function App() {
               align-items: center;
               gap: 8px;
               font-family: 'Barlow Condensed', sans-serif;
-              font-size: 16px;
+              font-size: 15px;
               font-weight: 900;
               letter-spacing: 0.06em;
               color: #ffffff;
@@ -1998,7 +2050,7 @@ export default function App() {
             .accent-bar {
               display: inline-block;
               width: 4px;
-              height: 16px;
+              height: 15px;
               border-radius: 2px;
               background: #38bdf8;
             }
@@ -2012,37 +2064,43 @@ export default function App() {
               color: #7dd3fc;
               letter-spacing: 0.08em;
             }
+            .table-wrap {
+              width: 100%;
+              overflow-x: auto;
+            }
             table {
               width: 100%;
               border-collapse: collapse;
-              font-size: 12px;
+              font-size: 11px;
             }
             th {
               font-family: 'Barlow Condensed', sans-serif;
-              font-size: 12px;
+              font-size: 11px;
               font-weight: 800;
-              letter-spacing: 0.08em;
+              letter-spacing: 0.06em;
               text-align: left;
-              padding: 8px 12px;
+              padding: 7px 9px;
               background: #0f172a;
               color: #38bdf8;
               border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+              white-space: nowrap;
             }
             td {
-              padding: 8px 12px;
+              padding: 7px 9px;
               border-bottom: 1px solid rgba(255, 255, 255, 0.07);
               color: #e2e8f0;
+              white-space: nowrap;
             }
             .fila-alt {
               background: rgba(255, 255, 255, 0.025);
             }
             .pos-badge {
               display: inline-block;
-              padding: 2px 8px;
+              padding: 2px 7px;
               border-radius: 6px;
               font-family: 'Barlow Condensed', sans-serif;
               font-weight: 900;
-              font-size: 13px;
+              font-size: 12px;
             }
             .pos-1 { background: #38bdf8; color: #051324; }
             .pos-2 { background: #e2e8f0; color: #0f172a; }
@@ -2050,7 +2108,7 @@ export default function App() {
             .pos-n { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
             .piloto-cell {
               font-family: 'Barlow Condensed', sans-serif;
-              font-size: 15px;
+              font-size: 14px;
               font-weight: 800;
               color: #ffffff;
               letter-spacing: 0.03em;
@@ -2058,10 +2116,10 @@ export default function App() {
             }
             .cat-pill, .tramo-pill {
               display: inline-block;
-              padding: 2px 8px;
+              padding: 2px 7px;
               border-radius: 999px;
               font-family: 'Barlow Condensed', sans-serif;
-              font-size: 11px;
+              font-size: 10px;
               font-weight: 800;
               background: rgba(56, 189, 248, 0.14);
               border: 1px solid rgba(56, 189, 248, 0.35);
@@ -2069,21 +2127,30 @@ export default function App() {
               text-transform: uppercase;
             }
             .auto-cell {
-              font-size: 11px;
+              font-size: 10px;
               color: #cbd5e1;
               text-transform: uppercase;
             }
             .mono {
               font-family: monospace;
               text-align: right;
-              font-size: 12px;
+              font-size: 11px;
+            }
+            .tramo-cell {
+              color: #cbd5e1;
+              font-size: 10px;
+            }
+            .scratch-cell {
+              color: #34d399;
+              font-weight: 800;
+              background: rgba(52, 211, 153, 0.12);
             }
             .pen-cero { color: #64748b; }
             .pen-activa { color: #f87171; font-weight: 800; }
             .dif-cell { color: #94a3b8; }
-            .total-cell { color: #38bdf8; font-weight: 800; font-size: 13px; }
+            .total-cell { color: #38bdf8; font-weight: 800; font-size: 12px; }
             .vacio, .vacio-ok {
-              padding: 14px;
+              padding: 12px;
               text-align: center;
               font-size: 12px;
               color: #94a3b8;
@@ -2092,8 +2159,8 @@ export default function App() {
               color: #6ee7b7;
             }
             .footer {
-              margin-top: 18px;
-              padding-top: 12px;
+              margin-top: 16px;
+              padding-top: 10px;
               border-top: 1px solid rgba(255, 255, 255, 0.1);
               display: flex;
               justify-content: space-between;
@@ -2124,7 +2191,7 @@ export default function App() {
               <div class="meta-box">
                 <div class="meta-label">CLASIFICADOS</div>
                 <div class="meta-val">${clasificacionGeneral.length} PILOTOS</div>
-                <div class="meta-label" style="margin-top:4px;">SANCIONES: ${listaSanciones.length}</div>
+                <div class="meta-label" style="margin-top:4px;">TRAMOS: ${totalTramosColumnas} • SANCIONES: ${listaSanciones.length}</div>
               </div>
             </div>
 
@@ -5400,155 +5467,14 @@ export default function App() {
 
       </main>
 
-      <footer className="relative z-10 w-full bg-gradient-to-t from-black via-black/85 to-transparent mt-10 normal-case">
-        <div className="max-w-[1360px] mx-auto px-4 pt-12 pb-6 space-y-6">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-5 space-y-3">
-              <img
-                src="/logo.svg"
-                alt="Logo Espíndola Competición"
-                onError={(e) => { e.target.src = 'https://files.catbox.moe/f3xmld.png'; }}
-                className="h-8 w-auto object-contain opacity-95"
-              />
-              <p className="font-wrc text-xs text-[#38bdf8] tracking-wider">
-                {config.inicio_badge || 'TEMPORADA OFICIAL 2027'}
-              </p>
-              <p className="text-xs text-neutral-300 max-w-md leading-relaxed">
-                {DEFAULT_FOOTER_TEXTO}
-              </p>
-              <div className="pt-1">
-                {renderIconosRedes()}
-              </div>
-            </div>
-
-            <div className="lg:col-span-7 space-y-5">
-              <div>
-                <h4 className="font-wrc text-xs text-[#38bdf8] tracking-wider mb-2.5">
-                  ENLACES Y SECCIONES
-                </h4>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2 text-xs text-neutral-200">
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('inicio')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Inicio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('historia')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Historia
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('eventos')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Eventos
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('livetiming')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    LiveTiming
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('resultados')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Resultados
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('calendario')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Calendario
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('fama')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Salón de la Fama
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('campeonato')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Puntos Campeonatos
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => irAPestana('miembros')}
-                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
-                  >
-                    Miembros
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-white/10">
-                <h4 className="font-wrc text-xs text-[#38bdf8] tracking-wider mb-2.5">
-                  CANALES OFICIALES Y COMUNIDAD
-                </h4>
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-neutral-300">
-                  {config.instagram && (
-                    <a
-                      href={config.instagram}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-[#38bdf8] transition"
-                    >
-                      Instagram Oficial
-                    </a>
-                  )}
-                  {config.discord && (
-                    <a
-                      href={config.discord}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-[#38bdf8] transition"
-                    >
-                      Comunidad Discord
-                    </a>
-                  )}
-                  {config.tiktok && (
-                    <a
-                      href={config.tiktok}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="hover:text-[#38bdf8] transition"
-                    >
-                      TikTok Clips
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-neutral-400">
-            <span>© {new Date().getFullYear()} ESPÍNDOLA COMPETICIÓN. TODOS LOS DERECHOS RESERVADOS.</span>
-            <span>RALLY • SIMRACING • COMUNIDAD OFICIAL</span>
-          </div>
-        </div>
+      <footer className="relative z-10 w-full max-w-[1360px] mx-auto px-4 py-4 mt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[10px] font-wrc text-neutral-400">
+        <span>{DEFAULT_FOOTER_TEXTO}</span>
+        {renderIconosRedes()}
       </footer>
 
       {mostrarFormNoticia && esAdminEfectivo && (
-        <div
-          onClick={() => setMostrarFormNoticia(false)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl p-5 space-y-3 shadow-2xl normal-case"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-wrc text-base text-[#38bdf8]">
                 {editandoNoticiaId ? 'EDITAR NOTICIA' : 'PUBLICAR NUEVA NOTICIA'}
@@ -5556,7 +5482,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMostrarFormNoticia(false)}
-                className="text-neutral-400 hover:text-white text-sm cursor-pointer"
+                className="text-neutral-400 hover:text-white cursor-pointer"
               >
                 ✕
               </button>
@@ -5568,38 +5494,38 @@ export default function App() {
                 placeholder="TÍTULO DE LA NOTICIA"
                 value={formNoticia.titulo}
                 onChange={(e) => setFormNoticia({ ...formNoticia, titulo: e.target.value })}
-                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 required
               />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="ETIQUETA / FECHA (EJ: NOVEDAD OFICIAL)"
+                  placeholder="FECHA / ETIQUETA"
                   value={formNoticia.fecha_texto}
                   onChange={(e) => setFormNoticia({ ...formNoticia, fecha_texto: e.target.value })}
-                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 />
                 <input
                   type="number"
-                  placeholder="ORDEN (0, 1, 2...)"
+                  placeholder="ORDEN"
                   value={formNoticia.orden}
                   onChange={(e) => setFormNoticia({ ...formNoticia, orden: e.target.value })}
-                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 />
               </div>
-              <input
-                type="text"
-                placeholder="RESUMEN CORTO PARA EL CARRUSEL"
+              <textarea
+                rows={2}
+                placeholder="RESUMEN CORTO"
                 value={formNoticia.resumen}
                 onChange={(e) => setFormNoticia({ ...formNoticia, resumen: e.target.value })}
-                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white normal-case"
               />
               <textarea
                 rows={4}
-                placeholder="CONTENIDO COMPLETO DE LA NOTICIA..."
+                placeholder="CONTENIDO COMPLETO"
                 value={formNoticia.contenido}
                 onChange={(e) => setFormNoticia({ ...formNoticia, contenido: e.target.value })}
-                className="w-full bg-neutral-900 border border-white/15 rounded-lg p-3 text-xs text-white outline-none focus:border-[#38bdf8]"
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white normal-case"
               />
               <SubirImagen
                 valorActual={formNoticia.imagen_url}
@@ -5610,16 +5536,16 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMostrarFormNoticia(false)}
-                  className="bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-lg cursor-pointer"
+                  className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-4 py-2 rounded-lg cursor-pointer"
                 >
                   CANCELAR
                 </button>
                 <button
                   type="submit"
                   disabled={guardandoNoticia}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer"
+                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
                 >
-                  {guardandoNoticia ? 'GUARDANDO...' : 'GUARDAR NOTICIA'}
+                  {guardandoNoticia ? 'GUARDANDO...' : 'GUARDAR'}
                 </button>
               </div>
             </form>
@@ -5630,39 +5556,38 @@ export default function App() {
       {noticiaLecturaModal && (
         <div
           onClick={() => setNoticiaLecturaModal(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl overflow-hidden shadow-2xl normal-case"
+            className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl"
           >
             {noticiaLecturaModal.imagen_url && (
-              <div className="h-52 bg-neutral-900 overflow-hidden relative">
+              <div className="h-56 bg-neutral-900 overflow-hidden">
                 <img
                   src={noticiaLecturaModal.imagen_url}
                   alt={noticiaLecturaModal.titulo}
-                  className="w-full h-full object-cover object-top"
+                  className="w-full h-full object-cover"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-black/30" />
               </div>
             )}
-            <div className="p-5 space-y-3">
+            <div className="p-5 space-y-3 normal-case">
               {noticiaLecturaModal.fecha_texto && (
-                <span className="inline-block font-wrc text-[10px] text-[#38bdf8] bg-[#38bdf8]/15 border border-[#38bdf8]/40 px-2.5 py-0.5 rounded-full">
+                <span className="font-wrc text-[10px] text-[#38bdf8] uppercase">
                   {noticiaLecturaModal.fecha_texto}
                 </span>
               )}
-              <h3 className="font-wrc text-xl sm:text-2xl text-white">
+              <h3 className="font-wrc text-xl text-white uppercase">
                 {noticiaLecturaModal.titulo}
               </h3>
               <p className="text-neutral-200 text-xs sm:text-sm whitespace-pre-line leading-relaxed">
                 {noticiaLecturaModal.contenido || noticiaLecturaModal.resumen}
               </p>
-              <div className="pt-2 flex justify-end">
+              <div className="flex justify-end pt-2">
                 <button
                   type="button"
                   onClick={() => setNoticiaLecturaModal(null)}
-                  className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-lg cursor-pointer"
+                  className="bg-[#38bdf8] text-slate-950 font-wrc text-xs font-black px-4 py-1.5 rounded-lg cursor-pointer"
                 >
                   CERRAR
                 </button>
@@ -5673,14 +5598,8 @@ export default function App() {
       )}
 
       {eventoModalActivo && (
-        <div
-          onClick={() => setEventoModalActivo(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl p-5 space-y-3 shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-wrc text-base text-[#38bdf8]">
                 INSCRIPCIÓN • {eventoModalActivo.titulo}
@@ -5711,18 +5630,19 @@ export default function App() {
                   <label className="block font-wrc text-[10px] text-neutral-400 mb-1">CATEGORÍA</label>
                   <select
                     value={formInscripcion.categoria_seleccionada}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })}
+                    onChange={(e) =>
+                      setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })
+                    }
                     className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                   >
-                    {eventoModalActivo.categorias
-                      .split(',')
-                      .map((c) => c.trim().toUpperCase())
-                      .filter(Boolean)
-                      .map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
+                    {eventoModalActivo.categorias.split(',').map((c) => {
+                      const limp = c.trim().toUpperCase();
+                      return (
+                        <option key={limp} value={limp}>
+                          {limp}
                         </option>
-                      ))}
+                      );
+                    })}
                   </select>
                 </div>
               )}
@@ -5732,21 +5652,32 @@ export default function App() {
                   <label className="block font-wrc text-[10px] text-neutral-400 mb-1">AUTO</label>
                   <select
                     value={formInscripcion.auto_seleccionado}
-                    onChange={(e) => setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })}
+                    onChange={(e) =>
+                      setFormInscripcion({ ...formInscripcion, auto_seleccionado: e.target.value })
+                    }
                     className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                   >
-                    {eventoModalActivo.modelos_autos
-                      .split(',')
-                      .map((m) => m.trim().toUpperCase())
-                      .filter(Boolean)
-                      .map((auto) => (
-                        <option key={auto} value={auto}>
-                          {auto}
+                    {eventoModalActivo.modelos_autos.split(',').map((m) => {
+                      const limp = m.trim().toUpperCase();
+                      return (
+                        <option key={limp} value={limp}>
+                          {limp}
                         </option>
-                      ))}
+                      );
+                    })}
                   </select>
                 </div>
               )}
+
+              <div>
+                <label className="block font-wrc text-[10px] text-neutral-400 mb-1">STEAM ID</label>
+                <input
+                  type="text"
+                  value={formInscripcion.steam_id}
+                  onChange={(e) => setFormInscripcion({ ...formInscripcion, steam_id: e.target.value })}
+                  className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+                />
+              </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -5761,7 +5692,7 @@ export default function App() {
                   disabled={enviandoInscripcion}
                   className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
                 >
-                  {enviandoInscripcion ? 'ENVIANDO...' : 'CONFIRMAR'}
+                  {enviandoInscripcion ? 'ENVIANDO...' : 'CONFIRMAR INSCRIPCIÓN'}
                 </button>
               </div>
             </form>
@@ -5770,17 +5701,11 @@ export default function App() {
       )}
 
       {eventoListaModal && (
-        <div
-          onClick={() => setEventoListaModal(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl p-5 space-y-3 shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-wrc text-base text-[#38bdf8]">
-                PILOTOS ANOTADOS • {eventoListaModal.titulo} ({inscriptosModalEvento.length})
+                PILOTOS INSCRIPTOS • {eventoListaModal.titulo}
               </h3>
               <button
                 type="button"
@@ -5792,21 +5717,19 @@ export default function App() {
             </div>
 
             {inscriptosModalEvento.length === 0 ? (
-              <p className="text-xs text-neutral-400 font-wrc py-4 text-center">
+              <p className="text-xs font-wrc text-neutral-400 py-4 text-center">
                 AÚN NO HAY PILOTOS INSCRIPTOS EN ESTE EVENTO.
               </p>
             ) : (
-              <div className="max-h-72 overflow-y-auto space-y-2 scroll-sutil-panel">
-                {inscriptosModalEvento.map((ins, i) => (
+              <div className="space-y-2 max-h-80 overflow-y-auto scroll-sutil-panel">
+                {inscriptosModalEvento.map((ins, idx) => (
                   <div
-                    key={ins.id || i}
+                    key={ins.id || idx}
                     className="bg-neutral-900/80 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between gap-2"
                   >
                     <div>
-                      <p className="font-wrc text-xs text-white">
-                        #{i + 1} {ins.nombre_piloto}
-                      </p>
-                      <p className="text-[10px] font-wrc text-neutral-400">
+                      <p className="font-wrc text-xs text-white">{ins.nombre_piloto}</p>
+                      <p className="font-wrc text-[10px] text-neutral-400">
                         {ins.categoria_seleccionada || 'GENERAL'} • {ins.auto_seleccionado || 'LIBRE'}
                       </p>
                     </div>
@@ -5820,18 +5743,10 @@ export default function App() {
       )}
 
       {eventoEditandoModal && esAdminEfectivo && (
-        <div
-          onClick={() => setEventoEditandoModal(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl p-5 space-y-3 shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-wrc text-base text-[#38bdf8]">
-                EDITAR EVENTO • {eventoEditandoModal.titulo}
-              </h3>
+              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR EVENTO</h3>
               <button
                 type="button"
                 onClick={() => setEventoEditandoModal(null)}
@@ -5842,14 +5757,14 @@ export default function App() {
             </div>
 
             <form onSubmit={handleGuardarEdicionEvento} className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={formEditarEvento.titulo}
-                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, titulo: e.target.value })}
-                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                  required
-                />
+              <input
+                type="text"
+                value={formEditarEvento.titulo}
+                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, titulo: e.target.value })}
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+                required
+              />
+              <div className="grid grid-cols-2 gap-2">
                 <select
                   value={formEditarEvento.pais}
                   onChange={(e) => setFormEditarEvento({ ...formEditarEvento, pais: e.target.value })}
@@ -5868,6 +5783,8 @@ export default function App() {
                   className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                   required
                 />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   placeholder="HORARIO"
@@ -5882,21 +5799,19 @@ export default function App() {
                   onChange={(e) => setFormEditarEvento({ ...formEditarEvento, categorias: e.target.value })}
                   className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 />
-                <input
-                  type="text"
-                  placeholder="AUTOS"
-                  value={formEditarEvento.modelos_autos}
-                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value })}
-                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                />
               </div>
-
+              <input
+                type="text"
+                placeholder="MODELOS DE AUTOS"
+                value={formEditarEvento.modelos_autos}
+                onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value })}
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+              />
               <SubirImagen
                 valorActual={formEditarEvento.imagen_url}
                 onImagenSubida={(url) => setFormEditarEvento({ ...formEditarEvento, imagen_url: url })}
                 carpeta="eventos"
               />
-
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -5919,18 +5834,10 @@ export default function App() {
       )}
 
       {carreraEditandoModal && esAdminEfectivo && (
-        <div
-          onClick={() => setCarreraEditandoModal(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xl bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl p-5 space-y-3 shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="font-wrc text-base text-[#38bdf8]">
-                EDITAR CARRERA OFICIAL
-              </h3>
+              <h3 className="font-wrc text-base text-[#38bdf8]">EDITAR CARRERA OFICIAL</h3>
               <button
                 type="button"
                 onClick={() => setCarreraEditandoModal(null)}
@@ -5941,14 +5848,14 @@ export default function App() {
             </div>
 
             <form onSubmit={handleGuardarEdicionCarreraOficial} className="space-y-2.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  value={formEditarCarrera.titulo}
-                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, titulo: e.target.value })}
-                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                  required
-                />
+              <input
+                type="text"
+                value={formEditarCarrera.titulo}
+                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, titulo: e.target.value })}
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+                required
+              />
+              <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={formEditarCarrera.subtitulo}
@@ -5966,6 +5873,8 @@ export default function App() {
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
                 <input
                   type="date"
                   value={formEditarCarrera.fecha}
@@ -5979,20 +5888,18 @@ export default function App() {
                   onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, horario: e.target.value })}
                   className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 />
-                <input
-                  type="text"
-                  value={formEditarCarrera.descripcion}
-                  onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, descripcion: e.target.value })}
-                  className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
-                />
               </div>
-
+              <input
+                type="text"
+                value={formEditarCarrera.descripcion}
+                onChange={(e) => setFormEditarCarrera({ ...formEditarCarrera, descripcion: e.target.value })}
+                className="w-full bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
+              />
               <SubirImagen
                 valorActual={formEditarCarrera.imagen_url}
                 onImagenSubida={(url) => setFormEditarCarrera({ ...formEditarCarrera, imagen_url: url })}
                 carpeta="calendario"
               />
-
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -6006,7 +5913,7 @@ export default function App() {
                   disabled={guardandoEdicionCarrera}
                   className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer"
                 >
-                  {guardandoEdicionCarrera ? 'GUARDANDO...' : 'GUARDAR'}
+                  {guardandoEdicionCarrera ? 'GUARDANDO...' : 'GUARDAR CAMBIOS'}
                 </button>
               </div>
             </form>
@@ -6015,17 +5922,11 @@ export default function App() {
       )}
 
       {carreraParticipantesModal && (
-        <div
-          onClick={() => setCarreraParticipantesModal(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl p-5 space-y-3 shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-wrc text-base text-[#38bdf8]">
-                ANOTADOS • {carreraParticipantesModal.titulo} ({participantesCarreraModal.length})
+                PILOTOS ANOTADOS • {carreraParticipantesModal.titulo}
               </h3>
               <button
                 type="button"
@@ -6035,16 +5936,17 @@ export default function App() {
                 ✕
               </button>
             </div>
+
             {participantesCarreraModal.length === 0 ? (
-              <p className="text-xs text-neutral-400 font-wrc text-center py-4">
-                NADIE CONFIRMÓ PARTICIPACIÓN TODAVÍA.
+              <p className="text-xs font-wrc text-neutral-400 py-4 text-center">
+                AÚN NO HAY PILOTOS ANOTADOS.
               </p>
             ) : (
-              <div className="space-y-2 max-h-64 overflow-y-auto scroll-sutil-panel">
+              <div className="space-y-2 max-h-72 overflow-y-auto scroll-sutil-panel">
                 {participantesCarreraModal.map((p, idx) => (
                   <div
                     key={p.id || idx}
-                    className="bg-neutral-900/80 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between"
+                    className="bg-neutral-900/80 border border-white/10 rounded-lg px-3 py-2 flex items-center justify-between gap-2"
                   >
                     <span className="font-wrc text-xs text-white">{p.piloto_nombre}</span>
                     {renderBanderaRally(p.pais_origen || 'ARGENTINA')}
@@ -6057,17 +5959,11 @@ export default function App() {
       )}
 
       {diaSeleccionadoModal && (
-        <div
-          onClick={() => setDiaSeleccionadoModal(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl p-5 space-y-3 shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-wrc text-base text-[#38bdf8]">
-                {diaSeleccionadoModal.titulo} • {diaSeleccionadoModal.fecha}
+                {diaSeleccionadoModal.titulo} ({diaSeleccionadoModal.fecha})
               </h3>
               <button
                 type="button"
@@ -6077,40 +5973,52 @@ export default function App() {
                 ✕
               </button>
             </div>
+
             {diaSeleccionadoModal.descripcion && (
-              <p className="text-xs text-neutral-300">{diaSeleccionadoModal.descripcion}</p>
+              <p className="text-xs text-neutral-300 normal-case">
+                {diaSeleccionadoModal.descripcion}
+              </p>
             )}
 
-            <div className="space-y-1.5 pt-1">
-              <p className="font-wrc text-[10px] text-neutral-400">
+            <div className="space-y-1.5">
+              <p className="font-wrc text-[10px] text-[#38bdf8]">
                 PILOTOS CONFIRMADOS ({asistentesEvento.length})
               </p>
               {asistentesEvento.length === 0 ? (
-                <p className="text-xs text-neutral-500">Sin confirmaciones aún.</p>
+                <p className="text-xs text-neutral-400 font-wrc">NADIE CONFIRMÓ TODAVÍA.</p>
               ) : (
-                asistentesEvento.map((as) => (
-                  <div
-                    key={as.id}
-                    className="bg-neutral-900/70 border border-white/10 rounded-lg px-3 py-1.5 font-wrc text-xs text-white"
-                  >
-                    {as.piloto_nombre}
-                  </div>
-                ))
+                <div className="space-y-1 max-h-40 overflow-y-auto scroll-sutil-panel">
+                  {asistentesEvento.map((a, idx) => (
+                    <div
+                      key={a.id || idx}
+                      className="bg-neutral-900 border border-white/10 rounded px-2.5 py-1.5 font-wrc text-xs text-white"
+                    >
+                      {a.piloto_nombre}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDiaSeleccionadoModal(null)}
+                className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-3.5 py-1.5 rounded-lg cursor-pointer"
+              >
+                CERRAR
+              </button>
               <button
                 type="button"
                 disabled={enviandoParticipacionCalendario}
                 onClick={handleToggleParticipoCalendario}
-                className={`font-wrc text-xs font-black px-4 py-2 rounded-lg transition cursor-pointer ${
+                className={`font-wrc text-xs font-black px-4 py-1.5 rounded-lg cursor-pointer ${
                   usuarioYaParticipaEnDia
                     ? 'bg-emerald-500 text-slate-950'
                     : 'bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950'
                 }`}
               >
-                {usuarioYaParticipaEnDia ? '✓ PARTICIPO' : 'CONFIRMAR PARTICIPACIÓN'}
+                {usuarioYaParticipaEnDia ? '✓ PARTICIPO' : 'PARTICIPO'}
               </button>
             </div>
           </div>
@@ -6118,14 +6026,8 @@ export default function App() {
       )}
 
       {miembroSeleccionadoAdmin && esAdminEfectivo && (
-        <div
-          onClick={() => setMiembroSeleccionadoAdmin(null)}
-          className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl p-5 space-y-3 shadow-2xl"
-          >
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-neutral-950 border border-[#38bdf8]/45 rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="font-wrc text-base text-[#38bdf8]">
                 EDITAR PILOTO • {miembroSeleccionadoAdmin.nombre_piloto}
@@ -6143,7 +6045,7 @@ export default function App() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input
                   type="text"
-                  placeholder="NOMBRE DE PILOTO"
+                  placeholder="NOMBRE DEL PILOTO"
                   value={formMiembroAdmin.nombre_piloto}
                   onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nombre_piloto: e.target.value })}
                   className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
@@ -6158,7 +6060,7 @@ export default function App() {
                 />
                 <input
                   type="text"
-                  placeholder="NACIONALIDAD"
+                  placeholder="PAÍS"
                   value={formMiembroAdmin.nacionalidad}
                   onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, nacionalidad: e.target.value })}
                   className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
@@ -6179,11 +6081,13 @@ export default function App() {
                 />
                 <select
                   value={formMiembroAdmin.es_oficial}
-                  onChange={(e) => setFormMiembroAdmin({ ...formMiembroAdmin, es_oficial: parseInt(e.target.value, 10) })}
+                  onChange={(e) =>
+                    setFormMiembroAdmin({ ...formMiembroAdmin, es_oficial: parseInt(e.target.value, 10) })
+                  }
                   className="bg-neutral-900 border border-white/15 rounded-lg px-3 py-2 text-xs text-white"
                 >
-                  <option value={0}>PILOTO INVITADO</option>
                   <option value={1}>PILOTO OFICIAL</option>
+                  <option value={0}>PILOTO INVITADO / COMUNIDAD</option>
                 </select>
               </div>
 
@@ -6214,18 +6118,14 @@ export default function App() {
         </div>
       )}
 
-      {mostrarPerfilModal && (
+      {mostrarPerfilModal && usuario && (
         <PerfilModal
           usuario={usuario}
           perfil={perfil}
           onClose={() => setMostrarPerfilModal(false)}
-          onPerfilActualizado={async () => {
+          onGuardado={async () => {
             await verificarAdminYPerfil(usuario);
             await cargarMiembros();
-          }}
-          onAbrirCambiarPassword={() => {
-            setMostrarPerfilModal(false);
-            setMostrarCambiarPasswordModal(true);
           }}
         />
       )}
@@ -6236,15 +6136,13 @@ export default function App() {
             setMostrarAuthModal(false);
             setPestanaPendiente(null);
           }}
-          onLoginExitoso={(userObj) => {
-            handleSesionConfirmada(userObj);
-            setMostrarAuthModal(false);
-          }}
+          onSuccess={handleSesionConfirmada}
         />
       )}
 
-      {mostrarCambiarPasswordModal && (
+      {mostrarCambiarPasswordModal && usuario && (
         <CambiarPasswordModal
+          usuario={usuario}
           onClose={() => setMostrarCambiarPasswordModal(false)}
         />
       )}
