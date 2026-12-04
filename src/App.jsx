@@ -5553,30 +5553,167 @@ export default function App() {
 
       </main>
 
-      <footer className="relative z-10 w-full mt-auto pt-4 pb-3 px-4 border-t border-white/10 bg-black/75 backdrop-blur-md">
-        <div className="max-w-[1360px] mx-auto flex flex-col gap-2.5">
-          <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 py-1">
-            {SPONSORS_FOOTER_SVG.map((sp) => (
-              <img
-                key={sp.src}
-                src={sp.src}
-                alt={sp.alt}
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-                className="h-6 sm:h-7 w-auto object-contain opacity-80 hover:opacity-100 transition"
-              />
-            ))}
+      <footer className="relative z-10 w-full mt-auto pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
+        <div className="max-w-[1360px] mx-auto flex flex-col gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Columna izquierda: Logo, Temporada, Descripción y Redes */}
+            <div className="lg:col-span-5 flex flex-col items-start gap-3">
+              <div className="flex items-center gap-3">
+                <img
+                  src="/logo-espindola.png"
+                  alt="Espíndola Competición"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                  className="h-9 w-auto object-contain"
+                />
+                <div className="leading-none">
+                  <span className="block font-wrc font-black text-base tracking-wider text-white">
+                    ESPÍNDOLA
+                  </span>
+                  <span className="block font-wrc text-[11px] tracking-[0.22em] text-neutral-300">
+                    COMPETICIÓN
+                  </span>
+                </div>
+              </div>
+
+              <span className="font-wrc text-[11px] font-black tracking-wider text-[#38bdf8] uppercase mt-1">
+                TEMPORADA OFICIAL 2027
+              </span>
+
+              <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed max-w-md normal-case">
+                {DEFAULT_FOOTER_TEXTO}
+              </p>
+
+              <div className="pt-1">
+                {renderIconosRedes()}
+              </div>
+            </div>
+
+            {/* Columna derecha: Enlaces y Secciones + Sponsors debajo */}
+            <div className="lg:col-span-7 flex flex-col gap-5">
+              <div>
+                <h4 className="font-wrc text-[11px] font-black tracking-wider text-[#38bdf8] uppercase mb-3">
+                  ENLACES Y SECCIONES
+                </h4>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2.5 text-xs text-neutral-200 normal-case">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('inicio');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Inicio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('historia');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Historia
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('eventos');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Eventos
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('livetiming');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    LiveTiming
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('resultados');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Resultados
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('calendario');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Calendario
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('campeonatos');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Puntos Campeonatos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('salon-fama');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Salón de la Fama
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPestanaActiva('miembros');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Miembros
+                  </button>
+                </div>
+              </div>
+
+              {/* Lista de Sponsors debajo de Enlaces y Secciones */}
+              <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-start gap-5 sm:gap-7">
+                {SPONSORS_FOOTER_SVG.map((sp) => (
+                  <img
+                    key={sp.src}
+                    src={sp.src}
+                    alt={sp.alt}
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
+                    className="h-5 sm:h-6 w-auto object-contain opacity-80 hover:opacity-100 transition"
+                  />
+                ))}
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t border-white/10 text-[10px] sm:text-[11px] font-wrc text-neutral-400">
-            <span className="text-center sm:text-left normal-case">
-              {DEFAULT_FOOTER_TEXTO}
-            </span>
-            <div className="flex items-center gap-4 shrink-0">
-              <span>© {new Date().getFullYear()} ESPÍNDOLA COMPETICIÓN</span>
-              {renderIconosRedes()}
-            </div>
+          {/* Barra inferior de Copyright */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-4 border-t border-white/10 text-[11px] text-neutral-400 normal-case">
+            <span>© 2026–2027 Espíndola Competición. Todos los derechos reservados.</span>
+            <span>Temporada Oficial 2027 • 10 Años de Espíndola Competición</span>
           </div>
         </div>
       </footer>
