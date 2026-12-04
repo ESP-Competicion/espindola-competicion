@@ -1642,62 +1642,531 @@ export default function App() {
     setEstadoGuardadoAdminResultado('RESULTADOS RESETEADOS');
   };
 
-  const handleDescargarPdfResultado = (ev, filas, categoriaActiva) => {
+  const handleDescargarPdfResultado = (ev, datosResultado, clasificacionGeneral = [], categorias = []) => {
     if (!ev) return;
-    const filasHtml = (filas || [])
-      .map(
-        (f, i) => `
-          <tr>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-weight:bold;">#${i + 1}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.piloto}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.categoria || 'GENERAL'}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">${f.auto || '-'}</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;">+${parseFloat(f.penalizacionSeg) || 0}s</td>
-            <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-weight:bold;">${formatearTiempoRally(f.tiempoTotalSeg)}</td>
-          </tr>
-        `
-      )
+
+    const logoUrl = `${window.location.origin}/logo.svg`;
+    const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
+    const subtituloEvento = nombreCamp
+      ? `${nombreCamp}${ev.numero_fecha ? ` • FECHA ${ev.numero_fecha}` : ''}`
+      : 'EVENTO OFICIAL ESPÍNDOLA COMPETICIÓN';
+
+    const escaparHtml = (valor) =>
+      String(valor ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const mejorGeneralSeg = clasificacionGeneral[0]?.tiempoTotalSeg ?? 0;
+
+    const renderTablaClasificacion = (lista, mostrarColumnaCat = true) => {
+      if (!lista || lista.length === 0) {
+        return `<div class="vacio">Sin pilotos clasificados en esta división.</div>`;
+      }
+      const mejorSeg = lista[0]?.tiempoTotalSeg ?? 0;
+
+      const rows = lista
+        .map((f, idx) => {
+          const pen = parseFloat(f.penalizacionSeg) || 0;
+          const difSeg = idx === 0 ? 0 : Math.max(0, (f.tiempoTotalSeg || 0) - mejorSeg);
+          const difTexto = idx === 0 ? 'LÍDER' : `+${formatearTiempoRally(difSeg)}`;
+          const badgePosClass =
+            idx === 0 ? 'pos-1' : idx === 1 ? 'pos-2' : idx === 2 ? 'pos-3' : 'pos-n';
+
+          return `
+            <tr class="${idx % 2 === 1 ? 'fila-alt' : ''}">
+              <td><span class="pos-badge ${badgePosClass}">#${idx + 1}</span></td>
+              <td class="piloto-cell">${escaparHtml(f.piloto)}</td>
+              ${mostrarColumnaCat ? `<td><span class="cat-pill">${escaparHtml(f.categoria || 'GENERAL')}</span></td>` : ''}
+              <td class="auto-cell">${escaparHtml(f.auto || '-')}</td>
+              <td class="mono ${pen > 0 ? 'pen-activa' : 'pen-cero'}">${pen > 0 ? `+${pen}s` : '0s'}</td>
+              <td class="mono dif-cell">${difTexto}</td>
+              <td class="mono total-cell">${formatearTiempoRally(f.tiempoTotalSeg)}</td>
+            </tr>
+          `;
+        })
+        .join('');
+
+      return `
+        <table>
+          <thead>
+            <tr>
+              <th style="width:54px;">POS</th>
+              <th>PILOTO</th>
+              ${mostrarColumnaCat ? '<th style="width:92px;">CAT.</th>' : ''}
+              <th>AUTO / VEHÍCULO</th>
+              <th style="width:68px;text-align:right;">PEN.</th>
+              <th style="width:96px;text-align:right;">DIF.</th>
+              <th style="width:108px;text-align:right;">TIEMPO TOTAL</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    };
+
+    const top3General = clasificacionGeneral.slice(0, 3);
+    const podioHtml =
+      top3General.length > 0
+        ? `
+        <div class="podio-grid">
+          ${[
+            { idx: 1, label: '🥈 2º PUESTO', cls: 'podio-2' },
+            { idx: 0, label: '🥇 1º PUESTO • GANADOR', cls: 'podio-1' },
+            { idx: 2, label: '🥉 3º PUESTO', cls: 'podio-3' }
+          ]
+            .map(({ idx, label, cls }) => {
+              const p = top3General[idx];
+              if (!p) {
+                return `<div class="podio-card podio-vacio"><div class="podio-rank">${label}</div><div class="podio-name">SIN PILOTO</div></div>`;
+              }
+              const dif = idx === 0 ? 'TIEMPO DE REFERENCIA' : `+${formatearTiempoRally(Math.max(0, p.tiempoTotalSeg - mejorGeneralSeg))}`;
+              return `
+                <div class="podio-card ${cls}">
+                  <div class="podio-rank">${label}</div>
+                  <div class="podio-name">${escaparHtml(p.piloto)}</div>
+                  <div class="podio-meta">${escaparHtml(p.categoria || 'GENERAL')} • ${escaparHtml(p.auto || '-')}</div>
+                  <div class="podio-time">${formatearTiempoRally(p.tiempoTotalSeg)}</div>
+                  <div class="podio-dif">${dif}</div>
+                </div>
+              `;
+            })
+            .join('')}
+        </div>
+      `
+        : '';
+
+    const categoriasUnicas = (categorias || []).filter((c) => c && c !== 'GENERAL');
+    const seccionesCategoriasHtml = categoriasUnicas
+      .map((cat) => {
+        const pilotosCat = clasificacionGeneral.filter(
+          (p) => String(p.categoria || 'GENERAL').toUpperCase() === cat
+        );
+        return `
+          <div class="bloque">
+            <div class="bloque-header">
+              <div class="bloque-titulo">
+                <span class="accent-bar"></span>
+                CLASIFICACIÓN CATEGORÍA • ${escaparHtml(cat)}
+              </div>
+              <span class="bloque-count">${pilotosCat.length} PILOTOS</span>
+            </div>
+            ${renderTablaClasificacion(pilotosCat, false)}
+          </div>
+        `;
+      })
       .join('');
 
-    const ventana = window.open('', '_blank', 'width=860,height=680');
+    const listaSanciones = Array.isArray(datosResultado?.sanciones) ? datosResultado.sanciones : [];
+    const sancionesHtml =
+      listaSanciones.length === 0
+        ? `<div class="vacio-ok">✓ No se registraron sanciones ni penalizaciones oficiales en este evento.</div>`
+        : `
+        <table>
+          <thead>
+            <tr>
+              <th>PILOTO SANCIONADO</th>
+              <th style="width:120px;">TRAMO</th>
+              <th>MOTIVO DE LA SANCIÓN</th>
+              <th style="width:95px;text-align:right;">PENALIZACIÓN</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${listaSanciones
+              .map(
+                (s, i) => `
+                <tr class="${i % 2 === 1 ? 'fila-alt' : ''}">
+                  <td class="piloto-cell">${escaparHtml(s.piloto)}</td>
+                  <td><span class="tramo-pill">${escaparHtml(s.tramo || 'GENERAL')}</span></td>
+                  <td class="auto-cell">${escaparHtml(s.motivo || 'PENALIZACIÓN DE TIEMPO')}</td>
+                  <td class="mono pen-activa">+${parseFloat(s.segundos) || 0}s</td>
+                </tr>
+              `
+              )
+              .join('')}
+          </tbody>
+        </table>
+      `;
+
+    const ventana = window.open('', '_blank', 'width=1024,height=820');
     if (!ventana) {
       alert('Permití las ventanas emergentes para descargar/imprimir el PDF.');
       return;
     }
+
     ventana.document.write(`
-      <html>
+      <!DOCTYPE html>
+      <html lang="es">
         <head>
-          <title>${ev.titulo} - Resultados (${categoriaActiva})</title>
+          <meta charset="UTF-8" />
+          <title>${escaparHtml(ev.titulo)} - Resultados Oficiales</title>
+          <link rel="preconnect" href="https://fonts.googleapis.com" />
+          <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+          <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
           <style>
-            body { font-family: Arial, sans-serif; padding: 24px; color: #111; }
-            h1 { margin: 0 0 6px; font-size: 22px; }
-            p { margin: 0 0 16px; color: #555; font-size: 13px; }
-            table { width: 100%; border-collapse: collapse; font-size: 13px; }
-            th { text-align: left; padding: 8px; background: #111; color: #fff; }
+            @page {
+              size: A4 portrait;
+              margin: 10mm;
+            }
+            * {
+              box-sizing: border-box;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            body {
+              margin: 0;
+              padding: 22px;
+              background: #050811;
+              color: #f8fafc;
+              font-family: 'Inter', Arial, sans-serif;
+            }
+            .sheet {
+              max-width: 960px;
+              margin: 0 auto;
+              background: linear-gradient(180deg, #0b1220 0%, #070b14 100%);
+              border: 1px solid rgba(56, 189, 248, 0.35);
+              border-radius: 16px;
+              padding: 22px 24px;
+              box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+            }
+            .header {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 16px;
+              padding-bottom: 16px;
+              border-bottom: 2px solid rgba(56, 189, 248, 0.3);
+              margin-bottom: 18px;
+            }
+            .header-left {
+              display: flex;
+              align-items: center;
+              gap: 16px;
+            }
+            .logo {
+              height: 54px;
+              width: auto;
+              object-fit: contain;
+            }
+            .kicker {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-weight: 800;
+              font-size: 12px;
+              letter-spacing: 0.16em;
+              color: #38bdf8;
+              text-transform: uppercase;
+            }
+            h1 {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-weight: 900;
+              font-size: 30px;
+              line-height: 1.05;
+              margin: 2px 0 4px;
+              color: #ffffff;
+              text-transform: uppercase;
+              letter-spacing: 0.02em;
+            }
+            .sub {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-weight: 700;
+              font-size: 13px;
+              color: #94a3b8;
+              letter-spacing: 0.06em;
+              text-transform: uppercase;
+            }
+            .meta-box {
+              background: rgba(56, 189, 248, 0.1);
+              border: 1px solid rgba(56, 189, 248, 0.4);
+              border-radius: 12px;
+              padding: 10px 14px;
+              text-align: right;
+              min-width: 170px;
+            }
+            .meta-label {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 11px;
+              font-weight: 800;
+              letter-spacing: 0.12em;
+              color: #94a3b8;
+            }
+            .meta-val {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 17px;
+              font-weight: 900;
+              color: #38bdf8;
+              margin-top: 2px;
+            }
+            .podio-grid {
+              display: grid;
+              grid-template-columns: repeat(3, 1fr);
+              gap: 12px;
+              margin-bottom: 18px;
+              align-items: stretch;
+            }
+            .podio-card {
+              background: rgba(15, 23, 42, 0.85);
+              border: 1px solid rgba(255, 255, 255, 0.14);
+              border-radius: 12px;
+              padding: 12px;
+              text-align: center;
+            }
+            .podio-1 {
+              background: linear-gradient(180deg, rgba(56, 189, 248, 0.22) 0%, rgba(10, 16, 28, 0.95) 100%);
+              border: 1.5px solid #38bdf8;
+            }
+            .podio-2 {
+              border-color: rgba(226, 232, 240, 0.45);
+            }
+            .podio-3 {
+              border-color: rgba(245, 158, 11, 0.45);
+            }
+            .podio-rank {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 12px;
+              font-weight: 900;
+              letter-spacing: 0.1em;
+              color: #38bdf8;
+              margin-bottom: 4px;
+            }
+            .podio-2 .podio-rank { color: #e2e8f0; }
+            .podio-3 .podio-rank { color: #fbbf24; }
+            .podio-name {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 20px;
+              font-weight: 900;
+              color: #ffffff;
+              text-transform: uppercase;
+            }
+            .podio-meta {
+              font-size: 10px;
+              font-weight: 600;
+              color: #94a3b8;
+              margin: 2px 0 6px;
+              text-transform: uppercase;
+            }
+            .podio-time {
+              font-family: monospace;
+              font-size: 14px;
+              font-weight: 800;
+              color: #7dd3fc;
+            }
+            .podio-dif {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 11px;
+              font-weight: 700;
+              color: #cbd5e1;
+              margin-top: 2px;
+            }
+            .bloque {
+              margin-top: 16px;
+              border: 1px solid rgba(255, 255, 255, 0.12);
+              border-radius: 12px;
+              overflow: hidden;
+              background: rgba(6, 10, 18, 0.85);
+              break-inside: avoid;
+            }
+            .bloque-sanciones {
+              border-color: rgba(248, 113, 113, 0.38);
+            }
+            .bloque-header {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              padding: 9px 14px;
+              background: linear-gradient(90deg, rgba(56, 189, 248, 0.16) 0%, rgba(15, 23, 42, 0.9) 100%);
+              border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            }
+            .bloque-sanciones .bloque-header {
+              background: linear-gradient(90deg, rgba(239, 68, 68, 0.22) 0%, rgba(15, 23, 42, 0.9) 100%);
+            }
+            .bloque-titulo {
+              display: flex;
+              align-items: center;
+              gap: 8px;
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 16px;
+              font-weight: 900;
+              letter-spacing: 0.06em;
+              color: #ffffff;
+              text-transform: uppercase;
+            }
+            .accent-bar {
+              display: inline-block;
+              width: 4px;
+              height: 16px;
+              border-radius: 2px;
+              background: #38bdf8;
+            }
+            .accent-red {
+              background: #f87171;
+            }
+            .bloque-count {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 12px;
+              font-weight: 800;
+              color: #7dd3fc;
+              letter-spacing: 0.08em;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: 12px;
+            }
+            th {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 12px;
+              font-weight: 800;
+              letter-spacing: 0.08em;
+              text-align: left;
+              padding: 8px 12px;
+              background: #0f172a;
+              color: #38bdf8;
+              border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+            }
+            td {
+              padding: 8px 12px;
+              border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+              color: #e2e8f0;
+            }
+            .fila-alt {
+              background: rgba(255, 255, 255, 0.025);
+            }
+            .pos-badge {
+              display: inline-block;
+              padding: 2px 8px;
+              border-radius: 6px;
+              font-family: 'Barlow Condensed', sans-serif;
+              font-weight: 900;
+              font-size: 13px;
+            }
+            .pos-1 { background: #38bdf8; color: #051324; }
+            .pos-2 { background: #e2e8f0; color: #0f172a; }
+            .pos-3 { background: #d97706; color: #ffffff; }
+            .pos-n { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+            .piloto-cell {
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 15px;
+              font-weight: 800;
+              color: #ffffff;
+              letter-spacing: 0.03em;
+              text-transform: uppercase;
+            }
+            .cat-pill, .tramo-pill {
+              display: inline-block;
+              padding: 2px 8px;
+              border-radius: 999px;
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 11px;
+              font-weight: 800;
+              background: rgba(56, 189, 248, 0.14);
+              border: 1px solid rgba(56, 189, 248, 0.35);
+              color: #7dd3fc;
+              text-transform: uppercase;
+            }
+            .auto-cell {
+              font-size: 11px;
+              color: #cbd5e1;
+              text-transform: uppercase;
+            }
+            .mono {
+              font-family: monospace;
+              text-align: right;
+              font-size: 12px;
+            }
+            .pen-cero { color: #64748b; }
+            .pen-activa { color: #f87171; font-weight: 800; }
+            .dif-cell { color: #94a3b8; }
+            .total-cell { color: #38bdf8; font-weight: 800; font-size: 13px; }
+            .vacio, .vacio-ok {
+              padding: 14px;
+              text-align: center;
+              font-size: 12px;
+              color: #94a3b8;
+            }
+            .vacio-ok {
+              color: #6ee7b7;
+            }
+            .footer {
+              margin-top: 18px;
+              padding-top: 12px;
+              border-top: 1px solid rgba(255, 255, 255, 0.1);
+              display: flex;
+              justify-content: space-between;
+              font-family: 'Barlow Condensed', sans-serif;
+              font-size: 11px;
+              font-weight: 700;
+              letter-spacing: 0.1em;
+              color: #64748b;
+              text-transform: uppercase;
+            }
+            @media print {
+              body { padding: 0; background: #050811; }
+              .sheet { border-radius: 0; box-shadow: none; max-width: 100%; }
+            }
           </style>
         </head>
         <body>
-          <h1>${ev.titulo} — ${categoriaActiva}</h1>
-          <p>Fecha: ${ev.fecha || '-'} • Modo: ${modoFuenteResultado}</p>
-          <table>
-            <thead>
-              <tr>
-                <th>POS</th>
-                <th>PILOTO</th>
-                <th>CAT.</th>
-                <th>AUTO</th>
-                <th>PEN.</th>
-                <th>TOTAL</th>
-              </tr>
-            </thead>
-            <tbody>${filasHtml}</tbody>
-          </table>
+          <div class="sheet">
+            <div class="header">
+              <div class="header-left">
+                <img src="${logoUrl}" alt="Espíndola Competición" class="logo" onerror="this.style.display='none'" />
+                <div>
+                  <div class="kicker">${escaparHtml(subtituloEvento)}</div>
+                  <h1>${escaparHtml(ev.titulo)}</h1>
+                  <div class="sub">PLANILLA OFICIAL DE RESULTADOS • FECHA: ${escaparHtml(ev.fecha || '-')} • MODO: ${escaparHtml(modoFuenteResultado)}</div>
+                </div>
+              </div>
+              <div class="meta-box">
+                <div class="meta-label">CLASIFICADOS</div>
+                <div class="meta-val">${clasificacionGeneral.length} PILOTOS</div>
+                <div class="meta-label" style="margin-top:4px;">SANCIONES: ${listaSanciones.length}</div>
+              </div>
+            </div>
+
+            ${podioHtml}
+
+            <div class="bloque">
+              <div class="bloque-header">
+                <div class="bloque-titulo">
+                  <span class="accent-bar"></span>
+                  CLASIFICACIÓN GENERAL OFICIAL
+                </div>
+                <span class="bloque-count">${clasificacionGeneral.length} PILOTOS</span>
+              </div>
+              ${renderTablaClasificacion(clasificacionGeneral, true)}
+            </div>
+
+            ${seccionesCategoriasHtml}
+
+            <div class="bloque bloque-sanciones">
+              <div class="bloque-header">
+                <div class="bloque-titulo">
+                  <span class="accent-bar accent-red"></span>
+                  SANCIONES Y PENALIZACIONES APLICADAS
+                </div>
+                <span class="bloque-count" style="color:#fca5a5;">${listaSanciones.length} REGISTROS</span>
+              </div>
+              ${sancionesHtml}
+            </div>
+
+            <div class="footer">
+              <span>ESPÍNDOLA COMPETICIÓN • DOCUMENTO OFICIAL DE CARRERA</span>
+              <span>GENERADO EL ${new Date().toLocaleDateString('es-AR')}</span>
+            </div>
+          </div>
+          <script>
+            window.onload = function () {
+              setTimeout(function () {
+                window.focus();
+                window.print();
+              }, 350);
+            };
+          </script>
         </body>
       </html>
     `);
     ventana.document.close();
-    ventana.focus();
-    ventana.print();
   };
 
   const handleEnviarPuntosCampeonato = async (ev, datosResultado) => {
