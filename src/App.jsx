@@ -4462,7 +4462,55 @@ export default function App() {
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                {hallFama.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      disabled={Boolean(descargandoFamaFormato)}
+                      onClick={() => setMenuDescargasFamaAbierto((prev) => !prev)}
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer shadow-md flex items-center gap-2"
+                    >
+                      <span>
+                        {descargandoFamaFormato
+                          ? `GENERANDO ${descargandoFamaFormato}...`
+                          : 'DESCARGAS'}
+                      </span>
+                      <span className="text-[10px]">
+                        {menuDescargasFamaAbierto ? '▲' : '▼'}
+                      </span>
+                    </button>
+
+                    {menuDescargasFamaAbierto && !descargandoFamaFormato && (
+                      <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-neutral-950/95 backdrop-blur-xl border border-[#38bdf8]/45 shadow-2xl overflow-hidden z-40">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuDescargasFamaAbierto(false);
+                            handleDescargarSalonFamaPng('16:9');
+                          }}
+                          className="w-full px-3.5 py-2.5 text-left font-wrc text-xs text-white hover:bg-white/10 transition cursor-pointer flex items-center justify-between"
+                        >
+                          <span>16:9 PNG</span>
+                          <span className="text-[10px] text-[#38bdf8]">🖼️</span>
+                        </button>
+                        <div className="h-px bg-white/10" />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMenuDescargasFamaAbierto(false);
+                            handleDescargarSalonFamaPng('9:16');
+                          }}
+                          className="w-full px-3.5 py-2.5 text-left font-wrc text-xs text-white hover:bg-white/10 transition cursor-pointer flex items-center justify-between"
+                        >
+                          <span>9:16 PNG</span>
+                          <span className="text-[10px] text-[#38bdf8]">📱</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 <div className="bg-[#071320]/90 border border-[#38bdf8]/45 rounded-xl px-3.5 py-1.5 text-center shadow-lg">
                   <span className="block font-wrc text-[9px] text-neutral-300 tracking-wider">
                     CAMPEONATOS EN TOTAL
@@ -4471,27 +4519,6 @@ export default function App() {
                     {totalCampeonatosEquipo} TÍTULOS 🏆
                   </span>
                 </div>
-
-                {hallFama.length > 0 && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={Boolean(descargandoFamaFormato)}
-                      onClick={() => handleDescargarSalonFamaPng('16:9')}
-                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black px-3 py-2 rounded-xl transition cursor-pointer shadow-md"
-                    >
-                      {descargandoFamaFormato === '16:9' ? 'GENERANDO...' : '16:9 PNG 🖼️'}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={Boolean(descargandoFamaFormato)}
-                      onClick={() => handleDescargarSalonFamaPng('9:16')}
-                      className="bg-neutral-900/90 hover:bg-[#38bdf8] text-[#38bdf8] hover:text-slate-950 border border-[#38bdf8]/50 font-wrc text-[11px] font-black px-3 py-2 rounded-xl transition cursor-pointer shadow-md"
-                    >
-                      {descargandoFamaFormato === '9:16' ? 'GENERANDO...' : '9:16 PNG 📱'}
-                    </button>
-                  </>
-                )}
               </div>
             </div>
 
@@ -4663,92 +4690,80 @@ export default function App() {
             )}
 
             {restoPilotos.length > 0 && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-                {[
-                  { titulo: 'RANKING COMPLETO • PARTE 1', lista: restoPilotosParte1, offset: 4 },
-                  { titulo: 'RANKING COMPLETO • PARTE 2', lista: restoPilotosParte2, offset: 4 + restoPilotosParte1.length }
-                ]
-                  .filter((col) => col.lista.length > 0)
-                  .map((col) => (
-                    <div
-                      key={col.titulo}
-                      className="rounded-xl border border-white/15 bg-[#070b12]/85 backdrop-blur-md overflow-hidden shadow-xl"
-                    >
-                      <div className="px-4 py-2 bg-white/[0.03] border-b border-white/10 flex items-center justify-between">
-                        <span className="font-wrc text-[11px] text-[#38bdf8] tracking-wider">
-                          {col.titulo}
-                        </span>
-                        <span className="font-wrc text-[10px] text-neutral-400">
-                          {hallFama.length} PILOTOS
-                        </span>
-                      </div>
+              <div className="rounded-xl border border-white/15 bg-[#070b12]/85 backdrop-blur-md overflow-hidden shadow-xl">
+                <div className="px-4 py-2 bg-white/[0.03] border-b border-white/10 flex items-center justify-between">
+                  <span className="font-wrc text-[11px] text-[#38bdf8] tracking-wider">
+                    RANKING COMPLETO
+                  </span>
+                  <span className="font-wrc text-[10px] text-neutral-400">
+                    {restoPilotos.length} PILOTOS
+                  </span>
+                </div>
 
-                      <div className="divide-y divide-white/[0.07]">
-                        {col.lista.map((pil, idx) => {
-                          const ubicacion = obtenerUbicacionFama(pil);
-                          const isoPais = resolverCodigoIsoPais(ubicacion.pais);
-                          const puestoNumero = col.offset + idx;
+                <div className="flex flex-col divide-y divide-white/[0.07]">
+                  {restoPilotos.map((pil, idx) => {
+                    const ubicacion = obtenerUbicacionFama(pil);
+                    const isoPais = resolverCodigoIsoPais(ubicacion.pais);
+                    const puestoNumero = 4 + idx;
 
-                          return (
-                            <div
-                              key={pil.id || puestoNumero}
-                              className="px-4 py-2 flex items-center justify-between gap-2.5 hover:bg-white/[0.03] transition"
-                            >
-                              <div className="flex items-center gap-2.5 min-w-0">
-                                <span className="font-wrc text-xs text-[#38bdf8] w-6 shrink-0">
-                                  #{puestoNumero}
-                                </span>
-                                <img
-                                  src={obtenerFotoFama(pil)}
-                                  alt={pil.nombre}
-                                  className="w-8 h-8 rounded-full object-cover border border-white/20 bg-neutral-950 shrink-0"
-                                />
-                                <div className="min-w-0 leading-tight">
-                                  <h4 className="font-wrc text-xs md:text-sm text-white truncate">
-                                    {pil.nombre}
-                                  </h4>
-                                  <div className="flex items-center gap-1 text-[9px] font-wrc text-neutral-400">
-                                    <span className="truncate">{ubicacion.texto}</span>
-                                    <img
-                                      src={`https://flagcdn.com/w40/${isoPais}.png`}
-                                      alt={ubicacion.pais}
-                                      className="w-3 h-2 object-cover rounded-[1px] border border-white/20 shrink-0"
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center gap-2 shrink-0">
-                                <div className="font-wrc text-[11px] text-[#38bdf8] flex items-center gap-1">
-                                  <span>{pil.campeonatos || 0} TÍTULOS</span>
-                                  <span>🏆</span>
-                                </div>
-
-                                {esAdminEfectivo && (
-                                  <div className="flex gap-1">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleEditarPilotoFama(pil)}
-                                      className="bg-neutral-800 hover:bg-neutral-700 text-sky-300 font-wrc text-[9px] px-2 py-0.5 rounded cursor-pointer"
-                                    >
-                                      EDITAR
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleEliminarPilotoFama(pil.id)}
-                                      className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
-                                    >
-                                      ✕
-                                    </button>
-                                  </div>
-                                )}
-                              </div>
+                    return (
+                      <div
+                        key={pil.id || puestoNumero}
+                        className="px-4 py-2.5 flex items-center justify-between gap-2.5 hover:bg-white/[0.03] transition"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="font-wrc text-xs text-[#38bdf8] w-7 shrink-0">
+                            #{puestoNumero}
+                          </span>
+                          <img
+                            src={obtenerFotoFama(pil)}
+                            alt={pil.nombre}
+                            className="w-8 h-8 rounded-full object-cover border border-white/20 bg-neutral-950 shrink-0"
+                          />
+                          <div className="min-w-0 leading-tight">
+                            <h4 className="font-wrc text-xs md:text-sm text-white truncate">
+                              {pil.nombre}
+                            </h4>
+                            <div className="flex items-center gap-1 text-[9px] font-wrc text-neutral-400">
+                              <span className="truncate">{ubicacion.texto}</span>
+                              <img
+                                src={`https://flagcdn.com/w40/${isoPais}.png`}
+                                alt={ubicacion.pais}
+                                className="w-3 h-2 object-cover rounded-[1px] border border-white/20 shrink-0"
+                              />
                             </div>
-                          );
-                        })}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <div className="font-wrc text-[11px] text-[#38bdf8] flex items-center gap-1">
+                            <span>{pil.campeonatos || 0} TÍTULOS</span>
+                            <span>🏆</span>
+                          </div>
+
+                          {esAdminEfectivo && (
+                            <div className="flex gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleEditarPilotoFama(pil)}
+                                className="bg-neutral-800 hover:bg-neutral-700 text-sky-300 font-wrc text-[9px] px-2 py-0.5 rounded cursor-pointer"
+                              >
+                                EDITAR
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleEliminarPilotoFama(pil.id)}
+                                className="bg-red-950/80 hover:bg-red-900 text-red-300 font-wrc text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
