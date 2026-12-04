@@ -536,6 +536,7 @@ export default function App() {
 
   const [noticias, setNoticias] = useState([]);
   const [slideActual, setSlideActual] = useState(0);
+  const [noticiaSeleccionadaPestana, setNoticiaSeleccionadaPestana] = useState(null);
   const [noticiaLecturaModal, setNoticiaLecturaModal] = useState(null);
   const [mostrarFormNoticia, setMostrarFormNoticia] = useState(false);
   const [editandoNoticiaId, setEditandoNoticiaId] = useState(null);
@@ -712,14 +713,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (pestanaActiva !== 'inicio' || slidesActivos.length <= 1 || noticiaLecturaModal || mostrarFormNoticia) {
+    if (pestanaActiva !== 'inicio' || slidesActivos.length <= 1 || mostrarFormNoticia) {
       return;
     }
     const timer = setInterval(() => {
       setSlideActual((prev) => (prev + 1) % slidesActivos.length);
     }, 12000);
     return () => clearInterval(timer);
-  }, [pestanaActiva, slidesActivos.length, noticiaLecturaModal, mostrarFormNoticia]);
+  }, [pestanaActiva, slidesActivos.length, mostrarFormNoticia]);
 
   useEffect(() => {
     if (slideActual >= slidesActivos.length) {
@@ -758,12 +759,28 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const abrirNoticiaEnPestana = (noticiaItem) => {
+    if (!noticiaItem) return;
+    setNoticiaSeleccionadaPestana(noticiaItem);
+    setNoticiaLecturaModal(null);
+    setMenuPrincipalAbierto(false);
+    setMenuUsuarioAbierto(false);
+    setMenuCampeonatoEventosAbierto(false);
+    setMenuDescargasFamaAbierto(false);
+    if (pestanaActiva !== 'resultados') {
+      setEventoResultadoAbierto(null);
+      setMenuCategoriasResultadoAbierto(false);
+    }
+    setPestanaActiva('noticias');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   useEffect(() => {
     if (PESTANAS_PROTEGIDAS.has(pestanaActiva) && !usuario) {
       return;
     }
 
-    if (pestanaActiva === 'inicio') {
+    if (pestanaActiva === 'inicio' || pestanaActiva === 'noticias') {
       cargarNoticias();
     } else if (pestanaActiva === 'eventos') {
       cargarEventos();
@@ -800,10 +817,15 @@ export default function App() {
   async function cargarNoticias() {
     const { data, error } = await api.from('noticias').select({
       order: 'orden.asc',
-      limit: 20
+      limit: 30
     });
     if (!error && Array.isArray(data)) {
       setNoticias(data);
+      setNoticiaSeleccionadaPestana((prev) => {
+        if (!data.length) return null;
+        if (!prev) return data.find((n) => Number(n.activa ?? 1) === 1) || data[0];
+        return data.find((n) => String(n.id) === String(prev.id)) || prev;
+      });
     }
   }
 
@@ -3104,6 +3126,12 @@ export default function App() {
           {menuPrincipalAbierto && (
             <div className="absolute right-0 mt-2 w-52 rounded-xl bg-black/85 backdrop-blur-xl border border-white/30 shadow-2xl py-3 px-4 flex flex-col items-center gap-2.5 z-50">
               <button
+                onClick={() => irAPestana('noticias')}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'noticias' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
+              >
+                NOTICIAS
+              </button>
+              <button
                 onClick={() => irAPestana('fama')}
                 className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'fama' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
               >
@@ -3297,7 +3325,7 @@ export default function App() {
                   <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setNoticiaLecturaModal(slideActualData)}
+                      onClick={() => abrirNoticiaEnPestana(slideActualData)}
                       className="bg-black/85 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/75 hover:border-[#38bdf8] font-wrc text-xs sm:text-sm px-5 py-2 rounded-lg transition tracking-widest cursor-pointer backdrop-blur-sm shadow-lg"
                     >
                       LEER NOTICIA
@@ -3364,6 +3392,197 @@ export default function App() {
             )}
           </div>
         )}
+
+        {pestanaActiva === 'noticias' && (() => {
+          const listaNoticiasVista = esAdminEfectivo ? noticias : slidesActivos;
+          const noticiaActiva =
+            (noticiaSeleccionadaPestana &&
+              listaNoticiasVista.find((n) => String(n.id) === String(noticiaSeleccionadaPestana.id))) ||
+            listaNoticiasVista[0] ||
+            null;
+
+          return (
+            <div className="space-y-6 w-full max-w-6xl mx-auto">
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                <div>
+                  <h2 className="font-wrc text-xl md:text-2xl text-[#38bdf8] tracking-wide">
+                    NOTICIAS Y NOVEDADES
+                  </h2>
+                  <p className="text-neutral-300 text-[11px] font-wrc">
+                    CRÓNICAS, COMUNICADOS Y ACTUALIDAD DE ESPÍNDOLA COMPETICIÓN
+                  </p>
+                </div>
+
+                {esAdminEfectivo && (
+                  <button
+                    type="button"
+                    onClick={abrirNuevaNoticia}
+                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-xl transition shadow-lg cursor-pointer"
+                  >
+                    + PUBLICAR NOTICIA
+                  </button>
+                )}
+              </div>
+
+              {noticiaActiva ? (
+                <article className="bg-neutral-900/75 backdrop-blur-md border border-[#38bdf8]/35 rounded-2xl overflow-hidden shadow-2xl">
+                  <div className="relative w-full h-64 sm:h-80 md:h-[430px] bg-black overflow-hidden border-b border-white/10">
+                    <img
+                      src={normalizarUrlImagen(noticiaActiva.imagen_url) || '/FondoTaller.png'}
+                      alt={noticiaActiva.titulo}
+                      className="w-full h-full object-cover object-top"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                    {noticiaActiva.fecha_texto && (
+                      <span className="absolute top-4 left-4 font-wrc text-[11px] tracking-[0.16em] text-[#38bdf8] bg-black/85 border border-[#38bdf8]/45 px-3 py-1 rounded-full">
+                        {noticiaActiva.fecha_texto}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="p-5 sm:p-8 space-y-4 normal-case">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-3">
+                      <h1 className="font-wrc text-2xl sm:text-3xl md:text-4xl text-white uppercase leading-tight">
+                        {noticiaActiva.titulo}
+                      </h1>
+
+                      {esAdminEfectivo && (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => abrirEditarNoticia(noticiaActiva)}
+                            className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-[#38bdf8]/40 font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer"
+                          >
+                            EDITAR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEliminarNoticia(noticiaActiva.id)}
+                            className="bg-red-950/85 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[11px] px-3 py-1.5 rounded-lg transition cursor-pointer"
+                          >
+                            BORRAR
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {noticiaActiva.resumen && noticiaActiva.contenido && noticiaActiva.resumen !== noticiaActiva.contenido && (
+                      <p className="text-sky-200/95 font-medium text-sm sm:text-base leading-relaxed">
+                        {noticiaActiva.resumen}
+                      </p>
+                    )}
+
+                    <div className="text-neutral-200 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+                      {noticiaActiva.contenido || noticiaActiva.resumen}
+                    </div>
+                  </div>
+                </article>
+              ) : (
+                <div className="bg-neutral-900/65 backdrop-blur-md border border-white/15 rounded-2xl p-8 text-center">
+                  <p className="font-wrc text-sm text-neutral-300">
+                    NO HAY NOTICIAS PUBLICADAS EN ESTE MOMENTO.
+                  </p>
+                </div>
+              )}
+
+              {listaNoticiasVista.length > 0 && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-wrc text-sm md:text-base text-[#38bdf8] tracking-wide">
+                      TODAS LAS NOTICIAS ({listaNoticiasVista.length})
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {listaNoticiasVista.map((item) => {
+                      const seleccionada = noticiaActiva && String(item.id) === String(noticiaActiva.id);
+                      const textoTarjeta = (item.resumen || item.contenido || '').trim();
+
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => {
+                            setNoticiaSeleccionadaPestana(item);
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }}
+                          className={`bg-neutral-900/65 backdrop-blur-md border rounded-xl overflow-hidden shadow-lg flex flex-col justify-between transition cursor-pointer ${
+                            seleccionada
+                              ? 'border-[#38bdf8] ring-1 ring-[#38bdf8]/50'
+                              : 'border-white/15 hover:border-[#38bdf8]/55'
+                          }`}
+                        >
+                          <div>
+                            <div className="relative h-40 bg-neutral-950 overflow-hidden">
+                              <img
+                                src={normalizarUrlImagen(item.imagen_url) || '/FondoTaller.png'}
+                                alt={item.titulo}
+                                className="w-full h-full object-cover object-top"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-transparent" />
+                              {item.fecha_texto && (
+                                <span className="absolute top-2 left-2 bg-black/85 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
+                                  {item.fecha_texto}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="p-3.5 space-y-1.5 normal-case">
+                              <h4 className="font-wrc text-base text-white uppercase line-clamp-2 leading-snug">
+                                {item.titulo}
+                              </h4>
+                              {textoTarjeta && (
+                                <p className="text-xs text-neutral-300 line-clamp-3 leading-relaxed">
+                                  {textoTarjeta}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="px-3.5 pb-3.5 pt-1 flex items-center justify-between gap-2">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setNoticiaSeleccionadaPestana(item);
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }}
+                              className={`flex-1 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer ${
+                                seleccionada
+                                  ? 'bg-[#38bdf8] text-slate-950'
+                                  : 'bg-neutral-800 hover:bg-[#38bdf8] text-white hover:text-slate-950 border border-white/15'
+                              }`}
+                            >
+                              {seleccionada ? 'LEYENDO AHORA' : 'LEER NOTICIA'}
+                            </button>
+
+                            {esAdminEfectivo && (
+                              <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  onClick={() => abrirEditarNoticia(item)}
+                                  className="bg-neutral-800 hover:bg-neutral-700 text-[#38bdf8] border border-white/15 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
+                                >
+                                  EDITAR
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleEliminarNoticia(item.id)}
+                                  className="bg-red-950/80 hover:bg-red-900 text-red-300 border border-red-500/40 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {pestanaActiva === 'resultados' && usuario && (
           <div className="space-y-4 w-full max-w-[1340px] mx-auto">
@@ -5669,6 +5888,16 @@ export default function App() {
                     className="text-left hover:text-[#38bdf8] transition cursor-pointer"
                   >
                     Salón de la Fama
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('noticias');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Noticias
                   </button>
                   <button
                     type="button"
