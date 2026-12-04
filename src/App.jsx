@@ -3217,7 +3217,7 @@ export default function App() {
       <main className="relative z-10 max-w-[1360px] mx-auto px-4 py-4 min-h-[105vh] flex-1 w-full flex flex-col justify-between">
 
         {pestanaActiva === 'inicio' && (
-          <div className="flex-1 flex flex-col justify-center min-h-[calc(100vh-84px)] space-y-3">
+          <div className="flex flex-col justify-center h-[calc(100vh-92px)] space-y-4">
             {esAdminEfectivo && (
               <div className="flex flex-wrap justify-end gap-2">
                 {noticias.length > 0 && (
