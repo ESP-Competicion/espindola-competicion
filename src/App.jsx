@@ -5706,31 +5706,43 @@ export default function App() {
       </footer>
 
       {noticiaLecturaModal && (
-        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-2xl w-full overflow-hidden shadow-2xl normal-case">
-            {noticiaLecturaModal.imagen_url && (
-              <div className="h-52 w-full bg-neutral-900 overflow-hidden">
-                <img
-                  src={noticiaLecturaModal.imagen_url}
-                  alt={noticiaLecturaModal.titulo}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            )}
-            <div className="p-5 space-y-3 max-h-[70vh] overflow-y-auto scroll-sutil-panel">
-              {noticiaLecturaModal.fecha_texto && (
-                <span className="font-wrc text-[11px] text-[#38bdf8]">{noticiaLecturaModal.fecha_texto}</span>
+        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
+          <div className="bg-neutral-950 border border-[#38bdf8]/40 rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl normal-case">
+            <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-hidden">
+              {noticiaLecturaModal.imagen_url && (
+                <div className="md:col-span-5 h-48 sm:h-56 md:h-auto bg-neutral-900 overflow-hidden border-b md:border-b-0 md:border-r border-white/10 shrink-0">
+                  <img
+                    src={noticiaLecturaModal.imagen_url}
+                    alt={noticiaLecturaModal.titulo}
+                    className="w-full h-full object-cover object-top"
+                  />
+                </div>
               )}
-              <h3 className="font-wrc text-2xl text-white uppercase">{noticiaLecturaModal.titulo}</h3>
-              <p className="text-sm text-neutral-200 leading-relaxed whitespace-pre-line">
-                {noticiaLecturaModal.contenido || noticiaLecturaModal.resumen}
-              </p>
+
+              <div
+                className={`${
+                  noticiaLecturaModal.imagen_url ? 'md:col-span-7' : 'md:col-span-12'
+                } p-5 sm:p-6 space-y-3 overflow-y-auto scroll-sutil-panel flex-1`}
+              >
+                {noticiaLecturaModal.fecha_texto && (
+                  <span className="font-wrc text-[11px] text-[#38bdf8] block">
+                    {noticiaLecturaModal.fecha_texto}
+                  </span>
+                )}
+                <h3 className="font-wrc text-xl sm:text-2xl text-white uppercase leading-snug">
+                  {noticiaLecturaModal.titulo}
+                </h3>
+                <p className="text-xs sm:text-sm text-neutral-200 leading-relaxed whitespace-pre-line">
+                  {noticiaLecturaModal.contenido || noticiaLecturaModal.resumen}
+                </p>
+              </div>
             </div>
-            <div className="px-5 py-3 bg-neutral-900/70 border-t border-white/10 flex justify-end">
+
+            <div className="px-5 py-3 bg-neutral-900/90 border-t border-white/10 flex justify-end shrink-0">
               <button
                 type="button"
                 onClick={() => setNoticiaLecturaModal(null)}
-                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-1.5 rounded-lg cursor-pointer"
+                className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg cursor-pointer transition"
               >
                 CERRAR
               </button>
