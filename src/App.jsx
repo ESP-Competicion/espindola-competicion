@@ -3214,7 +3214,7 @@ export default function App() {
 
       </header>
 
-      <main className="relative z-10 max-w-[1360px] mx-auto px-4 pt-3 pb-0 min-h-[calc(100vh-72px)] flex-1 w-full flex flex-col justify-between">
+      <main className="relative z-10 max-w-[1360px] mx-auto px-4 py-4 min-h-[105vh] flex-1 w-full flex flex-col justify-between">
 
         {pestanaActiva === 'inicio' && (
           <div className="flex-1 flex flex-col justify-center min-h-[calc(100vh-84px)] space-y-3">
@@ -5553,7 +5553,7 @@ export default function App() {
 
       </main>
 
-      <footer className="relative z-10 w-full mt-auto pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
+      <footer className="relative z-10 w-full mt-[25vh] pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
         <div className="max-w-[1360px] mx-auto flex flex-col gap-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Columna izquierda: Logo del equipo, Temporada, Descripción y Redes */}
