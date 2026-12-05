@@ -6519,7 +6519,7 @@ export default function App() {
             setMostrarAuthModal(false);
             setPestanaPendiente(null);
           }}
-          onAuthSuccess={handleSesionConfirmada}
+          onLoginExitoso={handleSesionConfirmada}
         />
       )}
 

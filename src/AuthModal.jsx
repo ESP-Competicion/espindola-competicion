@@ -51,7 +51,7 @@ async function postAuthEndpoint(ruta, payload) {
   return json;
 }
 
-export default function AuthModal({ onClose, onLoginExitoso }) {
+export default function AuthModal({ onClose, onLoginExitoso, onAuthSuccess }) {
   // 'login' | 'registro' | 'recuperar'
   const [modo, setModo] = useState('login');
   const [pasoRecuperacion, setPasoRecuperacion] = useState('solicitar'); // 'solicitar' | 'confirmar'
@@ -127,8 +127,10 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
           return;
         }
 
-        if (onLoginExitoso) {
-          onLoginExitoso({
+        const notificarLogin = onLoginExitoso || onAuthSuccess;
+        if (notificarLogin) {
+          notificarLogin({
+            ...data.user,
             id: data.user.id,
             email: data.user.email || emailNormalizado,
             isAdmin: Boolean(data.isAdmin)
@@ -210,8 +212,10 @@ export default function AuthModal({ onClose, onLoginExitoso }) {
         const loginResp = await api.login(emailNormalizado, password);
         const cuenta = loginResp?.data?.user || creado || { id: idNuevo, email: emailNormalizado };
 
-        if (onLoginExitoso) {
-          onLoginExitoso({
+        const notificarRegistro = onLoginExitoso || onAuthSuccess;
+        if (notificarRegistro) {
+          notificarRegistro({
+            ...(typeof cuenta === 'object' && cuenta !== null ? cuenta : {}),
             id: cuenta.id,
             email: emailNormalizado,
             isAdmin: Boolean(loginResp?.data?.isAdmin)
