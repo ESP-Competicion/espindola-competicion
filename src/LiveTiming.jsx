@@ -5,8 +5,7 @@ const TOKEN = import.meta.env.VITE_ASSETTO_API_TOKEN || "ahsm_0a5fdc7e3c9fa77fdb
 
 // Agregá acá los nombres o IDs de tramos que usan Rally Start Clock
 const TRAMOS_START_CLOCK = new Set([
-  // "nombre_del_tramo_1",
-  // "pe1_start_clock",
+  "erally shakedown cutralco",
 ]);
 
 const normalizarTexto = (valor = "") =>
@@ -35,7 +34,6 @@ const parsearTiempoAMs = (valor) => {
 
   const num = Number(str);
   if (!Number.isFinite(num) || num <= 0) return 0;
-  // Si viene en segundos decimales (ej: 142.350) en vez de milisegundos
   if (num < 1000 && str.includes(".")) return Math.round(num * 1000);
   return num;
 };
