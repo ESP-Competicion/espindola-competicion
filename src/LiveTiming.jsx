@@ -3,6 +3,10 @@ import { useState, useEffect, Component } from 'react';
 const API_BASE = "https://br.assettohosting.com:10314/api/v1";
 const TOKEN = import.meta.env.VITE_ASSETTO_API_TOKEN || "ahsm_0a5fdc7e3c9fa77fdba10849c6f9855212f3c4c4d403577";
 
+// Opcional: si tenés una URL/endpoint JSON que devuelva los tiempos reales del tramo (ej. ~1:55)
+// podés ponerla acá o en VITE_START_CLOCK_TIMING_URL. Si está vacía, funciona igual que siempre.
+const TIMING_STAGE_URL = import.meta.env.VITE_START_CLOCK_TIMING_URL || "";
+
 // Agregá acá los nombres o IDs de tramos que usan Rally Start Clock
 const TRAMOS_START_CLOCK = new Set([
   "erally shakedown cutralco",
@@ -82,6 +86,7 @@ const obtenerTiempoRealStartClock = (j, tipo = "best") => {
     j.stageBestMs,
     j.clockBestMs,
     j.startClockBestTime,
+    j.externalBestMs,
   ];
   const camposLast = [
     j.startClockLastMs,
@@ -91,6 +96,7 @@ const obtenerTiempoRealStartClock = (j, tipo = "best") => {
     j.rallyTimeMs,
     j.startClockTimeMs,
     j.startClockLastTime,
+    j.externalLastMs,
   ];
 
   const candidatos = tipo === "best" ? camposBest : camposLast;
@@ -99,6 +105,61 @@ const obtenerTiempoRealStartClock = (j, tipo = "best") => {
     if (ms > 0) return ms;
   }
   return 0;
+};
+
+const combinarTiemposExternos = (jugadoresLista, registrosExternos, nombrePistaActual) => {
+  if (!Array.isArray(registrosExternos) || registrosExternos.length === 0) {
+    return jugadoresLista;
+  }
+
+  const pistaNorm = normalizarTexto(nombrePistaActual);
+
+  const mapaPorPiloto = new Map();
+  for (const item of registrosExternos) {
+    if (!item || typeof item !== "object") continue;
+    const nombreClave = normalizarTexto(item.driver || item.driverName || item.name || item.piloto || "");
+    if (!nombreClave) continue;
+
+    const tramoItem = normalizarTexto(item.track || item.trackName || item.stage || "");
+    if (tramoItem && pistaNorm && !tramoItem.includes(pistaNorm) && !pistaNorm.includes(tramoItem)) {
+      continue;
+    }
+
+    const tiemposCandidatos = [
+      parsearTiempoAMs(item.pasada4),
+      parsearTiempoAMs(item.pasada3),
+      parsearTiempoAMs(item.pasada2),
+      parsearTiempoAMs(item.pasada1),
+      parsearTiempoAMs(item.stageTimeMs),
+      parsearTiempoAMs(item.lastTimeMs),
+      parsearTiempoAMs(item.timeMs),
+      parsearTiempoAMs(item.time),
+    ].filter((t) => t > 0);
+
+    const ultimoMs = tiemposCandidatos.length > 0 ? tiemposCandidatos[0] : 0;
+    const mejorMs = tiemposCandidatos.length > 0 ? Math.min(...tiemposCandidatos) : 0;
+
+    if (ultimoMs > 0 || mejorMs > 0) {
+      mapaPorPiloto.set(nombreClave, {
+        startClockLastMs: ultimoMs,
+        startClockBestMs: mejorMs,
+        timingMode: "rally_start_clock",
+      });
+    }
+  }
+
+  return jugadoresLista.map((j) => {
+    if (!j || typeof j !== "object") return j;
+    const nombreClave = normalizarTexto(j.name || j.driverName || "");
+    const match = mapaPorPiloto.get(nombreClave);
+    if (!match) return j;
+    return {
+      ...j,
+      startClockLastMs: match.startClockLastMs || j.startClockLastMs,
+      startClockBestMs: match.startClockBestMs || j.startClockBestMs,
+      timingMode: match.timingMode || j.timingMode,
+    };
+  });
 };
 
 class ErrorBoundary extends Component {
@@ -240,10 +301,11 @@ function ContenidoLiveTiming() {
           'Accept': 'application/json'
         };
 
+        let dataServidorActual = null;
         const resServidor = await fetch(`${API_BASE}/server`, { headers }).catch(() => null);
         if (resServidor && resServidor.ok) {
-          const dataServidor = await resServidor.json();
-          if (montado && dataServidor) setServidor(dataServidor);
+          dataServidorActual = await resServidor.json();
+          if (montado && dataServidorActual) setServidor(dataServidorActual);
         }
 
         const resJugadores = await fetch(`${API_BASE}/players`, { headers }).catch(() => null);
@@ -261,6 +323,26 @@ function ContenidoLiveTiming() {
             } else if (dataJugadores && typeof dataJugadores === 'object') {
               lista = Object.values(dataJugadores);
             }
+
+            if (TIMING_STAGE_URL) {
+              const resExternos = await fetch(TIMING_STAGE_URL).catch(() => null);
+              if (resExternos && resExternos.ok) {
+                const dataExternos = await resExternos.json().catch(() => null);
+                const listaExterna = Array.isArray(dataExternos)
+                  ? dataExternos
+                  : Array.isArray(dataExternos?.data)
+                  ? dataExternos.data
+                  : Array.isArray(dataExternos?.records)
+                  ? dataExternos.records
+                  : [];
+                const pistaActual = extraerTexto(
+                  dataServidorActual?.track?.name || dataServidorActual?.track,
+                  ""
+                );
+                lista = combinarTiemposExternos(lista, listaExterna, pistaActual);
+              }
+            }
+
             setJugadores(lista);
           }
         }
