@@ -2,9 +2,6 @@ import { useState, useEffect, Component } from 'react';
 
 const API_BASE = "https://br.assettohosting.com:10314/api/v1";
 const TOKEN = import.meta.env.VITE_ASSETTO_API_TOKEN || "ahsm_0a5fdc7e3c9fa77fdba10849c6f9855212f3c4c4d403577";
-const STAGE_JSON_URL =
-  import.meta.env.VITE_START_CLOCK_TIMING_URL ||
-  "https://script.google.com/macros/s/AKfycbx7a2_KxiEn1N5FVK-FJAbPAZ8yj4Yrk4OY2YvsqoGNCPcy60rj9fb5j5eGWCj-li--Qg/exec?format=json";
 
 class ErrorBoundary extends Component {
   constructor(props) {
@@ -37,77 +34,6 @@ const extraerTexto = (valor, porDefecto = '---') => {
     return valor.name || valor.type || valor.model || valor.title || porDefecto;
   }
   return porDefecto;
-};
-
-const normalizarNombre = (str) =>
-  String(str || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
-
-// Convierte "MM:SS.mmm", "SS.mmm", segundos o milisegundos a ms
-const parsearTiempoTramoAMs = (valor) => {
-  if (valor === null || valor === undefined || valor === '') return 0;
-  if (typeof valor === 'number') {
-    return valor > 0 && valor < 1000 ? Math.round(valor * 1000) : Math.round(valor);
-  }
-  const limpio = String(valor).trim();
-  if (!limpio || limpio === '0' || limpio === '--:--.---') return 0;
-
-  if (limpio.includes(':')) {
-    const partes = limpio.split(':');
-    const min = Number(partes[0]) || 0;
-    const seg = Number(partes[1]) || 0;
-    return Math.round((min * 60 + seg) * 1000);
-  }
-
-  const num = Number(limpio.replace(',', '.'));
-  if (isNaN(num) || num <= 0) return 0;
-  return num < 1000 ? Math.round(num * 1000) : Math.round(num);
-};
-
-const obtenerDatosTramoPiloto = (nombrePiloto, registrosTramo) => {
-  if (!Array.isArray(registrosTramo) || registrosTramo.length === 0) {
-    return { ultimoTramoMs: 0, mejorTramoMs: 0, pasadasCount: 0, penaltyMs: 0 };
-  }
-
-  const clavePiloto = normalizarNombre(nombrePiloto);
-  const filasPiloto = registrosTramo.filter(
-    (r) => normalizarNombre(r?.driver) === clavePiloto
-  );
-
-  if (filasPiloto.length === 0) {
-    return { ultimoTramoMs: 0, mejorTramoMs: 0, pasadasCount: 0, penaltyMs: 0 };
-  }
-
-  let ultimoTramoMs = 0;
-  let mejorTramoMs = Infinity;
-  let pasadasCount = 0;
-  let penaltyMs = 0;
-
-  filasPiloto.forEach((fila) => {
-    const penFila = parsearTiempoTramoAMs(fila?.penalty);
-    if (penFila > 0) penaltyMs = penFila;
-
-    ['pasada1', 'pasada2', 'pasada3', 'pasada4'].forEach((col) => {
-      const ms = parsearTiempoTramoAMs(fila?.[col]);
-      if (ms > 0) {
-        pasadasCount += 1;
-        ultimoTramoMs = ms + penFila;
-        const totalConPen = ms + penFila;
-        if (totalConPen < mejorTramoMs) {
-          mejorTramoMs = totalConPen;
-        }
-      }
-    });
-  });
-
-  return {
-    ultimoTramoMs,
-    mejorTramoMs: mejorTramoMs === Infinity ? 0 : mejorTramoMs,
-    pasadasCount,
-    penaltyMs,
-  };
 };
 
 const formatearTiempo = (ms) => {
@@ -154,7 +80,6 @@ const obtenerSectoresJugador = (j) => {
 function ContenidoLiveTiming() {
   const [servidor, setServidor] = useState(null);
   const [jugadores, setJugadores] = useState([]);
-  const [registrosTramo, setRegistrosTramo] = useState([]);
   const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
@@ -192,16 +117,6 @@ function ContenidoLiveTiming() {
           }
         }
 
-        if (STAGE_JSON_URL) {
-          const resTramos = await fetch(STAGE_JSON_URL).catch(() => null);
-          if (resTramos && resTramos.ok) {
-            const dataTramos = await resTramos.json();
-            if (montado && Array.isArray(dataTramos)) {
-              setRegistrosTramo(dataTramos);
-            }
-          }
-        }
-
         if (montado) setCargando(false);
       } catch (err) {
         console.error("Error en fetch:", err);
@@ -224,31 +139,13 @@ function ContenidoLiveTiming() {
   const cantidadSectores = 3;
   const arraySectores = Array.from({ length: cantidadSectores }, (_, i) => i);
 
-  const jugadoresEnriquecidos = jugadores
-    .filter(j => typeof j === 'object' && j !== null)
-    .map(j => {
-      const nombre = extraerTexto(j?.name, "PILOTO");
-      const tramo = obtenerDatosTramoPiloto(nombre, registrosTramo);
-      const bestEfectivoMs = tramo.mejorTramoMs > 0 ? tramo.mejorTramoMs : (Number(j?.bestLapMs) || 0);
-      const lastEfectivoMs = tramo.ultimoTramoMs > 0 ? tramo.ultimoTramoMs : (Number(j?.lastLapMs) || 0);
-      const vueltasEfectivas = tramo.pasadasCount > 0 ? tramo.pasadasCount : (Number(j?.laps) || 0);
-
-      return {
-        ...j,
-        _tramo: tramo,
-        _bestEfectivoMs: bestEfectivoMs,
-        _lastEfectivoMs: lastEfectivoMs,
-        _vueltasEfectivas: vueltasEfectivas,
-      };
-    });
-
-  const jugadoresOrdenados = [...jugadoresEnriquecidos].sort((a, b) => {
-    const tA = a._bestEfectivoMs || Infinity;
-    const tB = b._bestEfectivoMs || Infinity;
-    return tA - tB;
+  const jugadoresOrdenados = [...jugadores].filter(j => typeof j === 'object' && j !== null).sort((a, b) => {
+    const tA = Number(a?.bestLapMs) || Infinity;
+    const tB = Number(b?.bestLapMs) || Infinity;
+    return (tA === 0 ? Infinity : tA) - (tB === 0 ? Infinity : tB);
   });
 
-  const mejorTiempoAbsoluto = jugadoresOrdenados.length > 0 ? (jugadoresOrdenados[0]?._bestEfectivoMs || null) : null;
+  const mejorTiempoAbsoluto = jugadoresOrdenados.length > 0 ? Number(jugadoresOrdenados[0]?.bestLapMs) || null : null;
 
   const mejoresSectoresGlobales = arraySectores.map(sIdx => {
     let mejor = Infinity;
@@ -343,9 +240,9 @@ function ContenidoLiveTiming() {
                   jugadoresOrdenados.map((j, index) => {
                     const nombrePiloto = extraerTexto(j?.name, "PILOTO");
                     const modeloAuto = extraerTexto(j?.car?.name, "AUTO");
-                    const vueltas = j._vueltasEfectivas;
-                    const mejorLapMs = j._bestEfectivoMs;
-                    const ultimoMs = j._lastEfectivoMs;
+                    const vueltas = Number(j?.laps) || 0;
+                    const mejorLapMs = Number(j?.bestLapMs) || 0;
+                    const ultimoMs = Number(j?.lastLapMs) || 0;
                     const ultimoFormateado = formatearTiempo(ultimoMs);
 
                     let gapTexto = "---";
@@ -357,7 +254,7 @@ function ContenidoLiveTiming() {
 
                     let deltaTexto = "---";
                     if (index > 0 && mejorLapMs > 0) {
-                      const tiempoAdelante = Number(jugadoresOrdenados[index - 1]?._bestEfectivoMs) || 0;
+                      const tiempoAdelante = Number(jugadoresOrdenados[index - 1]?.bestLapMs) || 0;
                       if (tiempoAdelante > 0) {
                         deltaTexto = formatearDiferencia(mejorLapMs - tiempoAdelante);
                       }
