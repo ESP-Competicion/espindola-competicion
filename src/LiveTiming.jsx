@@ -3,6 +3,106 @@ import { useState, useEffect, Component } from 'react';
 const API_BASE = "https://br.assettohosting.com:10314/api/v1";
 const TOKEN = import.meta.env.VITE_ASSETTO_API_TOKEN || "ahsm_0a5fdc7e3c9fa77fdba10849c6f9855212f3c4c4d403577";
 
+// Agregá acá los nombres o IDs de tramos que usan Rally Start Clock
+const TRAMOS_START_CLOCK = new Set([
+  // "nombre_del_tramo_1",
+  // "pe1_start_clock",
+]);
+
+const normalizarTexto = (valor = "") =>
+  String(valor)
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim();
+
+const parsearTiempoAMs = (valor) => {
+  if (valor === null || valor === undefined || valor === "") return 0;
+  if (typeof valor === "number") {
+    return Number.isFinite(valor) && valor > 0 ? valor : 0;
+  }
+  const str = String(valor).trim();
+  if (!str) return 0;
+
+  // Formato "MM:SS.mmm" o "SS.mmm"
+  if (str.includes(":")) {
+    const partes = str.split(":");
+    const min = Number(partes[0]) || 0;
+    const seg = Number(partes[1]) || 0;
+    const totalMs = (min * 60 + seg) * 1000;
+    return Number.isFinite(totalMs) && totalMs > 0 ? totalMs : 0;
+  }
+
+  const num = Number(str);
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  // Si viene en segundos decimales (ej: 142.350) en vez de milisegundos
+  if (num < 1000 && str.includes(".")) return Math.round(num * 1000);
+  return num;
+};
+
+const esTramoStartClock = (pistaTexto, jugador = null) => {
+  const modoJugador = normalizarTexto(
+    jugador?.timingMode || jugador?.timing_mode || jugador?.source || ""
+  );
+  if (
+    jugador?.startClock === true ||
+    jugador?.rallyStartClock === true ||
+    modoJugador === "rally_start_clock" ||
+    modoJugador === "start_clock"
+  ) {
+    return true;
+  }
+
+  const pistaJugador = jugador?.track?.name || jugador?.track || jugador?.stage || "";
+  const clave = normalizarTexto(pistaJugador || pistaTexto);
+  if (!clave) return false;
+
+  if (TRAMOS_START_CLOCK.has(clave)) return true;
+  if (
+    clave.includes("start_clock") ||
+    clave.includes("start clock") ||
+    clave.includes("rally_start_clock")
+  ) {
+    return true;
+  }
+
+  for (const tramo of TRAMOS_START_CLOCK) {
+    const tramoNorm = normalizarTexto(tramo);
+    if (tramoNorm && clave.includes(tramoNorm)) {
+      return true;
+    }
+  }
+
+  return false;
+};
+
+const obtenerTiempoRealStartClock = (j, tipo = "best") => {
+  if (!j || typeof j !== "object") return 0;
+  const camposBest = [
+    j.startClockBestMs,
+    j.rallyStartClockBestMs,
+    j.stageBestMs,
+    j.clockBestMs,
+    j.startClockBestTime,
+  ];
+  const camposLast = [
+    j.startClockLastMs,
+    j.rallyStartClockLastMs,
+    j.stageTimeMs,
+    j.clockTimeMs,
+    j.rallyTimeMs,
+    j.startClockTimeMs,
+    j.startClockLastTime,
+  ];
+
+  const candidatos = tipo === "best" ? camposBest : camposLast;
+  for (const val of candidatos) {
+    const ms = parsearTiempoAMs(val);
+    if (ms > 0) return ms;
+  }
+  return 0;
+};
+
 class ErrorBoundary extends Component {
   constructor(props) {
     super(props);
@@ -57,6 +157,47 @@ const formatearDiferencia = (ms) => {
   return `+${(ms / 1000).toFixed(3)}`;
 };
 
+const obtenerEstadoRelojStartClock = (fechaActual) => {
+  const sec = fechaActual.getSeconds();
+  if (sec <= 1) {
+    return { activo: true, esVerde: true, display: "00", etiqueta: "VERDE (SALIDA)" };
+  }
+  if (sec >= 55) {
+    const value = 60 - sec;
+    return {
+      activo: true,
+      esVerde: false,
+      display: String(value).padStart(2, "0"),
+      etiqueta: "CUENTA REGRESIVA",
+    };
+  }
+  return { activo: false, esVerde: false, display: "--", etiqueta: "ESPERA" };
+};
+
+const obtenerMejorTiempoInfo = (j, esStartClock) => {
+  const realClockMs = obtenerTiempoRealStartClock(j, "best");
+  if (realClockMs > 0) {
+    return { ms: realClockMs, esTiempoRealStartClock: true };
+  }
+  const baseMs = parsearTiempoAMs(j?.bestLapMs);
+  return {
+    ms: baseMs,
+    esTiempoRealStartClock: baseMs > 0 && esStartClock,
+  };
+};
+
+const obtenerUltimoTiempoInfo = (j, esStartClock) => {
+  const realClockMs = obtenerTiempoRealStartClock(j, "last");
+  if (realClockMs > 0) {
+    return { ms: realClockMs, esTiempoRealStartClock: true };
+  }
+  const baseMs = parsearTiempoAMs(j?.lastLapMs);
+  return {
+    ms: baseMs,
+    esTiempoRealStartClock: baseMs > 0 && esStartClock,
+  };
+};
+
 const obtenerSectoresJugador = (j) => {
   if (j?.lastLap?.sectors && Array.isArray(j.lastLap.sectors)) {
     return j.lastLap.sectors.map(s => Number(s) || 0);
@@ -81,6 +222,15 @@ function ContenidoLiveTiming() {
   const [servidor, setServidor] = useState(null);
   const [jugadores, setJugadores] = useState([]);
   const [cargando, setCargando] = useState(true);
+  const [filtroModo, setFiltroModo] = useState("todos"); // "todos" | "start_clock" | "estandar"
+  const [ahora, setAhora] = useState(() => new Date());
+
+  useEffect(() => {
+    const relojTick = setInterval(() => {
+      setAhora(new Date());
+    }, 250);
+    return () => clearInterval(relojTick);
+  }, []);
 
   useEffect(() => {
     let montado = true;
@@ -136,16 +286,47 @@ function ContenidoLiveTiming() {
   const nombrePista = extraerTexto(servidor?.track?.name || servidor?.track, 'AUTÓDROMO RÍO CUARTO');
   const estadoSesion = extraerTexto(servidor?.session?.type || servidor?.session?.name || servidor?.session, 'PRACTICE');
 
+  const tramoActualUsaStartClock = esTramoStartClock(nombrePista);
+  const hayRegistrosStartClock =
+    tramoActualUsaStartClock ||
+    TRAMOS_START_CLOCK.size > 0 ||
+    jugadores.some(
+      (j) =>
+        typeof j === 'object' &&
+        j !== null &&
+        (esTramoStartClock(nombrePista, j) ||
+          obtenerTiempoRealStartClock(j, "best") > 0 ||
+          obtenerTiempoRealStartClock(j, "last") > 0)
+    );
+
+  const estadoReloj = obtenerEstadoRelojStartClock(ahora);
+
   const cantidadSectores = 3;
   const arraySectores = Array.from({ length: cantidadSectores }, (_, i) => i);
 
-  const jugadoresOrdenados = [...jugadores].filter(j => typeof j === 'object' && j !== null).sort((a, b) => {
-    const tA = Number(a?.bestLapMs) || Infinity;
-    const tB = Number(b?.bestLapMs) || Infinity;
+  const jugadoresFiltradosPorModo = jugadores
+    .filter((j) => typeof j === 'object' && j !== null)
+    .filter((j) => {
+      if (filtroModo === "todos") return true;
+      const usaClock =
+        esTramoStartClock(nombrePista, j) ||
+        obtenerTiempoRealStartClock(j, "best") > 0 ||
+        obtenerTiempoRealStartClock(j, "last") > 0;
+      return filtroModo === "start_clock" ? usaClock : !usaClock;
+    });
+
+  const jugadoresOrdenados = [...jugadoresFiltradosPorModo].sort((a, b) => {
+    const infoA = obtenerMejorTiempoInfo(a, esTramoStartClock(nombrePista, a));
+    const infoB = obtenerMejorTiempoInfo(b, esTramoStartClock(nombrePista, b));
+    const tA = infoA.ms || Infinity;
+    const tB = infoB.ms || Infinity;
     return (tA === 0 ? Infinity : tA) - (tB === 0 ? Infinity : tB);
   });
 
-  const mejorTiempoAbsoluto = jugadoresOrdenados.length > 0 ? Number(jugadoresOrdenados[0]?.bestLapMs) || null : null;
+  const mejorTiempoAbsoluto =
+    jugadoresOrdenados.length > 0
+      ? obtenerMejorTiempoInfo(jugadoresOrdenados[0], esTramoStartClock(nombrePista, jugadoresOrdenados[0])).ms || null
+      : null;
 
   const mejoresSectoresGlobales = arraySectores.map(sIdx => {
     let mejor = Infinity;
@@ -165,9 +346,27 @@ function ContenidoLiveTiming() {
       {/* CABECERA COMPACTA */}
       <div className="bg-neutral-900/90 backdrop-blur-md border border-[#38bdf8]/40 rounded-2xl px-4 py-3 shadow-xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 w-full">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
             <span className="text-[9px] text-emerald-400 tracking-widest font-bold">LIVE TIMING OFICIAL • ESPÍNDOLA COMPETICIÓN</span>
+            {tramoActualUsaStartClock && (
+              <span className="bg-amber-500/20 text-amber-300 border border-amber-400/50 text-[9px] font-black px-2 py-0.5 rounded">
+                RALLY START CLOCK ACTIVO
+              </span>
+            )}
+            {tramoActualUsaStartClock && (
+              <span
+                className={`text-[9px] font-mono font-black px-2 py-0.5 rounded border ${
+                  estadoReloj.esVerde
+                    ? "bg-emerald-500/25 text-emerald-300 border-emerald-400/60"
+                    : estadoReloj.activo
+                    ? "bg-amber-500/25 text-amber-200 border-amber-400/60"
+                    : "bg-neutral-800 text-neutral-300 border-white/15"
+                }`}
+              >
+                CLOCK {estadoReloj.display} • {estadoReloj.etiqueta}
+              </span>
+            )}
           </div>
           <h2 className="text-xs md:text-sm text-white font-black tracking-wide truncate max-w-[700px]">
             {extraerTexto(servidor?.name, "ESPINDOLA COMPETICION | SERVER OFICIAL")}
@@ -193,10 +392,42 @@ function ContenidoLiveTiming() {
       {/* CONTENEDOR PRINCIPAL: TABLA DE TIEMPOS */}
       <div className="w-full">
         <div className="bg-neutral-950/85 backdrop-blur-md border border-white/15 rounded-2xl overflow-hidden shadow-2xl w-full">
-          <div className="bg-gradient-to-r from-[#38bdf8]/20 via-neutral-900 to-neutral-900 px-4 py-2.5 border-b border-[#38bdf8]/30 flex justify-between items-center">
-            <div className="flex items-center gap-2">
+          <div className="bg-gradient-to-r from-[#38bdf8]/20 via-neutral-900 to-neutral-900 px-4 py-2.5 border-b border-[#38bdf8]/30 flex flex-wrap justify-between items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="bg-[#38bdf8] text-slate-950 text-[10px] font-black px-2 py-0.5 rounded">EN VIVO</span>
               <h3 className="text-white text-xs tracking-wider font-black">CLASIFICACIÓN Y PARCIALES</h3>
+
+              {hayRegistrosStartClock && (
+                <div className="flex items-center gap-1 ml-2 bg-black/60 p-0.5 rounded-lg border border-white/10 text-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => setFiltroModo("todos")}
+                    className={`px-2 py-0.5 rounded font-bold transition ${
+                      filtroModo === "todos" ? "bg-[#38bdf8] text-slate-950" : "text-neutral-300 hover:text-white"
+                    }`}
+                  >
+                    TODOS
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFiltroModo("start_clock")}
+                    className={`px-2 py-0.5 rounded font-bold transition ${
+                      filtroModo === "start_clock" ? "bg-amber-400 text-slate-950" : "text-amber-300/80 hover:text-amber-200"
+                    }`}
+                  >
+                    START CLOCK
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFiltroModo("estandar")}
+                    className={`px-2 py-0.5 rounded font-bold transition ${
+                      filtroModo === "estandar" ? "bg-neutral-200 text-slate-950" : "text-neutral-400 hover:text-white"
+                    }`}
+                  >
+                    ESTÁNDAR
+                  </button>
+                </div>
+              )}
             </div>
             <span className="text-[11px] text-[#38bdf8] font-bold truncate max-w-[350px]">
               🏁 {nombrePista}
@@ -241,8 +472,16 @@ function ContenidoLiveTiming() {
                     const nombrePiloto = extraerTexto(j?.name, "PILOTO");
                     const modeloAuto = extraerTexto(j?.car?.name, "AUTO");
                     const vueltas = Number(j?.laps) || 0;
-                    const mejorLapMs = Number(j?.bestLapMs) || 0;
-                    const ultimoMs = Number(j?.lastLapMs) || 0;
+                    const esStartClockFila =
+                      esTramoStartClock(nombrePista, j) ||
+                      obtenerTiempoRealStartClock(j, "best") > 0 ||
+                      obtenerTiempoRealStartClock(j, "last") > 0;
+
+                    const infoMejor = obtenerMejorTiempoInfo(j, esStartClockFila);
+                    const infoUltimo = obtenerUltimoTiempoInfo(j, esStartClockFila);
+
+                    const mejorLapMs = infoMejor.ms;
+                    const ultimoMs = infoUltimo.ms;
                     const ultimoFormateado = formatearTiempo(ultimoMs);
 
                     let gapTexto = "---";
@@ -254,9 +493,12 @@ function ContenidoLiveTiming() {
 
                     let deltaTexto = "---";
                     if (index > 0 && mejorLapMs > 0) {
-                      const tiempoAdelante = Number(jugadoresOrdenados[index - 1]?.bestLapMs) || 0;
-                      if (tiempoAdelante > 0) {
-                        deltaTexto = formatearDiferencia(mejorLapMs - tiempoAdelante);
+                      const infoAdelante = obtenerMejorTiempoInfo(
+                        jugadoresOrdenados[index - 1],
+                        esTramoStartClock(nombrePista, jugadoresOrdenados[index - 1])
+                      );
+                      if (infoAdelante.ms > 0) {
+                        deltaTexto = formatearDiferencia(mejorLapMs - infoAdelante.ms);
                       }
                     }
 
@@ -275,9 +517,27 @@ function ContenidoLiveTiming() {
                         <td className="py-2.5 px-3 text-center">
                           <span className={`inline-block w-5 h-5 leading-5 rounded text-[11px] ${colorPos}`}>{index + 1}</span>
                         </td>
-                        <td className="py-2.5 px-3 font-bold text-white">{nombrePiloto}</td>
+                        <td className="py-2.5 px-3 font-bold text-white">
+                          <div className="flex items-center gap-2">
+                            <span>{nombrePiloto}</span>
+                            {esStartClockFila && (
+                              <span className="bg-amber-500/20 text-amber-300 border border-amber-400/40 text-[9px] font-black px-1.5 py-0.2 rounded">
+                                START CLOCK
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className="py-2.5 px-3 text-neutral-300 text-[11px]">{modeloAuto}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-sky-300 font-bold">{ultimoFormateado}</td>
+                        <td className="py-2.5 px-3 text-right font-mono text-sky-300 font-bold">
+                          <div className="inline-flex flex-col items-end">
+                            <span>{ultimoFormateado}</span>
+                            {infoUltimo.esTiempoRealStartClock && ultimoMs > 0 && (
+                              <span className="text-[8px] text-amber-300 font-sans font-black tracking-wider">
+                                REAL • CLOCK
+                              </span>
+                            )}
+                          </div>
+                        </td>
                         <td className={`py-2.5 px-3 text-right font-mono text-[11px] ${index === 0 && mejorLapMs > 0 ? 'text-[#38bdf8] font-bold' : 'text-neutral-300'}`}>{gapTexto}</td>
                         <td className="py-2.5 px-3 text-right font-mono text-[11px] text-neutral-400">{deltaTexto}</td>
                         <td className="py-2.5 px-3 text-center text-white font-bold">{vueltas}</td>
@@ -299,7 +559,14 @@ function ContenidoLiveTiming() {
                         })}
 
                         <td className="py-2.5 px-3 text-right font-mono font-black text-purple-400 border-l border-white/10 bg-purple-950/20">
-                          {formatearTiempo(mejorLapMs)}
+                          <div className="inline-flex flex-col items-end">
+                            <span>{formatearTiempo(mejorLapMs)}</span>
+                            {infoMejor.esTiempoRealStartClock && mejorLapMs > 0 && (
+                              <span className="text-[8px] text-amber-300 font-sans font-black tracking-wider">
+                                REAL • CLOCK
+                              </span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
