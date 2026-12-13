@@ -1317,14 +1317,21 @@ export default function App() {
   }
 
   const handleSesionConfirmada = (userObj) => {
+    const emailNorm = (userObj?.email || '').toLowerCase().trim();
+    const esAdminConfirmado = Boolean(userObj?.isAdmin) || ADMINS_EMAILS.includes(emailNorm);
+
     try {
-      localStorage.setItem(SESION_STORAGE_KEY, JSON.stringify(userObj));
+      localStorage.setItem(SESION_STORAGE_KEY, JSON.stringify({
+        ...userObj,
+        isAdmin: esAdminConfirmado
+      }));
     } catch {
       // ignorar error de storage
     }
     setUsuario(userObj);
+    setEsAdmin(esAdminConfirmado);
     setAvisoSesion('');
-    verificarAdminYPerfil(userObj);
+    verificarAdminYPerfil({ ...userObj, isAdmin: esAdminConfirmado });
 
     if (pestanaPendiente) {
       setPestanaActiva(pestanaPendiente);
@@ -6582,13 +6589,15 @@ export default function App() {
         </div>
       )}
 
-      {mostrarAuthModal && (
+    {mostrarAuthModal && (
         <AuthModal
           onClose={() => {
             setMostrarAuthModal(false);
             setPestanaPendiente(null);
           }}
           onLoginSuccess={handleSesionConfirmada}
+          onLoginExitoso={handleSesionConfirmada}
+          onAuthSuccess={handleSesionConfirmada}
         />
       )}
 

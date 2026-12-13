@@ -51,7 +51,7 @@ async function postAuthEndpoint(ruta, payload) {
   return json;
 }
 
-export default function AuthModal({ onClose, onLoginExitoso, onAuthSuccess }) {
+export default function AuthModal({ onClose, onLoginExitoso, onAuthSuccess, onLoginSuccess }) {
   // 'login' | 'registro' | 'recuperar'
   const [modo, setModo] = useState('login');
   const [pasoRecuperacion, setPasoRecuperacion] = useState('solicitar'); // 'solicitar' | 'confirmar'
@@ -127,15 +127,15 @@ export default function AuthModal({ onClose, onLoginExitoso, onAuthSuccess }) {
           return;
         }
 
-        const notificarLogin = onLoginExitoso || onAuthSuccess;
-        if (notificarLogin) {
-          notificarLogin({
-            ...data.user,
-            id: data.user.id,
-            email: data.user.email || emailNormalizado,
-            isAdmin: Boolean(data.isAdmin)
-          });
-        }
+       const notificarLogin = onLoginExitoso || onAuthSuccess || onLoginSuccess;
+if (notificarLogin) {
+  notificarLogin({
+    ...data.user,
+    id: data.user.id,
+    email: data.user.email || emailNormalizado,
+    isAdmin: Boolean(data.isAdmin)
+  });
+}
         onClose();
         return;
       }
@@ -212,15 +212,15 @@ export default function AuthModal({ onClose, onLoginExitoso, onAuthSuccess }) {
         const loginResp = await api.login(emailNormalizado, password);
         const cuenta = loginResp?.data?.user || creado || { id: idNuevo, email: emailNormalizado };
 
-        const notificarRegistro = onLoginExitoso || onAuthSuccess;
-        if (notificarRegistro) {
-          notificarRegistro({
-            ...(typeof cuenta === 'object' && cuenta !== null ? cuenta : {}),
-            id: cuenta.id,
-            email: emailNormalizado,
-            isAdmin: Boolean(loginResp?.data?.isAdmin)
-          });
-        }
+        const notificarRegistro = onLoginExitoso || onAuthSuccess || onLoginSuccess;
+if (notificarRegistro) {
+  notificarRegistro({
+    ...(typeof cuenta === 'object' && cuenta !== null ? cuenta : {}),
+    id: cuenta.id,
+    email: emailNormalizado,
+    isAdmin: Boolean(loginResp?.data?.isAdmin)
+  });
+}
 
         alert(
           esOficial === 1

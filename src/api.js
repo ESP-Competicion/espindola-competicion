@@ -1,5 +1,6 @@
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 const TOKEN_STORAGE_KEY = 'espindola_session_token';
+const SESSION_DATA_STORAGE_KEY = 'espindola_session_data';
 
 function getToken() {
   try {
@@ -15,6 +16,18 @@ function setToken(token) {
       localStorage.setItem(TOKEN_STORAGE_KEY, token);
     } else {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+  } catch {
+    // ignorar si storage no está disponible
+  }
+}
+
+function setSessionData(payload) {
+  try {
+    if (payload) {
+      localStorage.setItem(SESSION_DATA_STORAGE_KEY, JSON.stringify(payload));
+    } else {
+      localStorage.removeItem(SESSION_DATA_STORAGE_KEY);
     }
   } catch {
     // ignorar si storage no está disponible
@@ -176,6 +189,12 @@ export const api = {
 
   logout() {
     setToken('');
+    setSessionData(null);
+    try {
+      localStorage.removeItem('esp_sesion_usuario');
+    } catch {
+      // ignorar si storage no está disponible
+    }
   },
 
   async login(email, password) {
@@ -187,6 +206,13 @@ export const api = {
       const token = data?.sessionToken || data?.adminToken || data?.token;
       if (token) {
         setToken(token);
+      }
+      if (data?.user) {
+        setSessionData({
+          usuario: data.user,
+          isAdmin: Boolean(data.isAdmin),
+          email: data.user.email || email
+        });
       }
       return { data, error: null };
     } catch (error) {
@@ -203,6 +229,13 @@ export const api = {
       const token = data?.sessionToken || data?.adminToken || data?.token;
       if (token) {
         setToken(token);
+      }
+      if (data?.user) {
+        setSessionData({
+          usuario: data.user,
+          isAdmin: Boolean(data.isAdmin),
+          email: data.user.email || payload?.email || ''
+        });
       }
       return { data, error: null };
     } catch (error) {
@@ -230,7 +263,7 @@ export const api = {
       });
       return { data, error: null };
     } catch (error) {
-      return { data: null, error };
+      return { data, error };
     }
   },
 
