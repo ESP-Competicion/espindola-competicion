@@ -1374,24 +1374,26 @@ export default function App() {
     }
   };
 
-  const handleCrearEvento = async (e) => {
+ const handleCrearEvento = async (e) => {
     e.preventDefault();
     if (!nuevoEvento.titulo || !nuevoEvento.fecha) return;
 
     const paisElegido = (nuevoEvento.pais || 'ARGENTINA').trim().toUpperCase();
     const imagenElegida = normalizarUrlImagen(nuevoEvento.imagen_url);
     const idNuevoEvento = crypto.randomUUID();
+    const tieneCampeonato = Boolean(nuevoEvento.campeonato_id);
 
     const datosInsertar = {
       id: idNuevoEvento,
       titulo: nuevoEvento.titulo.trim().toUpperCase(),
+      pais_origen: paisElegido,
       pais: paisElegido,
-      fecha: nuevoEvento.fecha,
+      fecha: String(nuevoEvento.fecha).trim(),
       horario: (nuevoEvento.horario || '21:00 HS').trim().toUpperCase(),
       categorias: (nuevoEvento.categorias || '').trim().toUpperCase(),
       modelos_autos: (nuevoEvento.modelos_autos || '').trim().toUpperCase(),
-      campeonato_id: nuevoEvento.campeonato_id ? nuevoEvento.campeonato_id : null,
-      numero_fecha: nuevoEvento.campeonato_id ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : null,
+      campeonato_id: tieneCampeonato ? String(nuevoEvento.campeonato_id) : null,
+      numero_fecha: tieneCampeonato ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : null,
       imagen_url: imagenElegida,
       archivado: 0,
       finalizado: 0
