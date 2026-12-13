@@ -1380,11 +1380,9 @@ export default function App() {
 
     const paisElegido = (nuevoEvento.pais || 'ARGENTINA').trim().toUpperCase();
     const imagenElegida = normalizarUrlImagen(nuevoEvento.imagen_url);
-    const idNuevoEvento = crypto.randomUUID();
     const tieneCampeonato = Boolean(nuevoEvento.campeonato_id);
 
     const datosInsertar = {
-      id: idNuevoEvento,
       titulo: nuevoEvento.titulo.trim().toUpperCase(),
       pais_origen: paisElegido,
       pais: paisElegido,
@@ -1393,31 +1391,29 @@ export default function App() {
       categorias: (nuevoEvento.categorias || '').trim().toUpperCase(),
       modelos_autos: (nuevoEvento.modelos_autos || '').trim().toUpperCase(),
       campeonato_id: tieneCampeonato ? String(nuevoEvento.campeonato_id) : null,
-      numero_fecha: tieneCampeonato ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : null,
+      numero_fecha: tieneCampeonato ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : 1,
       imagen_url: imagenElegida,
-      archivado: 0,
-      finalizado: 0
+      archivado: 0
     };
 
-    const { error } = await api.from('eventos').insert([datosInsertar]);
+    const { data, error } = await api.from('eventos').insert([datosInsertar]);
 
     if (error) {
       alert('Error al guardar el evento en la base de datos: ' + error.message);
       return;
     }
 
-    setImagenesEventosLocales((prev) => {
-      const siguiente = { ...prev };
-      if (imagenElegida) {
-        siguiente[String(idNuevoEvento)] = imagenElegida;
-      } else {
-        delete siguiente[String(idNuevoEvento)];
-      }
-      guardarMapaImagenesEventos(siguiente);
-      return siguiente;
-    });
+    const creado = Array.isArray(data) ? data[0] : data;
+    const idCreado = creado?.id;
 
-    setEventos((prev) => [datosInsertar, ...prev]);
+    if (idCreado && imagenElegida) {
+      setImagenesEventosLocales((prev) => {
+        const siguiente = { ...prev, [String(idCreado)]: imagenElegida };
+        guardarMapaImagenesEventos(siguiente);
+        return siguiente;
+      });
+    }
+
     setNuevoEvento({
       titulo: '',
       pais: 'ARGENTINA',
