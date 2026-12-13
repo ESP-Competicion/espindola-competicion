@@ -2,15 +2,20 @@ import { useState, useEffect } from 'react';
 import { api } from './api';
 import SubirImagen from './SubirImagen';
 
+function obtenerFechaLocalYYYYMMDD(dateObj = new Date()) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function construirFechaCalendarioCumple(fechaNac) {
-  // Espera 'YYYY-MM-DD'
   if (!fechaNac || !/^\d{4}-\d{2}-\d{2}$/.test(fechaNac)) return null;
   const [, mes, dia] = fechaNac.split('-');
   const hoy = new Date();
   const anioActual = hoy.getFullYear();
   const candidato = `${anioActual}-${mes}-${dia}`;
-  const hoyStr = hoy.toISOString().slice(0, 10);
-  // Si ya pasó este año, lo agenda para el próximo año; si no, este año
+  const hoyStr = obtenerFechaLocalYYYYMMDD(hoy);
   const anioFinal = candidato < hoyStr ? anioActual + 1 : anioActual;
   return `${anioFinal}-${mes}-${dia}`;
 }
@@ -41,19 +46,28 @@ async function sincronizarCumpleanosCalendario(nombrePiloto, fechaNac) {
           descripcion: `Cumpleaños de ${nombrePiloto} (${fechaNac})`
         });
     } else {
-      await api.from('calendario').insert({
-        titulo: tituloCumple,
-        fecha: fechaEvento,
-        descripcion: `Cumpleaños de ${nombrePiloto} (${fechaNac})`
-      });
+      await api.from('calendario').insert([
+        {
+          titulo: tituloCumple,
+          fecha: fechaEvento,
+          descripcion: `Cumpleaños de ${nombrePiloto} (${fechaNac})`
+        }
+      ]);
     }
   } catch (err) {
-    // No frenamos el guardado del perfil si el calendario requiere permisos de admin
     console.warn('No se pudo sincronizar automáticamente al calendario:', err);
   }
 }
 
-export default function PerfilModal({ usuario, perfil, onClose, onPerfilGuardado, onActualizado }) {
+export default function PerfilModal({
+  usuario,
+  perfil,
+  onClose,
+  onPerfilGuardado,
+  onActualizado,
+  onGuardado,
+  onAbrirCambiarPassword
+}) {
   const [nombrePiloto, setNombrePiloto] = useState(perfil?.nombre_piloto || '');
   const [steamId, setSteamId] = useState(perfil?.steam_id || '');
   const [nacionalidad, setNacionalidad] = useState(perfil?.nacionalidad || 'Argentina 🇦🇷');
@@ -62,8 +76,10 @@ export default function PerfilModal({ usuario, perfil, onClose, onPerfilGuardado
   const [cumpleanos, setCumpleanos] = useState(perfil?.cumpleanos || '');
   const [avatarUrl, setAvatarUrl] = useState(perfil?.avatar_url || '');
   const [guardando, setGuardando] = useState(false);
+  const [mensajeEstado, setMensajeEstado] = useState({ tipo: '', texto: '' });
 
   useEffect(() => {
+    let activo = true;
     async function cargar() {
       if (!usuario?.id) return;
       const { data } = await api
@@ -72,7 +88,7 @@ export default function PerfilModal({ usuario, perfil, onClose, onPerfilGuardado
         .single()
         .select();
 
-      if (data) {
+      if (activo && data) {
         setNombrePiloto(data.nombre_piloto || '');
         setSteamId(data.steam_id || '');
         setNacionalidad(data.nacionalidad || 'Argentina 🇦🇷');
@@ -83,19 +99,27 @@ export default function PerfilModal({ usuario, perfil, onClose, onPerfilGuardado
       }
     }
     cargar();
+    return () => {
+      activo = false;
+    };
   }, [usuario]);
 
   const handleGuardar = async (e) => {
     e.preventDefault();
     if (!usuario?.id) return;
     setGuardando(true);
+    setMensajeEstado({ tipo: '', texto: '' });
 
     try {
       const nombreLimpio = nombrePiloto.trim();
+      if (!nombreLimpio) {
+        setMensajeEstado({ tipo: 'error', texto: 'Ingresá tu nombre y apellido.' });
+        return;
+      }
+
       const fotoLimpia = (avatarUrl || '').trim() || null;
       const cumpleLimpio = (cumpleanos || '').trim() || null;
 
-      // UPDATE puntual: no usa INSERT OR REPLACE para jamás borrar email ni password_hash
       const { error } = await api
         .from('perfiles')
         .eq('id', usuario.id)
@@ -111,7 +135,7 @@ export default function PerfilModal({ usuario, perfil, onClose, onPerfilGuardado
         });
 
       if (error) {
-        alert('Error al guardar perfil: ' + error.message);
+        setMensajeEstado({ tipo: 'error', texto: `Error al guardar perfil: ${error.message}` });
         return;
       }
 
@@ -126,29 +150,51 @@ export default function PerfilModal({ usuario, perfil, onClose, onPerfilGuardado
         await sincronizarCumpleanosCalendario(nombreLimpio, cumpleLimpio);
       }
 
-      alert('¡Perfil actualizado con éxito!');
-      if (onPerfilGuardado) onPerfilGuardado();
-      if (onActualizado) onActualizado();
+      if (typeof onPerfilGuardado === 'function') await onPerfilGuardado();
+      if (typeof onActualizado === 'function') await onActualizado();
+      if (typeof onGuardado === 'function') await onGuardado();
       onClose();
     } catch (err) {
       console.error('Error inesperado al guardar perfil:', err);
-      alert('Ocurrió un error inesperado al guardar el perfil.');
+      setMensajeEstado({ tipo: 'error', texto: 'Ocurrió un error inesperado al guardar el perfil.' });
     } finally {
       setGuardando(false);
     }
   };
 
-  const inicial = (nombrePiloto || usuario?.email || 'E').charAt(0).toUpperCase();
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
       <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-3xl p-8 max-w-lg w-full shadow-2xl relative font-sans max-h-[90vh] overflow-y-auto">
-        <h2 className="font-wrc text-2xl font-black text-[#38bdf8] mb-2 uppercase tracking-wide">
-          Configurar Perfil de Piloto
-        </h2>
-        <p className="text-neutral-400 text-xs mb-6">
+        <div className="flex items-start justify-between gap-3 mb-2">
+          <h2 className="font-wrc text-2xl font-black text-[#38bdf8] uppercase tracking-wide">
+            Configurar Perfil de Piloto
+          </h2>
+          {typeof onAbrirCambiarPassword === 'function' && (
+            <button
+              type="button"
+              onClick={onAbrirCambiarPassword}
+              className="text-[11px] font-wrc text-sky-300 hover:text-white bg-neutral-950 border border-white/15 px-3 py-1.5 rounded-xl transition cursor-pointer shrink-0"
+            >
+              CAMBIAR CONTRASEÑA
+            </button>
+          )}
+        </div>
+
+        <p className="text-neutral-400 text-xs mb-5">
           Actualizá tus datos personales y subí tu foto para tu perfil, miembros y Salón de la Fama.
         </p>
+
+        {mensajeEstado.texto && (
+          <div
+            className={`mb-4 px-3.5 py-2.5 rounded-xl text-xs border ${
+              mensajeEstado.tipo === 'error'
+                ? 'bg-red-950/70 border-red-500/40 text-red-200'
+                : 'bg-emerald-950/70 border-emerald-500/40 text-emerald-200'
+            }`}
+          >
+            {mensajeEstado.texto}
+          </div>
+        )}
 
         <form onSubmit={handleGuardar} className="space-y-4">
           <div>
@@ -222,9 +268,9 @@ export default function PerfilModal({ usuario, perfil, onClose, onPerfilGuardado
           <div>
             <label className="block text-xs font-bold text-neutral-300 uppercase mb-1">Foto de Perfil</label>
             <SubirImagen
-              currentUrl={avatarUrl}
-              inicial={inicial}
-              onUpload={(base64) => setAvatarUrl(base64)}
+              valorActual={avatarUrl}
+              onImagenSubida={(url) => setAvatarUrl(url)}
+              carpeta="avatars"
             />
           </div>
 
