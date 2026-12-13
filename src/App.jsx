@@ -5689,7 +5689,7 @@ export default function App() {
 
       </main>
 
-      <<footer className="relative z-10 w-full mt-[25vh] pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
+      <footer className="relative z-10 w-full mt-[25vh] pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
         <div className="max-w-[1360px] mx-auto flex flex-col gap-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Columna izquierda: Logo del equipo, Temporada, Descripción y Redes */}
