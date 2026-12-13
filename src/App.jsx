@@ -1713,21 +1713,102 @@ export default function App() {
     setEstadoGuardadoAdminResultado('TIEMPO MANUAL AGREGADO');
   };
 
-  const handleForzarGuardadoSesionResultado = (ev, datosResultado) => {
+  const handleForzarGuardadoSesionResultado = async (ev, datosResultado) => {
     if (!esAdminEfectivo || !ev) return;
     const evId = String(ev.id);
+    const apiBase = 'https://br.assettohosting.com:10314/api/v1';
+    const token =
+      import.meta.env.VITE_ASSETTO_API_TOKEN ||
+      'ahsm_0a5fdc7e3c9fa77fdba10849c6f9855212f3c4c4d403577';
+
+    setEstadoGuardadoAdminResultado('CONSULTANDO ASSETTO HOSTING...');
+
+    let jugadoresApi = [];
+    try {
+      const res = await fetch(`${apiBase}/players`, {
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}`, 'X-API-Key': token } : {})
+        }
+      });
+      if (res.ok) {
+        const json = await res.json();
+        jugadoresApi = Array.isArray(json)
+          ? json
+          : Array.isArray(json?.players)
+            ? json.players
+            : Array.isArray(json?.data)
+              ? json.data
+              : [];
+      }
+    } catch {
+      jugadoresApi = [];
+    }
+
+    const matchTramo = String(formSancionAdmin.tramo || 'TRAMO 1').match(/(\d+)/);
+    const tramoIdx = Math.max(0, (matchTramo ? parseInt(matchTramo[1], 10) : 1) - 1);
+
     setResultadosEventos((prev) => {
+      const baseDato = prev[evId] || datosResultado;
+      const clasActual = Array.isArray(baseDato.clasificacion) ? [...baseDato.clasificacion] : [];
+      let actualizados = 0;
+
+      const nuevaClasificacion = clasActual.map((pilotoItem) => {
+        const nombreNorm = String(pilotoItem.piloto || '').trim().toUpperCase();
+        const jugadorMatch = jugadoresApi.find((j) => {
+          const jName = String(j?.name || j?.driverName || j?.player || '').trim().toUpperCase();
+          return (
+            jName &&
+            (jName === nombreNorm || jName.includes(nombreNorm) || nombreNorm.includes(jName))
+          );
+        });
+
+        const rawMs = Number(
+          jugadorMatch?.bestLapMs ?? jugadorMatch?.lastLapMs ?? jugadorMatch?.lapTimeMs ?? 0
+        );
+        if (!rawMs || Number.isNaN(rawMs) || rawMs <= 0) {
+          return pilotoItem;
+        }
+
+        actualizados += 1;
+        const tiempoSeg = Number((rawMs / 1000).toFixed(3));
+        const tramosActuales = Array.isArray(pilotoItem.tramosSeg)
+          ? [...pilotoItem.tramosSeg]
+          : [];
+        while (tramosActuales.length <= tramoIdx) {
+          tramosActuales.push(0);
+        }
+        tramosActuales[tramoIdx] = tiempoSeg;
+
+        const nuevaSumaBase = Number(
+          tramosActuales
+            .reduce((acc, val) => (typeof val === 'number' && !Number.isNaN(val) ? acc + val : acc), 0)
+            .toFixed(3)
+        );
+
+        return {
+          ...pilotoItem,
+          tramosSeg: tramosActuales,
+          tiempoBaseSeg: nuevaSumaBase
+        };
+      });
+
       const siguiente = {
         ...prev,
         [evId]: {
-          ...datosResultado,
+          ...baseDato,
+          clasificacion: nuevaClasificacion,
           forzadoGuardadoEn: new Date().toISOString()
         }
       };
       guardarMapaResultadosEventos(siguiente);
+      setEstadoGuardadoAdminResultado(
+        actualizados > 0
+          ? `SESIÓN GUARDADA (${actualizados} PILOTOS EN TRAMO ${tramoIdx + 1})`
+          : 'SESIÓN FORZADA Y GUARDADA (SIN TIEMPOS NUEVOS EN SERVER)'
+      );
       return siguiente;
     });
-    setEstadoGuardadoAdminResultado('SESIÓN FORZADA Y GUARDADA EN LOCAL');
   };
 
   const handleResetearResultadoEvento = (ev) => {
@@ -2854,11 +2935,12 @@ export default function App() {
     ? participacionesOficiales.filter((p) => String(p.carrera_id) === String(carreraParticipantesModal.id))
     : [];
 
-  const eventosActivos = eventos.filter((ev) => Number(ev.archivado) !== 1);
-  const eventosArchivados = eventos.filter((ev) => Number(ev.archivado) === 1);
-  const eventosFinalizados = eventos.filter(
-    (ev) => Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)])
-  );
+  const esEventoFinalizado = (ev) =>
+    Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)]?.finalizadoEn);
+
+  const eventosActivos = eventos.filter((ev) => Number(ev.archivado) !== 1 && !esEventoFinalizado(ev));
+  const eventosArchivados = eventos.filter((ev) => Number(ev.archivado) === 1 && !esEventoFinalizado(ev));
+  const eventosFinalizados = eventos.filter((ev) => esEventoFinalizado(ev));
 
   const eventosFiltrados = (subVistaEventos === 'activos' ? eventosActivos : eventosArchivados).filter((ev) => {
     if (filtroCampeonatoEvento === 'TODOS') return true;
@@ -2906,6 +2988,29 @@ export default function App() {
       motivo: ''
     });
     setEventoResultadoAbierto(ev);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleVerTiemposEvento = (ev) => {
+    if (!ev) return;
+    const evId = String(ev.id);
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+    const datoRes = resultadosEventos[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
+
+    if (!resultadosEventos[evId]) {
+      setResultadosEventos((prev) => {
+        const siguiente = { ...prev, [evId]: datoRes };
+        guardarMapaResultadosEventos(siguiente);
+        return siguiente;
+      });
+    }
+
+    setSeccionIzquierdaResultado('pilotos');
+    setFiltroCategoriaResultado('GENERAL');
+    setMenuCategoriasResultadoAbierto(false);
+    setModoFuenteResultado('RALLY');
+    setEventoResultadoAbierto(ev);
+    setPestanaActiva('resultados');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -4935,13 +5040,18 @@ export default function App() {
                         </button>
                       )}
 
+                      <button
+                        type="button"
+                        onClick={() => handleVerTiemposEvento(ev)}
+                        className="bg-sky-950/80 hover:bg-sky-900 text-sky-200 border border-sky-400/40 font-wrc text-[10px] font-black px-2.5 py-1.5 rounded-lg transition cursor-pointer"
+                      >
+                        TIEMPOS
+                      </button>
+
                       {finalizado && (
                         <button
                           type="button"
-                          onClick={() => {
-                            setPestanaActiva('resultados');
-                            abrirVistaResultadoEvento(ev);
-                          }}
+                          onClick={() => handleVerTiemposEvento(ev)}
                           className="flex-1 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
                         >
                           VER RESULTADO
@@ -4956,7 +5066,7 @@ export default function App() {
                               onClick={() => handleFinalizarEvento(ev)}
                               className="bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-300 border border-emerald-400/50 font-wrc text-[10px] px-2 py-1.5 rounded-lg transition cursor-pointer"
                             >
-                              FINALIZAR
+                              FINALIZAR EVENTO
                             </button>
                           )}
                           <button
