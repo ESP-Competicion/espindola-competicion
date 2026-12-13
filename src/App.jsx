@@ -5689,36 +5689,166 @@ export default function App() {
 
       </main>
 
-      <footer className="relative z-40 w-full mt-auto pt-12 pb-6 px-4 text-center">
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-56"
-          style={{
-            background:
-              'linear-gradient(to top, rgba(3, 5, 10, 0.96) 0%, rgba(3, 5, 10, 0.78) 45%, rgba(3, 5, 10, 0) 100%)'
-          }}
-        />
-
-        <div className="relative z-10 max-w-6xl mx-auto flex flex-col items-center justify-center gap-3.5">
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2.5 px-2">
-            {SPONSORS_FOOTER_SVG.map((sp) => (
+      <<footer className="relative z-10 w-full mt-[25vh] pt-10 pb-6 px-6 sm:px-10 border-t border-white/10 bg-gradient-to-t from-black via-black/95 to-black/75 backdrop-blur-md">
+        <div className="max-w-[1360px] mx-auto flex flex-col gap-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Columna izquierda: Logo del equipo, Temporada, Descripción y Redes */}
+            <div className="lg:col-span-5 flex flex-col items-start gap-3">
               <img
-                key={sp.alt}
-                src={sp.src}
-                alt={sp.alt}
-                title={sp.alt}
-                className="h-5 md:h-6 w-auto max-w-[115px] object-contain opacity-65 hover:opacity-100 transition duration-200 select-none"
-                style={{ filter: 'brightness(0) invert(1)' }}
+                src="/logo.svg"
+                alt="Logo Espíndola Competición"
+                onError={(e) => {
+                  e.currentTarget.src = 'https://files.catbox.moe/f3xmld.png';
+                }}
+                className="h-9 sm:h-10 w-auto object-contain opacity-95"
               />
-            ))}
+
+              <span className="font-wrc text-[11px] font-black tracking-wider text-[#38bdf8] uppercase mt-1">
+                TEMPORADA OFICIAL 2027
+              </span>
+
+              <p className="text-xs sm:text-[13px] text-neutral-300 leading-relaxed max-w-md normal-case">
+                {DEFAULT_FOOTER_TEXTO}
+              </p>
+
+              <div className="pt-1">
+                {renderIconosRedes()}
+              </div>
+            </div>
+
+            {/* Columna derecha: Enlaces y Secciones + Sponsors debajo */}
+            <div className="lg:col-span-7 flex flex-col gap-5">
+              <div>
+                <h4 className="font-wrc text-[11px] font-black tracking-wider text-[#38bdf8] uppercase mb-3">
+                  ENLACES Y SECCIONES
+                </h4>
+
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-2.5 text-xs text-neutral-200 normal-case">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('inicio');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Inicio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('historia');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Historia
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('eventos');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Eventos
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('livetiming');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    LiveTiming
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('resultados');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Resultados
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('calendario');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Calendario
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('campeonato');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Puntos Campeonatos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('fama');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Salón de la Fama
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('noticias');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Noticias
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      irAPestana('miembros');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    className="text-left hover:text-[#38bdf8] transition cursor-pointer"
+                  >
+                    Miembros
+                  </button>
+                </div>
+              </div>
+
+              {/* Sponsors (archivo /public/sponsor.svg) debajo de Enlaces y Secciones */}
+              <div className="pt-4 border-t border-white/10 flex items-center justify-start">
+                <img
+                  src="/sponsor.svg"
+                  alt="Sponsors Oficiales Espíndola Competición"
+                  onError={(e) => {
+                    e.currentTarget.onerror = null;
+                    e.currentTarget.src = 'https://files.catbox.moe/f3xmld.png';
+                  }}
+                  className="h-6 sm:h-7 w-auto max-w-full object-contain opacity-90 hover:opacity-100 transition"
+                />
+              </div>
+            </div>
           </div>
 
-          <div className="flex items-center justify-center gap-5">
-            {renderIconosRedes()}
+          {/* Barra inferior de Copyright */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-4 border-t border-white/10 text-[11px] text-neutral-400 normal-case">
+            <span>© 2026–2027 Espíndola Competición. Todos los derechos reservados.</span>
+            <span>Temporada Oficial 2027 • 10 Años de Espíndola Competición</span>
           </div>
-
-          <p className="text-[10px] md:text-[11px] font-wrc tracking-widest text-neutral-300/90 max-w-2xl px-2">
-            {config.footer_texto || DEFAULT_FOOTER_TEXTO}
-          </p>
         </div>
       </footer>
 
