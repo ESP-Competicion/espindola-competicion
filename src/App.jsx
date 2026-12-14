@@ -5559,30 +5559,52 @@ export default function App() {
               </div>
 
               {hallFama.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative">
                   <button
                     type="button"
                     disabled={Boolean(descargandoFamaFormato)}
-                    onClick={() => handleDescargarSalonFamaPng('16:9')}
-                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] disabled:opacity-60 text-slate-950 font-wrc text-xs font-black px-4 py-2 rounded-full transition cursor-pointer shadow-lg shadow-[#38bdf8]/20 flex items-center gap-1.5"
+                    onClick={() => setMenuDescargasFamaAbierto((prev) => !prev)}
+                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] disabled:opacity-60 text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-full transition cursor-pointer shadow-lg shadow-[#38bdf8]/20 flex items-center gap-2"
                   >
                     <span>
-                      {descargandoFamaFormato === '16:9' ? 'GENERANDO 16:9...' : 'DESCARGAR 16:9 PNG'}
+                      {descargandoFamaFormato
+                        ? `GENERANDO ${descargandoFamaFormato}...`
+                        : 'DESCARGAR'}
                     </span>
-                    <span>🖼️</span>
+                    <span className="text-[10px]">
+                      {menuDescargasFamaAbierto ? '▲' : '▼'}
+                    </span>
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={Boolean(descargandoFamaFormato)}
-                    onClick={() => handleDescargarSalonFamaPng('9:16')}
-                    className="bg-[#08101c]/90 hover:bg-neutral-900 disabled:opacity-60 text-white border border-white/25 hover:border-[#38bdf8]/60 font-wrc text-xs font-black px-4 py-2 rounded-full transition cursor-pointer shadow-lg flex items-center gap-1.5"
-                  >
-                    <span>
-                      {descargandoFamaFormato === '9:16' ? 'GENERANDO 9:16...' : 'DESCARGAR 9:16 PNG'}
-                    </span>
-                    <span>📱</span>
-                  </button>
+                  {menuDescargasFamaAbierto && (
+                    <div className="absolute right-0 mt-2 w-52 rounded-xl bg-[#08101c]/95 backdrop-blur-xl border border-[#38bdf8]/40 shadow-2xl p-1.5 flex flex-col gap-1 z-40">
+                      <button
+                        type="button"
+                        disabled={Boolean(descargandoFamaFormato)}
+                        onClick={() => {
+                          setMenuDescargasFamaAbierto(false);
+                          handleDescargarSalonFamaPng('16:9');
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#38bdf8] text-white hover:text-slate-950 font-wrc text-xs font-black transition cursor-pointer flex items-center justify-between"
+                      >
+                        <span>16:9 PNG (HORIZONTAL)</span>
+                        <span>🖼️</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={Boolean(descargandoFamaFormato)}
+                        onClick={() => {
+                          setMenuDescargasFamaAbierto(false);
+                          handleDescargarSalonFamaPng('9:16');
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#38bdf8] text-white hover:text-slate-950 font-wrc text-xs font-black transition cursor-pointer flex items-center justify-between"
+                      >
+                        <span>9:16 PNG (HISTORIA)</span>
+                        <span>📱</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
