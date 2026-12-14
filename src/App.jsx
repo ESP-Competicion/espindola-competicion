@@ -522,6 +522,7 @@ export default function App() {
   const [filtroCategoriaTiempos, setFiltroCategoriaTiempos] = useState('TODAS');
   const [menuCatTiemposAbierto, setMenuCatTiemposAbierto] = useState(false);
   const [modoEdicionTiemposAdmin, setModoEdicionTiemposAdmin] = useState(false);
+  const [autoEscaneoAssetto, setAutoEscaneoAssetto] = useState(false);
   const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
   const [menuCategoriasResultadoAbierto, setMenuCategoriasResultadoAbierto] = useState(false);
   const [filtroCategoriaResultado, setFiltroCategoriaResultado] = useState('GENERAL');
@@ -1654,24 +1655,59 @@ export default function App() {
     setEstadoGuardadoAdminResultado('TIEMPO MANUAL AGREGADO');
   };
 
-  const handleForzarGuardadoSesionResultado = async (ev, datosResultado) => {
-    if (!esAdminEfectivo || !ev) return;
+  const extraerTiempoSegundosJugadorApi = (jugador) => {
+    if (!jugador || typeof jugador !== 'object') return null;
+
+    const candidatosMs = [
+      jugador?.lastLapMs,
+      jugador?.bestLapMs,
+      jugador?.lapTimeMs,
+      jugador?.last_lap_ms,
+      jugador?.best_lap_ms,
+      jugador?.stageTimeMs,
+      jugador?.stage_time_ms,
+      jugador?.timeMs,
+      jugador?.time_ms,
+      jugador?.lastLap,
+      jugador?.bestLap
+    ];
+
+    for (const raw of candidatosMs) {
+      if (raw === null || raw === undefined || raw === '') continue;
+      const num = Number(raw);
+      if (!Number.isNaN(num) && num > 0) {
+        const seg = num >= 1000 ? num / 1000 : num;
+        return Number(seg.toFixed(3));
+      }
+      const parseado = parsearTiempoSegundos(raw);
+      if (parseado !== null && !Number.isNaN(parseado) && parseado > 0) {
+        return Number(parseado.toFixed(3));
+      }
+    }
+
+    return null;
+  };
+
+  const sincronizarTiemposDesdeAssettoHosting = async (ev, { silencioso = false } = {}) => {
+    if (!ev) return;
     const evId = String(ev.id);
     const apiBase = 'https://br.assettohosting.com:10314/api/v1';
     const token =
       import.meta.env.VITE_ASSETTO_API_TOKEN ||
       'ahsm_0a5fdc7e3c9fa77fdba10849c6f9855212f3c4c4d403577';
 
-    setEstadoGuardadoAdminResultado('CONSULTANDO ASSETTO HOSTING...');
+    if (!silencioso) {
+      setEstadoGuardadoAdminResultado('CONSULTANDO ASSETTO HOSTING...');
+    }
 
     let jugadoresApi = [];
     try {
       const res = await fetch(`${apiBase}/players`, {
-  headers: {
-    Accept: 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {})
-  }
-});
+        headers: {
+          Accept: 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json)) {
@@ -1691,15 +1727,23 @@ export default function App() {
     const matchTramo = String(tramoActivoTiempos || formSancionAdmin?.tramo || 'TRAMO 1').match(/(\d+)/);
     const tramoIdx = Math.max(0, (matchTramo ? parseInt(matchTramo[1], 10) : 1) - 1);
 
+    let sincronizados = 0;
+
     setResultadosEventos((prev) => {
       const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
-      const baseDato = prev[evId] || datosResultado || crearDatosResultadoInicialEvento(ev, insEv, miembros);
+      const baseDato = prev[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
       const clasActual = Array.isArray(baseDato.clasificacion) ? [...baseDato.clasificacion] : [];
-      let sincronizados = 0;
+      const usadosApiIdx = new Set();
 
       const nuevaClasificacion = clasActual.map((pilotoItem) => {
         const nombreNorm = String(pilotoItem.piloto || '').trim().toUpperCase();
-        const jugadorMatch = jugadoresApi.find((j) => {
+        const steamNorm = String(pilotoItem.steam_id || pilotoItem.steamId || '').trim();
+
+        const matchIdx = jugadoresApi.findIndex((j, idx) => {
+          if (usadosApiIdx.has(idx)) return false;
+          const jSteam = String(j?.steamId ?? j?.steam_id ?? '').trim();
+          if (steamNorm && jSteam && steamNorm === jSteam) return true;
+
           const jName = String(
             j?.name ?? j?.driverName ?? j?.player ?? j?.driver ?? ''
           )
@@ -1711,27 +1755,25 @@ export default function App() {
           );
         });
 
-        if (!jugadorMatch) return pilotoItem;
+        if (matchIdx === -1) return pilotoItem;
 
-        const rawMs = Number(
-          jugadorMatch?.lastLapMs ??
-            jugadorMatch?.bestLapMs ??
-            jugadorMatch?.lapTimeMs ??
-            jugadorMatch?.last_lap_ms ??
-            jugadorMatch?.best_lap_ms ??
-            0
-        );
+        const jugadorMatch = jugadoresApi[matchIdx];
+        const tiempoSeg = extraerTiempoSegundosJugadorApi(jugadorMatch);
+        if (tiempoSeg === null || tiempoSeg <= 0) return pilotoItem;
 
-        if (!rawMs || Number.isNaN(rawMs) || rawMs <= 0) return pilotoItem;
+        usadosApiIdx.add(matchIdx);
 
-        sincronizados += 1;
-        const tiempoSeg = Number((rawMs / 1000).toFixed(3));
         const tramosActuales = Array.isArray(pilotoItem.tramosSeg)
           ? [...pilotoItem.tramosSeg]
           : [null, null, null, null];
         while (tramosActuales.length <= tramoIdx) {
           tramosActuales.push(null);
         }
+
+        if (tramosActuales[tramoIdx] !== tiempoSeg) {
+          sincronizados += 1;
+        }
+
         tramosActuales[tramoIdx] = tiempoSeg;
 
         const valoresValidos = tramosActuales.filter(
@@ -1753,6 +1795,44 @@ export default function App() {
         };
       });
 
+      jugadoresApi.forEach((j, idx) => {
+        if (usadosApiIdx.has(idx)) return;
+        const tiempoSeg = extraerTiempoSegundosJugadorApi(j);
+        if (tiempoSeg === null || tiempoSeg <= 0) return;
+
+        const nombreApi = String(
+          j?.name ?? j?.driverName ?? j?.player ?? j?.driver ?? `PILOTO ${idx + 1}`
+        )
+          .trim()
+          .toUpperCase();
+
+        const miembroMatch = miembros.find(
+          (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreApi
+        );
+
+        const tramosNuevo = [null, null, null, null];
+        while (tramosNuevo.length <= tramoIdx) {
+          tramosNuevo.push(null);
+        }
+        tramosNuevo[tramoIdx] = tiempoSeg;
+
+        sincronizados += 1;
+        nuevaClasificacion.push({
+          id: `server-${j?.steamId || j?.steam_id || nombreApi}-${idx}`,
+          piloto: nombreApi,
+          steam_id: String(j?.steamId || j?.steam_id || ''),
+          categoria: 'GENERAL',
+          auto: String(j?.car?.name || j?.car || 'RALLY CAR').trim().toUpperCase(),
+          pais: String(j?.nation || miembroMatch?.nacionalidad || 'ARGENTINA').trim().toUpperCase(),
+          foto: miembroMatch?.avatar_url || FOTO_DEFAULT_FAMA,
+          tiempoBaseSeg: tiempoSeg,
+          penalizacionSeg: 0,
+          motivoSancion: '',
+          tramosSeg: tramosNuevo,
+          puntosAsignados: 0
+        });
+      });
+
       const siguiente = {
         ...prev,
         [evId]: {
@@ -1762,14 +1842,43 @@ export default function App() {
         }
       };
       guardarMapaResultadosEventos(siguiente);
-      setEstadoGuardadoAdminResultado(
-        sincronizados > 0
-          ? `IMPORTADOS ${sincronizados} TIEMPOS DE ASSETTO HOSTING (TRAMO ${tramoIdx + 1})`
-          : 'SESIÓN FORZADA • SIN TIEMPOS REGISTRADOS EN EL SERVER'
-      );
       return siguiente;
     });
+
+    if (!silencioso || sincronizados > 0) {
+      const horaAhora = new Date().toLocaleTimeString('es-AR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+      setEstadoGuardadoAdminResultado(
+        sincronizados > 0
+          ? `AUTO-GUARDADO: ${sincronizados} TIEMPO(S) REGISTRADOS EN TRAMO ${tramoIdx + 1} (${horaAhora})`
+          : `ESCANEADO (${horaAhora}) • SIN TIEMPOS NUEVOS EN EL SERVER`
+      );
+    }
   };
+
+  const handleForzarGuardadoSesionResultado = async (ev, _datosResultado) => {
+    if (!esAdminEfectivo || !ev) return;
+    await sincronizarTiemposDesdeAssettoHosting(ev, { silencioso: false });
+  };
+
+  useEffect(() => {
+    if (!autoEscaneoAssetto || !esAdminEfectivo || !eventoTiemposAbierto) return;
+
+    const evActual =
+      eventos.find((e) => String(e.id) === String(eventoTiemposAbierto.id)) ||
+      eventoTiemposAbierto;
+
+    sincronizarTiemposDesdeAssettoHosting(evActual, { silencioso: true });
+
+    const intervalo = setInterval(() => {
+      sincronizarTiemposDesdeAssettoHosting(evActual, { silencioso: true });
+    }, 5000);
+
+    return () => clearInterval(intervalo);
+  }, [autoEscaneoAssetto, esAdminEfectivo, eventoTiemposAbierto, tramoActivoTiempos, eventos, inscripciones, miembros]);
 
   const handleResetearResultadoEvento = (ev) => {
     if (!esAdminEfectivo || !ev) return;
@@ -6803,7 +6912,7 @@ export default function App() {
               </div>
 
               {esAdminEfectivo && (
-                <div className="rounded-2xl border border-white/15 bg-[#0a0f18] p-3.5 space-y-2.5">
+                <div className="rounded-2xl border border-white/15 bg-[#0a0f18] p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -6815,7 +6924,19 @@ export default function App() {
                             : 'bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 border-amber-500/40'
                         }`}
                       >
-                        ✏️ {modoEdicionTiemposAdmin ? 'EDITANDO TIEMPOS' : 'EDITAR TIEMPOS'}
+                        ✏️ {modoEdicionTiemposAdmin ? 'CERRAR EDICIÓN MANUAL' : 'EDITAR TIEMPOS (1 X 1)'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAutoEscaneoAssetto((prev) => !prev)}
+                        className={`font-wrc text-xs font-black px-3.5 py-2 rounded-xl border transition cursor-pointer ${
+                          autoEscaneoAssetto
+                            ? 'bg-emerald-400 text-slate-950 border-emerald-300 shadow-md shadow-emerald-400/20'
+                            : 'bg-neutral-900 hover:bg-neutral-800 text-emerald-300 border-emerald-500/40'
+                        }`}
+                      >
+                        {autoEscaneoAssetto ? '🟢 AUTO-ESCANEO 5S: ON' : '⏱️ AUTO-ESCANEO 5S: OFF'}
                       </button>
 
                       <button
@@ -6848,6 +6969,141 @@ export default function App() {
                       </span>
                     )}
                   </div>
+
+                  {modoEdicionTiemposAdmin && (
+                    <div className="rounded-xl border border-amber-400/35 bg-neutral-950/90 p-3 space-y-3 pt-3 border-t border-white/10">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-wrc text-xs text-amber-300">
+                          GRILLA MANUAL POR PILOTO Y TRAMO (SE GUARDA AUTOMÁTICAMENTE AL SALIR DEL CAMPO)
+                        </span>
+                        <span className="font-mono text-[10px] text-neutral-400">
+                          FORMATO: MM:SS.mmm (EJ: 01:33.672) O SEGUNDOS (93.672)
+                        </span>
+                      </div>
+
+                      <form
+                        onSubmit={(e) => handleAgregarPilotoResultado(e, evT.id)}
+                        className="grid grid-cols-1 sm:grid-cols-5 gap-2"
+                      >
+                        <input
+                          type="text"
+                          placeholder="NUEVO PILOTO"
+                          value={formAgregarPilotoResultado.piloto}
+                          onChange={(e) =>
+                            setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, piloto: e.target.value })
+                          }
+                          className="bg-neutral-900 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                          required
+                        />
+                        <input
+                          type="text"
+                          placeholder="CATEGORÍA (EJ: RC2)"
+                          value={formAgregarPilotoResultado.categoria}
+                          onChange={(e) =>
+                            setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, categoria: e.target.value })
+                          }
+                          className="bg-neutral-900 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        />
+                        <input
+                          type="text"
+                          placeholder="AUTO"
+                          value={formAgregarPilotoResultado.auto}
+                          onChange={(e) =>
+                            setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, auto: e.target.value })
+                          }
+                          className="bg-neutral-900 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        />
+                        <input
+                          type="text"
+                          placeholder="TIEMPO T1 (01:33.672)"
+                          value={formAgregarPilotoResultado.tiempo}
+                          onChange={(e) =>
+                            setFormAgregarPilotoResultado({ ...formAgregarPilotoResultado, tiempo: e.target.value })
+                          }
+                          className="bg-neutral-900 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono outline-none focus:border-[#38bdf8]"
+                          required
+                        />
+                        <button
+                          type="submit"
+                          className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
+                        >
+                          + AGREGAR PILOTO
+                        </button>
+                      </form>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-[11px]">
+                          <thead>
+                            <tr className="border-b border-white/10 font-wrc text-[10px] text-amber-300">
+                              <th className="py-1.5 px-2">PILOTO</th>
+                              <th className="py-1.5 px-2">CAT / AUTO</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 1</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 2</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 3</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 4</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-white/[0.06]">
+                            {(resT.clasificacion || []).length === 0 ? (
+                              <tr>
+                                <td colSpan={6} className="py-4 text-center font-wrc text-xs text-neutral-400">
+                                  AGREGÁ UN PILOTO ARRIBA PARA CARGAR SUS TIEMPOS 1 POR 1
+                                </td>
+                              </tr>
+                            ) : (
+                              (resT.clasificacion || []).map((pil) => {
+                                const arrTr = Array.isArray(pil.tramosSeg) ? pil.tramosSeg : [];
+                                return (
+                                  <tr key={pil.id} className="hover:bg-white/[0.03]">
+                                    <td className="py-1.5 px-2 font-wrc text-xs text-white whitespace-nowrap">
+                                      {pil.piloto}
+                                    </td>
+                                    <td className="py-1.5 px-2 font-wrc text-[10px] text-neutral-400 whitespace-nowrap">
+                                      {pil.categoria || 'GENERAL'} • {pil.auto || '-'}
+                                    </td>
+                                    {[0, 1, 2, 3].map((tIdx) => {
+                                      const valActual =
+                                        typeof arrTr[tIdx] === 'number' && !Number.isNaN(arrTr[tIdx]) && arrTr[tIdx] > 0
+                                          ? formatearTiempoRally(arrTr[tIdx])
+                                          : '';
+                                      return (
+                                        <td key={`${pil.id}-t${tIdx}`} className="py-1.5 px-1.5 text-center">
+                                          <input
+                                            type="text"
+                                            key={`${pil.id}-t${tIdx}-${valActual}`}
+                                            defaultValue={valActual}
+                                            placeholder="--:--.---"
+                                            onBlur={(e) => {
+                                              const raw = e.target.value.trim();
+                                              if (!raw) return;
+                                              const seg = parsearTiempoSegundos(raw);
+                                              if (seg === null) {
+                                                setEstadoGuardadoAdminResultado(
+                                                  `FORMATO INVÁLIDO EN ${pil.piloto} (T${tIdx + 1}): USÁ MM:SS.mmm`
+                                                );
+                                                return;
+                                              }
+                                              handleEditarTramoPiloto(evT.id, pil.id, tIdx, raw);
+                                            }}
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') {
+                                                e.currentTarget.blur();
+                                              }
+                                            }}
+                                            className="w-24 bg-neutral-900 border border-white/15 focus:border-amber-400 rounded-lg px-2 py-1 text-center font-mono text-[11px] text-white outline-none"
+                                          />
+                                        </td>
+                                      );
+                                    })}
+                                  </tr>
+                                );
+                              })
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 
