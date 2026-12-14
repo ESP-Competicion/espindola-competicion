@@ -4706,7 +4706,7 @@ export default function App() {
                                         {formatearTiempoRally(fila.tiempoTotalSeg)}
                                       </td>
                                       <td className="whitespace-nowrap py-2 px-2 text-right font-mono text-[10px] text-neutral-400">
-                                        {idx === 0 ? '-' : `+${difPrimero.toFixed(3)}s`}
+                                        {idx === 0 ? '-' : `+${formatearTiempoRally(difPrimero)}`}
                                       </td>
                                       {esAdminEfectivo && (
                                         <td className="whitespace-nowrap py-2 px-2 text-right">
@@ -7350,15 +7350,15 @@ export default function App() {
                               const tiempoMostrar = fila.tieneTiempo ? fila.valorOrden : null;
                               const dif1 =
                                 tiempoMostrar !== null && mejorTramoSeg !== null && idx > 0
-                                  ? `+${(tiempoMostrar - mejorTramoSeg).toFixed(3)}`
-                                  : '0.0';
+                                  ? `+${formatearTiempoRally(Math.max(0, tiempoMostrar - mejorTramoSeg))}`
+                                  : '00:00.000';
                               const prevFila = idx > 0 ? filasTramo[idx - 1] : null;
                               const difAnt =
                                 tiempoMostrar !== null &&
                                 prevFila &&
                                 prevFila.tieneTiempo &&
                                 idx > 0
-                                  ? `+${(tiempoMostrar - prevFila.valorOrden).toFixed(3)}`
+                                  ? `+${formatearTiempoRally(Math.max(0, tiempoMostrar - prevFila.valorOrden))}`
                                   : '-';
 
                               return (
@@ -7455,15 +7455,15 @@ export default function App() {
                               const totalMostrar = fila.totalSeg !== null ? fila.totalSeg : null;
                               const dif1 =
                                 totalMostrar !== null && mejorGeneralSeg !== null && idx > 0
-                                  ? `+${(totalMostrar - mejorGeneralSeg).toFixed(3)}`
-                                  : '0.0';
+                                  ? `+${formatearTiempoRally(Math.max(0, totalMostrar - mejorGeneralSeg))}`
+                                  : '00:00.000';
                               const prevFila = idx > 0 ? filasGeneral[idx - 1] : null;
                               const difAnt =
                                 totalMostrar !== null &&
                                 prevFila &&
                                 prevFila.totalSeg !== null &&
                                 idx > 0
-                                  ? `+${(totalMostrar - prevFila.totalSeg).toFixed(3)}`
+                                  ? `+${formatearTiempoRally(Math.max(0, totalMostrar - prevFila.totalSeg))}`
                                   : '-';
 
                               return (
