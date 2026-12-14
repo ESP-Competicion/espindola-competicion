@@ -1667,11 +1667,11 @@ export default function App() {
     let jugadoresApi = [];
     try {
       const res = await fetch(`${apiBase}/players`, {
-        headers: {
-          Accept: 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}`, 'X-API-Key': token } : {})
-        }
-      });
+  headers: {
+    Accept: 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
+  }
+});
       if (res.ok) {
         const json = await res.json();
         if (Array.isArray(json)) {
