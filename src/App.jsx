@@ -183,13 +183,12 @@ const crearDatosResultadoInicialEvento = (ev, inscriptosEvento = [], miembrosLis
     .filter(Boolean);
   const categoriasFinales = categoriasBase.length > 0 ? categoriasBase : ['GENERAL'];
 
-  const basePilotos = inscriptosEvento.length > 0
+  const basePilotos = Array.isArray(inscriptosEvento)
     ? inscriptosEvento.map((ins, idx) => {
         const nombreP = (ins.nombre_piloto || `PILOTO ${idx + 1}`).trim().toUpperCase();
         const miembroMatch = miembrosLista.find(
           (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreP
         );
-        const tramosBase = [60 + idx * 1.8, 58 + idx * 2.1, 62 + idx * 1.5, 60 + idx * 2.05];
         return {
           id: ins.id || `piloto-${idx + 1}`,
           piloto: nombreP,
@@ -197,84 +196,21 @@ const crearDatosResultadoInicialEvento = (ev, inscriptosEvento = [], miembrosLis
           auto: (ins.auto_seleccionado || ev?.modelos_autos || 'RALLY CAR').trim().toUpperCase(),
           pais: (ins.pais_origen || miembroMatch?.nacionalidad || 'ARGENTINA').trim().toUpperCase(),
           foto: miembroMatch?.avatar_url || FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: tramosBase.reduce((acc, n) => acc + n, 0),
+          tiempoBaseSeg: null,
           penalizacionSeg: 0,
           motivoSancion: '',
-          tramosSeg: tramosBase,
-          puntosAsignados: Math.max(1, 25 - idx * 3)
+          tramosSeg: [null, null, null, null],
+          puntosAsignados: 0
         };
       })
-    : [
-        {
-          id: 'p-1',
-          piloto: 'LEO ESPÍNDOLA',
-          categoria: categoriasFinales[0],
-          auto: 'VW GOL TREND',
-          pais: 'ARGENTINA',
-          foto: FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: 238.42,
-          penalizacionSeg: 0,
-          motivoSancion: '',
-          tramosSeg: [59.1, 58.6, 60.4, 60.32],
-          puntosAsignados: 25
-        },
-        {
-          id: 'p-2',
-          piloto: 'PEDRO LANINHA',
-          categoria: categoriasFinales[1] || categoriasFinales[0],
-          auto: 'CLIO RALLY5',
-          pais: 'BRASIL',
-          foto: FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: 242.85,
-          penalizacionSeg: 0,
-          motivoSancion: '',
-          tramosSeg: [60.2, 59.8, 61.5, 61.35],
-          puntosAsignados: 20
-        },
-        {
-          id: 'p-3',
-          piloto: 'PILOTO INVITADO #3',
-          categoria: categoriasFinales[0],
-          auto: 'PEUGEOT 208',
-          pais: 'ARGENTINA',
-          foto: FOTO_DEFAULT_FAMA,
-          tiempoBaseSeg: 246.19,
-          penalizacionSeg: 0,
-          motivoSancion: '',
-          tramosSeg: [61.0, 61.2, 62.1, 61.89],
-          puntosAsignados: 16
-        }
-      ];
-
-  const cantidadTramos = Math.max(
-    4,
-    ...(basePilotos.map((p) => (Array.isArray(p.tramosSeg) ? p.tramosSeg.length : 0)))
-  );
-
-  const recordsTramos = Array.from({ length: cantidadTramos }, (_, tramoIdx) => {
-    let mejorPiloto = basePilotos[0];
-    let mejorSeg = mejorPiloto?.tramosSeg?.[tramoIdx] ?? 60;
-    for (const p of basePilotos) {
-      const seg = p.tramosSeg?.[tramoIdx];
-      if (typeof seg === 'number' && seg < mejorSeg) {
-        mejorSeg = seg;
-        mejorPiloto = p;
-      }
-    }
-    return {
-      tramo: `TRAMO ${tramoIdx + 1}`,
-      piloto: mejorPiloto?.piloto || 'PILOTO',
-      auto: mejorPiloto?.auto || 'RALLY CAR',
-      tiempoSeg: mejorSeg
-    };
-  });
+    : [];
 
   return {
-    finalizadoEn: new Date().toISOString(),
+    finalizadoEn: null,
     puntosEnviados: false,
     puntosEnviadosEn: null,
     clasificacion: basePilotos,
-    recordsTramos,
+    recordsTramos: [],
     sanciones: []
   };
 };
@@ -581,6 +517,11 @@ export default function App() {
   const [imagenesEventosLocales, setImagenesEventosLocales] = useState(() => leerMapaImagenesEventos());
   const [resultadosEventos, setResultadosEventos] = useState(() => leerMapaResultadosEventos());
   const [eventoResultadoAbierto, setEventoResultadoAbierto] = useState(null);
+  const [eventoTiemposAbierto, setEventoTiemposAbierto] = useState(null);
+  const [tramoActivoTiempos, setTramoActivoTiempos] = useState('TRAMO 1');
+  const [filtroCategoriaTiempos, setFiltroCategoriaTiempos] = useState('TODAS');
+  const [menuCatTiemposAbierto, setMenuCatTiemposAbierto] = useState(false);
+  const [modoEdicionTiemposAdmin, setModoEdicionTiemposAdmin] = useState(false);
   const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
   const [menuCategoriasResultadoAbierto, setMenuCategoriasResultadoAbierto] = useState(false);
   const [filtroCategoriaResultado, setFiltroCategoriaResultado] = useState('GENERAL');
@@ -1490,15 +1431,15 @@ export default function App() {
     const { error } = await api
       .from('eventos')
       .eq('id', ev.id)
-      .update({ finalizado: 1, archivado: 1 });
+      .update({ finalizado: 1 });
 
     if (error) {
-      await api.from('eventos').eq('id', ev.id).update({ archivado: 1 });
+      console.error('Error al marcar evento como finalizado:', error.message);
     }
 
     setEventos((prev) =>
       prev.map((item) =>
-        String(item.id) === evId ? { ...item, finalizado: 1, archivado: 1 } : item
+        String(item.id) === evId ? { ...item, finalizado: 1 } : item
       )
     );
 
@@ -1733,63 +1674,82 @@ export default function App() {
       });
       if (res.ok) {
         const json = await res.json();
-        jugadoresApi = Array.isArray(json)
-          ? json
-          : Array.isArray(json?.players)
-            ? json.players
-            : Array.isArray(json?.data)
-              ? json.data
-              : [];
+        if (Array.isArray(json)) {
+          jugadoresApi = json;
+        } else if (Array.isArray(json?.players)) {
+          jugadoresApi = json.players;
+        } else if (Array.isArray(json?.data)) {
+          jugadoresApi = json.data;
+        } else if (json && typeof json === 'object') {
+          jugadoresApi = Object.values(json).filter((item) => item && typeof item === 'object');
+        }
       }
     } catch {
       jugadoresApi = [];
     }
 
-    const matchTramo = String(formSancionAdmin.tramo || 'TRAMO 1').match(/(\d+)/);
+    const matchTramo = String(tramoActivoTiempos || formSancionAdmin?.tramo || 'TRAMO 1').match(/(\d+)/);
     const tramoIdx = Math.max(0, (matchTramo ? parseInt(matchTramo[1], 10) : 1) - 1);
 
     setResultadosEventos((prev) => {
-      const baseDato = prev[evId] || datosResultado;
+      const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+      const baseDato = prev[evId] || datosResultado || crearDatosResultadoInicialEvento(ev, insEv, miembros);
       const clasActual = Array.isArray(baseDato.clasificacion) ? [...baseDato.clasificacion] : [];
-      let actualizados = 0;
+      let sincronizados = 0;
 
       const nuevaClasificacion = clasActual.map((pilotoItem) => {
         const nombreNorm = String(pilotoItem.piloto || '').trim().toUpperCase();
         const jugadorMatch = jugadoresApi.find((j) => {
-          const jName = String(j?.name || j?.driverName || j?.player || '').trim().toUpperCase();
+          const jName = String(
+            j?.name ?? j?.driverName ?? j?.player ?? j?.driver ?? ''
+          )
+            .trim()
+            .toUpperCase();
           return (
             jName &&
             (jName === nombreNorm || jName.includes(nombreNorm) || nombreNorm.includes(jName))
           );
         });
 
-        const rawMs = Number(
-          jugadorMatch?.bestLapMs ?? jugadorMatch?.lastLapMs ?? jugadorMatch?.lapTimeMs ?? 0
-        );
-        if (!rawMs || Number.isNaN(rawMs) || rawMs <= 0) {
-          return pilotoItem;
-        }
+        if (!jugadorMatch) return pilotoItem;
 
-        actualizados += 1;
+        const rawMs = Number(
+          jugadorMatch?.lastLapMs ??
+            jugadorMatch?.bestLapMs ??
+            jugadorMatch?.lapTimeMs ??
+            jugadorMatch?.last_lap_ms ??
+            jugadorMatch?.best_lap_ms ??
+            0
+        );
+
+        if (!rawMs || Number.isNaN(rawMs) || rawMs <= 0) return pilotoItem;
+
+        sincronizados += 1;
         const tiempoSeg = Number((rawMs / 1000).toFixed(3));
         const tramosActuales = Array.isArray(pilotoItem.tramosSeg)
           ? [...pilotoItem.tramosSeg]
-          : [];
+          : [null, null, null, null];
         while (tramosActuales.length <= tramoIdx) {
-          tramosActuales.push(0);
+          tramosActuales.push(null);
         }
         tramosActuales[tramoIdx] = tiempoSeg;
 
-        const nuevaSumaBase = Number(
-          tramosActuales
-            .reduce((acc, val) => (typeof val === 'number' && !Number.isNaN(val) ? acc + val : acc), 0)
-            .toFixed(3)
+        const valoresValidos = tramosActuales.filter(
+          (v) => typeof v === 'number' && !Number.isNaN(v) && v > 0
         );
+        const sumaBase =
+          valoresValidos.length > 0
+            ? Number(valoresValidos.reduce((acc, v) => acc + v, 0).toFixed(3))
+            : null;
 
         return {
           ...pilotoItem,
+          auto:
+            String(jugadorMatch?.car?.name || jugadorMatch?.car || pilotoItem.auto || 'RALLY CAR')
+              .trim()
+              .toUpperCase(),
           tramosSeg: tramosActuales,
-          tiempoBaseSeg: nuevaSumaBase
+          tiempoBaseSeg: sumaBase
         };
       });
 
@@ -1803,9 +1763,9 @@ export default function App() {
       };
       guardarMapaResultadosEventos(siguiente);
       setEstadoGuardadoAdminResultado(
-        actualizados > 0
-          ? `SESIÓN GUARDADA (${actualizados} PILOTOS EN TRAMO ${tramoIdx + 1})`
-          : 'SESIÓN FORZADA Y GUARDADA (SIN TIEMPOS NUEVOS EN SERVER)'
+        sincronizados > 0
+          ? `IMPORTADOS ${sincronizados} TIEMPOS DE ASSETTO HOSTING (TRAMO ${tramoIdx + 1})`
+          : 'SESIÓN FORZADA • SIN TIEMPOS REGISTRADOS EN EL SERVER'
       );
       return siguiente;
     });
@@ -3012,7 +2972,34 @@ export default function App() {
     setEventoResultadoAbierto(ev);
     setPestanaActiva('resultados');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }
+
+  const handleAbrirTiemposEvento = (ev) => {
+    if (!ev) return;
+    const evId = String(ev.id);
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+    const datoRes = resultadosEventos[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
+
+    if (!resultadosEventos[evId]) {
+      setResultadosEventos((prev) => {
+        const siguiente = { ...prev, [evId]: datoRes };
+        guardarMapaResultadosEventos(siguiente);
+        return siguiente;
+      });
+    }
+
+    setTramoActivoTiempos('TRAMO 1');
+    setFiltroCategoriaTiempos('TODAS');
+    setMenuCatTiemposAbierto(false);
+    setModoEdicionTiemposAdmin(false);
+    setEstadoGuardadoAdminResultado('');
+    setFormSancionAdmin((prev) => ({
+      ...prev,
+      pilotoId: datoRes.clasificacion?.[0]?.id || '',
+      tramo: 'TRAMO 1'
+    }));
+    setEventoTiemposAbierto(ev);
+  };;
 
   const pilotosOficiales = ordenarPorNacionalidad(
     miembros.filter((m) => Number(m.es_oficial) === 1)
@@ -5042,7 +5029,7 @@ export default function App() {
 
                       <button
                         type="button"
-                        onClick={() => handleVerTiemposEvento(ev)}
+                        onClick={() => handleAbrirTiemposEvento(ev)}
                         className="bg-sky-950/80 hover:bg-sky-900 text-sky-200 border border-sky-400/40 font-wrc text-[10px] font-black px-2.5 py-1.5 rounded-lg transition cursor-pointer"
                       >
                         TIEMPOS
@@ -6698,6 +6685,431 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {eventoTiemposAbierto && (() => {
+        const evT =
+          eventos.find((e) => String(e.id) === String(eventoTiemposAbierto.id)) ||
+          eventoTiemposAbierto;
+        const evTId = String(evT.id);
+        const insT = inscripciones.filter((i) => String(i.evento_id) === evTId);
+        const resT =
+          resultadosEventos[evTId] || crearDatosResultadoInicialEvento(evT, insT, miembros);
+
+        const categoriasDisponiblesT = [
+          'TODAS',
+          ...Array.from(
+            new Set([
+              ...(evT.categorias || '')
+                .split(',')
+                .map((c) => c.trim().toUpperCase())
+                .filter(Boolean),
+              ...(resT.clasificacion || []).map((p) => (p.categoria || 'GENERAL').toUpperCase())
+            ])
+          )
+        ];
+
+        const pestanasTramo = ['TRAMO 1', 'TRAMO 2', 'TRAMO 3', 'TRAMO 4', 'TIEMPO GENERAL'];
+        const esGeneral = tramoActivoTiempos === 'TIEMPO GENERAL';
+        const matchTr = String(tramoActivoTiempos).match(/(\d+)/);
+        const idxTramoActual = matchTr ? Math.max(0, parseInt(matchTr[1], 10) - 1) : 0;
+        const etiquetaTramoCorto = esGeneral ? 'GENERAL' : `TRAMO 0${idxTramoActual + 1}`;
+
+        const pilotosFiltrados = (resT.clasificacion || []).filter((p) =>
+          filtroCategoriaTiempos === 'TODAS'
+            ? true
+            : String(p.categoria || 'GENERAL').toUpperCase() === filtroCategoriaTiempos
+        );
+
+        const filasTramo = pilotosFiltrados
+          .map((p) => {
+            const tramosArr = Array.isArray(p.tramosSeg) ? p.tramosSeg : [];
+            const valTramo = tramosArr[idxTramoActual];
+            const pen = parseFloat(p.penalizacionSeg) || 0;
+            const tieneTiempo = typeof valTramo === 'number' && !Number.isNaN(valTramo) && valTramo > 0;
+            return {
+              ...p,
+              tramosArr,
+              pen,
+              tieneTiempo,
+              valorOrden: tieneTiempo ? valTramo + (idxTramoActual === 0 ? pen : 0) : Infinity
+            };
+          })
+          .sort((a, b) => a.valorOrden - b.valorOrden);
+
+        const mejorTramoSeg = filasTramo.find((f) => f.tieneTiempo)?.valorOrden ?? null;
+
+        const filasGeneral = pilotosFiltrados
+          .map((p) => {
+            const tramosArr = Array.isArray(p.tramosSeg) ? p.tramosSeg : [];
+            const limiteTramos = esGeneral ? tramosArr.length : idxTramoActual + 1;
+            const tramosHastaAqui = tramosArr.slice(0, limiteTramos);
+            const validos = tramosHastaAqui.filter(
+              (v) => typeof v === 'number' && !Number.isNaN(v) && v > 0
+            );
+            const pen = parseFloat(p.penalizacionSeg) || 0;
+            const totalSeg =
+              validos.length > 0
+                ? validos.reduce((acc, v) => acc + v, 0) + pen
+                : pen > 0
+                  ? pen
+                  : null;
+            return {
+              ...p,
+              tramosArr,
+              pen,
+              totalSeg,
+              valorOrden: totalSeg !== null ? totalSeg : Infinity
+            };
+          })
+          .sort((a, b) => a.valorOrden - b.valorOrden);
+
+        const mejorGeneralSeg = filasGeneral.find((f) => f.totalSeg !== null)?.totalSeg ?? null;
+
+        const filasExportPdf = (resT.clasificacion || []).map((p) => {
+          const tramosArr = Array.isArray(p.tramosSeg) ? p.tramosSeg : [];
+          const validos = tramosArr.filter((v) => typeof v === 'number' && !Number.isNaN(v) && v > 0);
+          const pen = parseFloat(p.penalizacionSeg) || 0;
+          const totalSeg =
+            validos.length > 0 ? validos.reduce((acc, v) => acc + v, 0) + pen : pen;
+          return {
+            ...p,
+            tramosArr,
+            tiempoTotalSeg: totalSeg
+          };
+        });
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
+            <div className="bg-[#070b12]/95 border border-[#38bdf8]/45 rounded-2xl w-full max-w-6xl p-4 sm:p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto scroll-sutil-panel space-y-4 normal-case">
+              <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
+                <div>
+                  <span className="font-wrc text-[10px] tracking-[0.16em] text-[#38bdf8]">
+                    TIEMPOS EN VIVO DEL RALLY • {esAdminEfectivo ? 'VISTA ADMIN' : 'EN VIVO'}
+                  </span>
+                  <h3 className="font-wrc text-lg sm:text-xl text-white">
+                    {evT.titulo}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEventoTiemposAbierto(null);
+                    setMenuCatTiemposAbierto(false);
+                  }}
+                  className="text-neutral-400 hover:text-white text-sm px-2 py-1 rounded-lg bg-neutral-900 border border-white/10 cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {esAdminEfectivo && (
+                <div className="rounded-2xl border border-white/15 bg-[#0a0f18] p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setModoEdicionTiemposAdmin(!modoEdicionTiemposAdmin)}
+                        className={`font-wrc text-xs font-black px-3.5 py-2 rounded-xl border transition cursor-pointer ${
+                          modoEdicionTiemposAdmin
+                            ? 'bg-amber-400 text-slate-950 border-amber-300'
+                            : 'bg-amber-950/60 hover:bg-amber-900/70 text-amber-200 border-amber-500/40'
+                        }`}
+                      >
+                        ✏️ {modoEdicionTiemposAdmin ? 'EDITANDO TIEMPOS' : 'EDITAR TIEMPOS'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDescargarPdfResultado(
+                            evT,
+                            resT,
+                            filasExportPdf,
+                            categoriasDisponiblesT.filter((c) => c !== 'TODAS')
+                          )
+                        }
+                        className="bg-sky-950/75 hover:bg-sky-900 text-sky-200 border border-sky-400/40 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer"
+                      >
+                        📄 DESCARGAR PDF
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleForzarGuardadoSesionResultado(evT, resT)}
+                        className="bg-red-600 hover:bg-red-500 text-white border border-red-400/60 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer shadow-lg shadow-red-600/20"
+                      >
+                        ⚡ FORZAR GUARDADO DE SESIÓN
+                      </button>
+                    </div>
+
+                    {estadoGuardadoAdminResultado && (
+                      <span className="font-wrc text-[10px] text-emerald-300 bg-emerald-500/15 border border-emerald-400/35 px-3 py-1 rounded-full">
+                        ✓ {estadoGuardadoAdminResultado}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              <div className="rounded-2xl border border-[#38bdf8]/40 bg-[#0d1420]/95 shadow-xl overflow-visible">
+                <div className="px-4 py-3 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+                  <div className="relative z-30">
+                    <button
+                      type="button"
+                      onClick={() => setMenuCatTiemposAbierto(!menuCatTiemposAbierto)}
+                      className="bg-neutral-950 hover:bg-neutral-900 text-white border border-[#38bdf8]/50 font-wrc text-xs font-black px-4 py-2 rounded-xl transition cursor-pointer flex items-center gap-2"
+                    >
+                      <span>CAT: {filtroCategoriaTiempos}</span>
+                      <span>▾</span>
+                    </button>
+
+                    {menuCatTiemposAbierto && (
+                      <div className="absolute left-0 mt-1.5 min-w-[180px] rounded-xl bg-neutral-950 border border-[#38bdf8]/50 shadow-2xl py-1.5 z-50">
+                        {categoriasDisponiblesT.map((cat) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              setFiltroCategoriaTiempos(cat);
+                              setMenuCatTiemposAbierto(false);
+                            }}
+                            className={`w-full text-left px-3.5 py-2 font-wrc text-[11px] transition cursor-pointer flex items-center justify-between ${
+                              filtroCategoriaTiempos === cat
+                                ? 'bg-[#38bdf8]/20 text-[#38bdf8] font-black'
+                                : 'text-white hover:bg-white/10'
+                            }`}
+                          >
+                            <span>{cat}</span>
+                            {filtroCategoriaTiempos === cat && <span>✓</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 bg-neutral-950/90 p-1.5 rounded-xl border border-white/10">
+                    {pestanasTramo.map((tab) => {
+                      const activa = tramoActivoTiempos === tab;
+                      return (
+                        <button
+                          key={tab}
+                          type="button"
+                          onClick={() => {
+                            setTramoActivoTiempos(tab);
+                            setFormSancionAdmin((prev) => ({
+                              ...prev,
+                              tramo: tab === 'TIEMPO GENERAL' ? 'TRAMO 1' : tab
+                            }));
+                          }}
+                          className={`font-wrc text-[11px] font-black px-3.5 py-1.5 rounded-lg transition cursor-pointer ${
+                            activa
+                              ? 'bg-[#38bdf8] text-slate-950 shadow'
+                              : 'text-neutral-300 hover:text-white hover:bg-white/5'
+                          }`}
+                        >
+                          {tab}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
+                  <div className="p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <span className="font-wrc text-xs text-[#38bdf8] flex items-center gap-1.5">
+                        <span>⏱️</span>
+                        <span>TIEMPO {etiquetaTramoCorto}</span>
+                      </span>
+                      <span className="font-wrc text-[10px] text-neutral-400">
+                        FILTRO: {filtroCategoriaTiempos}
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-[11px]">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[10px] font-wrc text-neutral-400">
+                            <th className="py-1.5 px-2">POS</th>
+                            <th className="py-1.5 px-2">PILOTO / AUTO</th>
+                            <th className="py-1.5 px-2 text-right">TIEMPO</th>
+                            <th className="py-1.5 px-2 text-right">DIF 1º</th>
+                            <th className="py-1.5 px-2 text-right">DIF ANT</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {filasTramo.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="py-6 text-center font-wrc text-xs text-neutral-400">
+                                SIN PILOTOS REGISTRADOS
+                              </td>
+                            </tr>
+                          ) : (
+                            filasTramo.map((fila, idx) => {
+                              const tiempoMostrar = fila.tieneTiempo ? fila.valorOrden : null;
+                              const dif1 =
+                                tiempoMostrar !== null && mejorTramoSeg !== null && idx > 0
+                                  ? `+${(tiempoMostrar - mejorTramoSeg).toFixed(3)}`
+                                  : '0.0';
+                              const prevFila = idx > 0 ? filasTramo[idx - 1] : null;
+                              const difAnt =
+                                tiempoMostrar !== null &&
+                                prevFila &&
+                                prevFila.tieneTiempo &&
+                                idx > 0
+                                  ? `+${(tiempoMostrar - prevFila.valorOrden).toFixed(3)}`
+                                  : '-';
+
+                              return (
+                                <tr key={fila.id || idx} className="hover:bg-white/[0.03]">
+                                  <td className="py-2 px-2 font-mono font-black text-[#38bdf8]">
+                                    #{idx + 1}
+                                  </td>
+                                  <td className="py-2 px-2 leading-tight">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-wrc text-xs text-white">{fila.piloto}</span>
+                                      {fila.pen > 0 && (
+                                        <span className="font-wrc text-[10px] text-amber-400">
+                                          (+{fila.pen}S)
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="block font-wrc text-[9px] text-neutral-400">
+                                      {fila.auto} - [{fila.categoria || 'GENERAL'}]
+                                    </span>
+                                  </td>
+                                  <td className="py-2 px-2 text-right font-mono font-bold text-white">
+                                    {esAdminEfectivo && modoEdicionTiemposAdmin && !esGeneral ? (
+                                      <input
+                                        type="text"
+                                        placeholder="MM:SS.mmm"
+                                        defaultValue={
+                                          typeof fila.tramosArr?.[idxTramoActual] === 'number' &&
+                                          fila.tramosArr[idxTramoActual] > 0
+                                            ? formatearTiempoRally(fila.tramosArr[idxTramoActual])
+                                            : ''
+                                        }
+                                        onBlur={(e) =>
+                                          handleEditarTramoPiloto(
+                                            evT.id,
+                                            fila.id,
+                                            idxTramoActual,
+                                            e.target.value
+                                          )
+                                        }
+                                        className="w-24 bg-neutral-950 border border-[#38bdf8]/50 rounded px-1.5 py-0.5 text-right font-mono text-[11px] text-white outline-none"
+                                      />
+                                    ) : tiempoMostrar !== null ? (
+                                      formatearTiempoRally(tiempoMostrar)
+                                    ) : (
+                                      <span className="text-neutral-500">--:--.---</span>
+                                    )}
+                                  </td>
+                                  <td className="py-2 px-2 text-right font-mono text-[#38bdf8]">
+                                    {tiempoMostrar !== null ? dif1 : '-'}
+                                  </td>
+                                  <td className="py-2 px-2 text-right font-mono text-neutral-400">
+                                    {tiempoMostrar !== null ? difAnt : '-'}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <span className="font-wrc text-xs text-amber-300 flex items-center gap-1.5">
+                        <span>🏆</span>
+                        <span>CLASIFICACIÓN GENERAL ACUMULADA</span>
+                      </span>
+                      <span className="font-wrc text-[10px] text-neutral-400">
+                        HASTA {etiquetaTramoCorto}
+                      </span>
+                    </div>
+
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left border-collapse text-[11px]">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[10px] font-wrc text-neutral-400">
+                            <th className="py-1.5 px-2">POS</th>
+                            <th className="py-1.5 px-2">PILOTO / AUTO</th>
+                            <th className="py-1.5 px-2 text-right">TOTAL</th>
+                            <th className="py-1.5 px-2 text-right">DIF 1º</th>
+                            <th className="py-1.5 px-2 text-right">DIF ANT</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/[0.06]">
+                          {filasGeneral.length === 0 ? (
+                            <tr>
+                              <td colSpan={5} className="py-6 text-center font-wrc text-xs text-neutral-400">
+                                SIN PILOTOS REGISTRADOS
+                              </td>
+                            </tr>
+                          ) : (
+                            filasGeneral.map((fila, idx) => {
+                              const totalMostrar = fila.totalSeg !== null ? fila.totalSeg : null;
+                              const dif1 =
+                                totalMostrar !== null && mejorGeneralSeg !== null && idx > 0
+                                  ? `+${(totalMostrar - mejorGeneralSeg).toFixed(3)}`
+                                  : '0.0';
+                              const prevFila = idx > 0 ? filasGeneral[idx - 1] : null;
+                              const difAnt =
+                                totalMostrar !== null &&
+                                prevFila &&
+                                prevFila.totalSeg !== null &&
+                                idx > 0
+                                  ? `+${(totalMostrar - prevFila.totalSeg).toFixed(3)}`
+                                  : '-';
+
+                              return (
+                                <tr key={fila.id || idx} className="hover:bg-white/[0.03]">
+                                  <td className="py-2 px-2 font-mono font-black text-[#38bdf8]">
+                                    #{idx + 1}
+                                  </td>
+                                  <td className="py-2 px-2 leading-tight">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <span className="font-wrc text-xs text-white">{fila.piloto}</span>
+                                      {fila.pen > 0 && (
+                                        <span className="font-wrc text-[10px] text-amber-400">
+                                          (+{fila.pen}S)
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="block font-wrc text-[9px] text-neutral-400">
+                                      {fila.auto} - [{fila.categoria || 'GENERAL'}]
+                                    </span>
+                                  </td>
+                                  <td className="py-2 px-2 text-right font-mono font-bold text-[#38bdf8]">
+                                    {totalMostrar !== null ? (
+                                      formatearTiempoRally(totalMostrar)
+                                    ) : (
+                                      <span className="text-neutral-500">--:--.---</span>
+                                    )}
+                                  </td>
+                                  <td className="py-2 px-2 text-right font-mono text-[#38bdf8]">
+                                    {totalMostrar !== null ? dif1 : '-'}
+                                  </td>
+                                  <td className="py-2 px-2 text-right font-mono text-neutral-400">
+                                    {totalMostrar !== null ? difAnt : '-'}
+                                  </td>
+                                </tr>
+                              );
+                            })
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
     {mostrarAuthModal && (
         <AuthModal
