@@ -5554,59 +5554,73 @@ export default function App() {
                   SALÓN DE LA FAMA
                 </h2>
                 <p className="text-neutral-200 text-[11px] font-wrc mt-1 tracking-wider">
-                  CAMPEONES Y PILOTOS HISTÓRICOS • TOTAL DEL EQUIPO: {totalCampeonatosEquipo} TÍTULOS
+                  CAMPEONES Y PILOTOS HISTÓRICOS
                 </p>
               </div>
 
-              {hallFama.length > 0 && (
-                <div className="relative">
-                  <button
-                    type="button"
-                    disabled={Boolean(descargandoFamaFormato)}
-                    onClick={() => setMenuDescargasFamaAbierto((prev) => !prev)}
-                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] disabled:opacity-60 text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-full transition cursor-pointer shadow-lg shadow-[#38bdf8]/20 flex items-center gap-2"
-                  >
+              <div className="flex flex-wrap items-center gap-2.5">
+                {hallFama.length > 0 && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      disabled={Boolean(descargandoFamaFormato)}
+                      onClick={() => setMenuDescargasFamaAbierto((prev) => !prev)}
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] disabled:opacity-60 text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-full transition cursor-pointer shadow-lg shadow-[#38bdf8]/20 flex items-center gap-2"
+                    >
+                      <span>
+                        {descargandoFamaFormato
+                          ? `GENERANDO ${descargandoFamaFormato}...`
+                          : 'DESCARGAR'}
+                      </span>
+                      <span className="text-[10px]">
+                        {menuDescargasFamaAbierto ? '▲' : '▼'}
+                      </span>
+                    </button>
+
+                    {menuDescargasFamaAbierto && (
+                      <div className="absolute right-0 mt-2 w-52 rounded-xl bg-[#08101c]/95 backdrop-blur-xl border border-[#38bdf8]/40 shadow-2xl p-1.5 flex flex-col gap-1 z-40">
+                        <button
+                          type="button"
+                          disabled={Boolean(descargandoFamaFormato)}
+                          onClick={() => {
+                            setMenuDescargasFamaAbierto(false);
+                            handleDescargarSalonFamaPng('16:9');
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#38bdf8] text-white hover:text-slate-950 font-wrc text-xs font-black transition cursor-pointer flex items-center justify-between"
+                        >
+                          <span>16:9 PNG (HORIZONTAL)</span>
+                          <span>🖼️</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={Boolean(descargandoFamaFormato)}
+                          onClick={() => {
+                            setMenuDescargasFamaAbierto(false);
+                            handleDescargarSalonFamaPng('9:16');
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#38bdf8] text-white hover:text-slate-950 font-wrc text-xs font-black transition cursor-pointer flex items-center justify-between"
+                        >
+                          <span>9:16 PNG (HISTORIA)</span>
+                          <span>📱</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="rounded-xl bg-[#070b12]/90 backdrop-blur-md border border-[#38bdf8]/35 px-4 py-1.5 text-right shadow-lg">
+                  <span className="block font-wrc text-[9px] tracking-widest text-neutral-400">
+                    CAMPEONATOS EN TOTAL
+                  </span>
+                  <div className="flex items-center justify-end gap-1.5 font-wrc text-sm md:text-base font-black text-[#38bdf8] leading-tight">
                     <span>
-                      {descargandoFamaFormato
-                        ? `GENERANDO ${descargandoFamaFormato}...`
-                        : 'DESCARGAR'}
+                      {totalCampeonatosEquipo} {totalCampeonatosEquipo === 1 ? 'TÍTULO' : 'TÍTULOS'}
                     </span>
-                    <span className="text-[10px]">
-                      {menuDescargasFamaAbierto ? '▲' : '▼'}
-                    </span>
-                  </button>
-
-                  {menuDescargasFamaAbierto && (
-                    <div className="absolute right-0 mt-2 w-52 rounded-xl bg-[#08101c]/95 backdrop-blur-xl border border-[#38bdf8]/40 shadow-2xl p-1.5 flex flex-col gap-1 z-40">
-                      <button
-                        type="button"
-                        disabled={Boolean(descargandoFamaFormato)}
-                        onClick={() => {
-                          setMenuDescargasFamaAbierto(false);
-                          handleDescargarSalonFamaPng('16:9');
-                        }}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#38bdf8] text-white hover:text-slate-950 font-wrc text-xs font-black transition cursor-pointer flex items-center justify-between"
-                      >
-                        <span>16:9 PNG (HORIZONTAL)</span>
-                        <span>🖼️</span>
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={Boolean(descargandoFamaFormato)}
-                        onClick={() => {
-                          setMenuDescargasFamaAbierto(false);
-                          handleDescargarSalonFamaPng('9:16');
-                        }}
-                        className="w-full text-left px-3 py-2 rounded-lg hover:bg-[#38bdf8] text-white hover:text-slate-950 font-wrc text-xs font-black transition cursor-pointer flex items-center justify-between"
-                      >
-                        <span>9:16 PNG (HISTORIA)</span>
-                        <span>📱</span>
-                      </button>
-                    </div>
-                  )}
+                    <span>🏆</span>
+                  </div>
                 </div>
-              )}
+              </div>
             </div>
 
             {esAdminEfectivo && (
