@@ -199,7 +199,7 @@ const crearDatosResultadoInicialEvento = (ev, inscriptosEvento = [], miembrosLis
           tiempoBaseSeg: null,
           penalizacionSeg: 0,
           motivoSancion: '',
-          tramosSeg: [null, null, null, null],
+          tramosSeg: [],
           puntosAsignados: 0
         };
       })
@@ -1655,6 +1655,31 @@ export default function App() {
     setEstadoGuardadoAdminResultado('TIEMPO MANUAL AGREGADO');
   };
 
+  const handleEliminarPilotoResultado = (eventoId, pilotoObj) => {
+    if (!esAdminEfectivo || !eventoId || !pilotoObj) return;
+    const nombrePiloto = pilotoObj.piloto || 'ESTE PILOTO';
+    if (!confirm(`¿Eliminar a ${nombrePiloto} junto con todos sus tiempos y sanciones de este evento?`)) {
+      return;
+    }
+
+    actualizarResultadoDeEvento(eventoId, (actual) => {
+      const nuevaClasificacion = (actual.clasificacion || []).filter(
+        (p) => String(p.id) !== String(pilotoObj.id)
+      );
+      const nombreUpper = String(pilotoObj.piloto || '').trim().toUpperCase();
+      const nuevasSanciones = (actual.sanciones || []).filter(
+        (s) => String(s.piloto || '').trim().toUpperCase() !== nombreUpper
+      );
+      return {
+        ...actual,
+        clasificacion: nuevaClasificacion,
+        sanciones: nuevasSanciones
+      };
+    });
+
+    setEstadoGuardadoAdminResultado(`PILOTO "${nombrePiloto}" ELIMINADO JUNTO CON SUS TIEMPOS`);
+  };
+
   const extraerTiempoSegundosJugadorApi = (jugador) => {
     if (!jugador || typeof jugador !== 'object') return null;
 
@@ -1688,7 +1713,10 @@ export default function App() {
     return null;
   };
 
-  const sincronizarTiemposDesdeAssettoHosting = async (ev, { silencioso = false } = {}) => {
+  const sincronizarTiemposDesdeAssettoHosting = async (
+    ev,
+    { silencioso = false, tramoIdxOverride = null, sumarNuevoTramo = false } = {}
+  ) => {
     if (!ev) return;
     const evId = String(ev.id);
     const apiBase = 'https://br.assettohosting.com:10314/api/v1';
@@ -1725,15 +1753,29 @@ export default function App() {
     }
 
     const matchTramo = String(tramoActivoTiempos || formSancionAdmin?.tramo || 'TRAMO 1').match(/(\d+)/);
-    const tramoIdx = Math.max(0, (matchTramo ? parseInt(matchTramo[1], 10) : 1) - 1);
+    const tramoIdxFallback = Math.max(0, (matchTramo ? parseInt(matchTramo[1], 10) : 1) - 1);
 
     let sincronizados = 0;
+    let tramoUsadoNum = tramoIdxFallback + 1;
 
     setResultadosEventos((prev) => {
       const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
       const baseDato = prev[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
       const clasActual = Array.isArray(baseDato.clasificacion) ? [...baseDato.clasificacion] : [];
       const usadosApiIdx = new Set();
+
+      const maxTramosExistentes = clasActual.reduce((maxLen, p) => {
+        const len = Array.isArray(p.tramosSeg) ? p.tramosSeg.length : 0;
+        return Math.max(maxLen, len);
+      }, 0);
+
+      let tramoIdx = tramoIdxFallback;
+      if (typeof tramoIdxOverride === 'number' && !Number.isNaN(tramoIdxOverride) && tramoIdxOverride >= 0) {
+        tramoIdx = tramoIdxOverride;
+      } else if (sumarNuevoTramo) {
+        tramoIdx = maxTramosExistentes;
+      }
+      tramoUsadoNum = tramoIdx + 1;
 
       const nuevaClasificacion = clasActual.map((pilotoItem) => {
         const nombreNorm = String(pilotoItem.piloto || '').trim().toUpperCase();
@@ -1765,7 +1807,7 @@ export default function App() {
 
         const tramosActuales = Array.isArray(pilotoItem.tramosSeg)
           ? [...pilotoItem.tramosSeg]
-          : [null, null, null, null];
+          : [];
         while (tramosActuales.length <= tramoIdx) {
           tramosActuales.push(null);
         }
@@ -1810,7 +1852,7 @@ export default function App() {
           (m) => String(m.nombre_piloto || '').trim().toUpperCase() === nombreApi
         );
 
-        const tramosNuevo = [null, null, null, null];
+        const tramosNuevo = [];
         while (tramosNuevo.length <= tramoIdx) {
           tramosNuevo.push(null);
         }
@@ -1833,26 +1875,11 @@ export default function App() {
         });
       });
 
-      const clasificacionConTramos = nuevaClasificacion.map((p) => {
-        const arr = Array.isArray(p.tramosSeg) ? [...p.tramosSeg] : [];
-        while (arr.length <= tramoIdx) {
-          arr.push(null);
-        }
-        const validos = arr.filter((v) => typeof v === 'number' && !Number.isNaN(v) && v > 0);
-        const sumaBase = validos.length > 0 ? Number(validos.reduce((a, b) => a + b, 0).toFixed(3)) : null;
-        return {
-          ...p,
-          tramosSeg: arr,
-          tiempoBaseSeg: sumaBase !== null ? sumaBase : p.tiempoBaseSeg
-        };
-      });
-
       const siguiente = {
         ...prev,
         [evId]: {
           ...baseDato,
-          clasificacion: clasificacionConTramos,
-          tramosCount: Math.max(baseDato.tramosCount || 0, tramoIdx + 1),
+          clasificacion: nuevaClasificacion,
           forzadoGuardadoEn: new Date().toISOString()
         }
       };
@@ -1868,7 +1895,7 @@ export default function App() {
       });
       setEstadoGuardadoAdminResultado(
         sincronizados > 0
-          ? `AUTO-GUARDADO: ${sincronizados} TIEMPO(S) REGISTRADOS EN TRAMO ${tramoIdx + 1} (${horaAhora})`
+          ? `AUTO-GUARDADO: ${sincronizados} TIEMPO(S) REGISTRADOS EN TRAMO ${tramoUsadoNum} (${horaAhora})`
           : `ESCANEADO (${horaAhora}) • SIN TIEMPOS NUEVOS EN EL SERVER`
       );
     }
@@ -1893,8 +1920,7 @@ export default function App() {
     setFormSancionAdmin((prev) => ({ ...prev, tramo: etiquetaNuevoTramo }));
     await sincronizarTiemposDesdeAssettoHosting(ev, {
       silencioso: false,
-      tramoIdxOverride: siguienteIdx,
-      sumarNuevoTramo: true
+      tramoIdxOverride: siguienteIdx
     });
   };
 
@@ -2543,20 +2569,14 @@ export default function App() {
     const puntosEscala = [25, 20, 16, 13, 11, 9, 7, 5, 3, 1];
 
     try {
-      const campeonatoDestinoId = ev.campeonato_id || (campeonatosDisponibles[0]?.id ?? null);
-      if (campeonatoDestinoId) {
-        try {
-          await api.from('puntos_campeonato').eq('evento_id', ev.id).delete();
-        } catch {
-          // ignorar si no soporta delete por evento_id
-        }
-        for (let i = 0; i < ordenada.length; i++) {
-          const fila = ordenada[i];
-          const pts = parseInt(fila.puntosAsignados, 10) || puntosEscala[i] || 1;
+      for (let i = 0; i < ordenada.length; i++) {
+        const fila = ordenada[i];
+        const pts = parseInt(fila.puntosAsignados, 10) || puntosEscala[i] || 1;
+        if (ev.campeonato_id) {
           await api.from('puntos_campeonato').insert([
             {
               id: crypto.randomUUID(),
-              campeonato_id: campeonatoDestinoId,
+              campeonato_id: ev.campeonato_id,
               evento_id: ev.id,
               numero_fecha: ev.numero_fecha || 1,
               piloto: fila.piloto,
@@ -4776,14 +4796,6 @@ export default function App() {
                                                 0s
                                               </button>
                                             )}
-                                            <button
-                                              type="button"
-                                              onClick={() => handleEliminarPilotoResultado(evAbierto.id, fila)}
-                                              title="Eliminar piloto y sus tiempos"
-                                              className="bg-red-900/60 hover:bg-red-700 text-red-100 border border-red-400/40 font-mono text-[9px] px-1.5 py-0.5 rounded cursor-pointer"
-                                            >
-                                              ✕
-                                            </button>
                                           </div>
                                         </td>
                                       )}
@@ -7010,7 +7022,17 @@ export default function App() {
           )
         ];
 
-        const pestanasTramo = ['TRAMO 1', 'TRAMO 2', 'TRAMO 3', 'TRAMO 4', 'TIEMPO GENERAL'];
+        const maxTramosGuardados = Math.max(
+          0,
+          ...(resT.clasificacion || []).map((p) =>
+            Array.isArray(p.tramosSeg) ? p.tramosSeg.length : 0
+          )
+        );
+        const totalTramosMostrar = Math.max(1, maxTramosGuardados);
+        const pestanasTramo = [
+          ...Array.from({ length: totalTramosMostrar }, (_, i) => `TRAMO ${i + 1}`),
+          'TIEMPO GENERAL'
+        ];
         const esGeneral = tramoActivoTiempos === 'TIEMPO GENERAL';
         const matchTr = String(tramoActivoTiempos).match(/(\d+)/);
         const idxTramoActual = matchTr ? Math.max(0, parseInt(matchTr[1], 10) - 1) : 0;
@@ -7092,16 +7114,31 @@ export default function App() {
                     {evT.titulo}
                   </h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEventoTiemposAbierto(null);
-                    setMenuCatTiemposAbierto(false);
-                  }}
-                  className="text-neutral-400 hover:text-white text-sm px-2 py-1 rounded-lg bg-neutral-900 border border-white/10 cursor-pointer"
-                >
-                  ✕
-                </button>
+                <div className="flex items-center gap-2 shrink-0">
+                  {esAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => setVistaAdminActiva((prev) => !prev)}
+                      className={`font-wrc text-[11px] font-black px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+                        vistaAdminActiva
+                          ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8]'
+                          : 'bg-neutral-900 hover:bg-neutral-800 text-[#38bdf8] border-[#38bdf8]/45'
+                      }`}
+                    >
+                      {vistaAdminActiva ? '✓ FUNCIONES ADMIN' : '⚙️ FUNCIONES ADMIN'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEventoTiemposAbierto(null);
+                      setMenuCatTiemposAbierto(false);
+                    }}
+                    className="text-neutral-400 hover:text-white text-sm px-2 py-1 rounded-lg bg-neutral-900 border border-white/10 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
               {esAdminEfectivo && (
@@ -7152,7 +7189,7 @@ export default function App() {
                         onClick={() => handleForzarGuardadoSesionResultado(evT, resT)}
                         className="bg-red-600 hover:bg-red-500 text-white border border-red-400/60 font-wrc text-xs font-black px-3.5 py-2 rounded-xl transition cursor-pointer shadow-lg shadow-red-600/20"
                       >
-                        ⚡ FORZAR GUARDADO DE SESIÓN (+TRAMO)
+                        ⚡ FORZAR GUARDADO DE SESIÓN
                       </button>
                     </div>
 
@@ -7230,18 +7267,16 @@ export default function App() {
                             <tr className="border-b border-white/10 font-wrc text-[10px] text-amber-300">
                               <th className="py-1.5 px-2">PILOTO</th>
                               <th className="py-1.5 px-2">CAT / AUTO</th>
-                              {Array.from({ length: Math.max(1, maxTramosGuardados) }, (_, tIdx) => (
-                                <th key={`hdr-t-${tIdx}`} className="py-1.5 px-2 text-center">
-                                  TRAMO {tIdx + 1}
-                                </th>
-                              ))}
-                              <th className="py-1.5 px-2 text-center">ACCIÓN</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 1</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 2</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 3</th>
+                              <th className="py-1.5 px-2 text-center">TRAMO 4</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/[0.06]">
                             {(resT.clasificacion || []).length === 0 ? (
                               <tr>
-                                <td colSpan={3 + Math.max(1, maxTramosGuardados)} className="py-4 text-center font-wrc text-xs text-neutral-400">
+                                <td colSpan={6} className="py-4 text-center font-wrc text-xs text-neutral-400">
                                   AGREGÁ UN PILOTO ARRIBA PARA CARGAR SUS TIEMPOS 1 POR 1
                                 </td>
                               </tr>
@@ -7256,7 +7291,7 @@ export default function App() {
                                     <td className="py-1.5 px-2 font-wrc text-[10px] text-neutral-400 whitespace-nowrap">
                                       {pil.categoria || 'GENERAL'} • {pil.auto || '-'}
                                     </td>
-                                    {Array.from({ length: Math.max(1, maxTramosGuardados) }, (_, tIdx) => {
+                                    {[0, 1, 2, 3].map((tIdx) => {
                                       const valActual =
                                         typeof arrTr[tIdx] === 'number' && !Number.isNaN(arrTr[tIdx]) && arrTr[tIdx] > 0
                                           ? formatearTiempoRally(arrTr[tIdx])
@@ -7290,15 +7325,6 @@ export default function App() {
                                         </td>
                                       );
                                     })}
-                                    <td className="py-1.5 px-1.5 text-center">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleEliminarPilotoResultado(evT.id, pil)}
-                                        className="bg-red-950/80 hover:bg-red-800 text-red-200 border border-red-500/40 font-wrc text-[10px] px-2 py-1 rounded-lg transition cursor-pointer"
-                                      >
-                                        ELIMINAR
-                                      </button>
-                                    </td>
                                   </tr>
                                 );
                               })
