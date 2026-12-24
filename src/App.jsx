@@ -466,6 +466,37 @@ const obtenerPaisFijoPerfil = (perfilObj) => {
   return raw.replace(/🇦🇷|🇧🇷|🇨🇱|🇺🇾|🇵🇾|🇨🇴|🇲🇽|🇪🇸|🇺🇸|🇮🇹|🇫🇷|🇵🇪|🇮🇨/g, '').trim().toUpperCase() || 'ARGENTINA';
 };
 
+// DNF: el peor tiempo de otro piloto en ese tramo + la penalización
+const PENALIZACION_DNF_SEG = 30;
+
+const aplicarPenalizacionDNF = (clasificacion = []) => {
+  let cambio = false;
+  const nueva = clasificacion.map((p) => {
+    const marcados = Object.keys(p.dnfTramos || {}).map(Number);
+    if (!marcados.length) return p;
+    const tramosSeg = [...(p.tramosSeg || [])];
+    let modificado = false;
+    marcados.forEach((idx) => {
+      const tiempos = clasificacion
+        .filter((o) => o.id !== p.id && !o.dnfTramos?.[idx])
+        .map((o) => o.tramosSeg?.[idx])
+        .filter((t) => typeof t === 'number' && t > 0);
+      const valor = tiempos.length
+        ? Number((Math.max(...tiempos) + PENALIZACION_DNF_SEG).toFixed(3))
+        : null;
+      while (tramosSeg.length <= idx) tramosSeg.push(null);
+      if (tramosSeg[idx] !== valor) {
+        tramosSeg[idx] = valor;
+        modificado = true;
+      }
+    });
+    if (!modificado) return p;
+    cambio = true;
+    return { ...p, tramosSeg, tiempoBaseSeg: tramosSeg.reduce((a, v) => a + (v || 0), 0) };
+  });
+  return cambio ? nueva : null;
+};
+
 export default function App() {
   const [usuario, setUsuario] = useState(() => leerSesionGuardada());
   const [perfil, setPerfil] = useState(null);
@@ -532,6 +563,22 @@ export default function App() {
   const [modoFuenteResultado, setModoFuenteResultado] = useState('RALLY');
   const [panelAdminResultadoActivo, setPanelAdminResultadoActivo] = useState('sanciones');
   const [estadoGuardadoAdminResultado, setEstadoGuardadoAdminResultado] = useState('');
+  // Recalcula los DNF cada vez que cambia algún tiempo
+  useEffect(() => {
+    const cambios = {};
+    Object.entries(resultadosEventos).forEach(([evId, datos]) => {
+      const clasificacion = aplicarPenalizacionDNF(datos.clasificacion);
+      if (clasificacion) cambios[evId] = { ...datos, clasificacion };
+    });
+    if (Object.keys(cambios).length) {
+      setResultadosEventos((prev) => {
+        const siguiente = { ...prev, ...cambios };
+        guardarMapaResultadosEventos(siguiente);
+        return siguiente;
+      });
+    }
+  }, [resultadosEventos]);
+
   useResultadosEnVivo({
     api,
     resultados: resultadosEventos,
@@ -1612,7 +1659,8 @@ export default function App() {
     if (!esAdminEfectivo) return;
     const nuevoSeg = parsearTiempoSegundos(nuevoTiempoStr);
     const borrar = !String(nuevoTiempoStr).trim();
-    if (!borrar && nuevoSeg === null) return;
+    const esDNF = String(nuevoTiempoStr).trim().toUpperCase() === 'DNF';
+    if (!borrar && !esDNF && nuevoSeg === null) return;
 
     actualizarResultadoDeEvento(eventoId, (actual) => {
       const nuevaClasificacion = (actual.clasificacion || []).map((p) => {
@@ -1621,13 +1669,20 @@ export default function App() {
         while (tramosActuales.length <= tramoIdx) {
           tramosActuales.push(null);
         }
-        tramosActuales[tramoIdx] = borrar ? null : nuevoSeg;
+        const valorPrevio = tramosActuales[tramoIdx];
+        // salir de la casilla sin cambiar nada no quita el DNF
+        if (!borrar && !esDNF && typeof valorPrevio === 'number' && Math.abs(valorPrevio - nuevoSeg) < 0.001) return p;
+        const dnfTramos = { ...p.dnfTramos };
+        if (esDNF) dnfTramos[tramoIdx] = true;
+        else delete dnfTramos[tramoIdx];
+        tramosActuales[tramoIdx] = borrar || esDNF ? null : nuevoSeg;
         const nuevaSumaBase = tramosActuales.reduce(
           (acc, val) => (typeof val === 'number' && !Number.isNaN(val) ? acc + val : acc),
           0
         );
         return {
           ...p,
+          dnfTramos,
           tramosSeg: tramosActuales,
           tiempoBaseSeg: nuevaSumaBase
         };
@@ -1949,7 +2004,12 @@ export default function App() {
         .filter((f) => esDelPiloto(f, nombre, steam))
         .forEach((f) => {
           ['pe1', 'pe2', 'pe3', 'pe4'].forEach((pe, n) => {
-            const seg = parsearTiempoSegundos(String(f[pe] ?? '').trim());
+            const texto = String(f[pe] ?? '').trim();
+            if (texto.toUpperCase() === 'DNF') {
+              tiempos[tramoBaseScript + n] = 'DNF';
+              return;
+            }
+            const seg = parsearTiempoSegundos(texto);
             if (seg !== null && !Number.isNaN(seg) && seg > 0) tiempos[tramoBaseScript + n] = seg;
           });
         });
@@ -1973,11 +2033,18 @@ export default function App() {
         const tiempos = tiemposDe(p.piloto, steamDe(p.piloto));
         if (!Object.keys(tiempos).length) return p;
         const tramosSeg = Array.isArray(p.tramosSeg) ? [...p.tramosSeg] : [];
+        const dnfTramos = { ...p.dnfTramos };
         Object.entries(tiempos).forEach(([idx, seg]) => {
           while (tramosSeg.length <= Number(idx)) tramosSeg.push(null);
-          tramosSeg[Number(idx)] = seg;
+          if (seg === 'DNF') {
+            if (!dnfTramos[idx]) tramosSeg[Number(idx)] = null;
+            dnfTramos[idx] = true;
+          } else {
+            delete dnfTramos[idx];
+            tramosSeg[Number(idx)] = seg;
+          }
         });
-        return { ...p, tramosSeg, tiempoBaseSeg: tramosSeg.reduce((a, v) => a + (v || 0), 0) };
+        return { ...p, dnfTramos, tramosSeg, tiempoBaseSeg: tramosSeg.reduce((a, v) => a + (v || 0), 0) };
       });
       const siguiente = {
         ...prev,
@@ -7488,7 +7555,7 @@ export default function App() {
                                                 return;
                                               }
                                               const seg = parsearTiempoSegundos(raw);
-                                              if (seg === null) {
+                                              if (seg === null && raw.toUpperCase() !== 'DNF') {
                                                 setEstadoGuardadoAdminResultado(
                                                   `FORMATO INVÁLIDO EN ${pil.piloto} (T${tIdx + 1}): USÁ MM:SS.mmm`
                                                 );
@@ -7613,6 +7680,7 @@ export default function App() {
                             </tr>
                           ) : (
                             filasTramo.map((fila, idx) => {
+                              const esDNFTramo = Boolean(fila.dnfTramos?.[idxTramoActual]);
                               const tiempoMostrar = fila.tieneTiempo ? fila.valorOrden : null;
                               const dif1 =
                                 tiempoMostrar !== null && mejorTramoSeg !== null && idx > 0
@@ -7635,6 +7703,9 @@ export default function App() {
                                   <td className="py-2 px-2 leading-tight">
                                     <div className="flex flex-wrap items-center gap-1.5">
                                       <span className="font-wrc text-xs text-white">{fila.piloto}</span>
+                                      {esDNFTramo && (
+                                        <span className="font-wrc text-[10px] text-red-400">DNF</span>
+                                      )}
                                       {fila.pen > 0 && (
                                         <span className="font-wrc text-[10px] text-amber-400">
                                           (+{fila.pen}S)
