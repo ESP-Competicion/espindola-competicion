@@ -9,6 +9,7 @@ const firma = ({ forzadoGuardadoEn, ...resto }) => JSON.stringify(resto);
 
 const tieneDatos = (d) =>
   Boolean(d.finalizadoEn) ||
+  Boolean(d.controlHorario) ||
   (d.sanciones || []).length > 0 ||
   (d.clasificacion || []).some((p) => (p.tramosSeg || []).some((t) => t > 0));
 

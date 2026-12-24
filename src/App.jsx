@@ -587,7 +587,7 @@ export default function App() {
     setResultados: setResultadosEventos,
     guardarLocal: guardarMapaResultadosEventos,
     esAdmin,
-    activo: Boolean(eventoTiemposAbierto || eventoResultadoAbierto),
+    activo: Boolean(eventoTiemposAbierto || eventoResultadoAbierto || mostrarHerramientas),
     onEstado: setEstadoGuardadoAdminResultado
   });
   const [formSancionAdmin, setFormSancionAdmin] = useState({
@@ -3826,6 +3826,17 @@ export default function App() {
                 </form>
   );
 
+  const guardarControlHorario = (ev, controlHorario) => {
+    const evId = String(ev.id);
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+    setResultadosEventos((prev) => {
+      const baseDato = prev[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
+      const siguiente = { ...prev, [evId]: { ...baseDato, controlHorario } };
+      guardarMapaResultadosEventos(siguiente);
+      return siguiente;
+    });
+  };
+
   const cambiarInscripto = async (ins, cambios) => {
     const { error } = await api.from('inscripciones').eq('id', ins.id).update(cambios);
     if (error) {
@@ -6523,7 +6534,7 @@ export default function App() {
             setMostrarHerramientas(false);
             setVistaAdminActiva(false);
           }}
-          datos={{ eventos, inscripciones, noticias, carreras: carrerasOficiales, calendario, hallFama, miembros }}
+          datos={{ eventos, inscripciones, noticias, carreras: carrerasOficiales, calendario, hallFama, miembros, resultados: resultadosEventos }}
           formularios={{
             historia: formConfig,
             evento: formEvento,
@@ -6543,6 +6554,7 @@ export default function App() {
           liveTiming={<LiveTiming />}
           acciones={{
             cambiarInscripto,
+            guardarControlHorario,
             quitarInscripto,
             tiempos: handleAbrirTiemposEvento,
             resultado: (ev) => {

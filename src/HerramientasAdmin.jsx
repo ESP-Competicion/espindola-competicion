@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ControlHorario from './ControlHorario';
 
 const SECCIONES = ['HISTORIA', 'EVENTOS', 'LIVETIMING', 'RESULTADOS', 'CALENDARIO', 'NOTICIAS',
   'SALÓN DE LA FAMA', 'PUNTOS CAMPEONATOS', 'MIEMBROS'];
@@ -34,6 +35,7 @@ function Fila({ titulo, detalle, children, extra }) {
 export default function HerramientasAdmin({ onClose, datos, acciones, formularios, campeonatos, liveTiming }) {
   const [seccion, setSeccion] = useState('EVENTOS');
   const [eventoAbierto, setEventoAbierto] = useState(null);
+  const [horarioAbierto, setHorarioAbierto] = useState(null);
   const { eventos, inscripciones, noticias, carreras, calendario, hallFama, miembros } = datos;
 
   const inscriptos = (ev) => {
@@ -67,7 +69,19 @@ export default function HerramientasAdmin({ onClose, datos, acciones, formulario
         {eventos.map((ev) => (
           <Fila key={ev.id} titulo={ev.titulo}
             detalle={`${ev.fecha} ${ev.horario || ''}${Number(ev.archivado) === 1 ? ' (ARCHIVADO)' : ''}`}
-            extra={eventoAbierto === ev.id && inscriptos(ev)}>
+            extra={
+              <>
+                {eventoAbierto === ev.id && inscriptos(ev)}
+                {horarioAbierto === ev.id && (
+                  <ControlHorario
+                    inscriptos={inscripciones.filter((i) => String(i.evento_id) === String(ev.id))}
+                    control={datos.resultados[String(ev.id)]?.controlHorario}
+                    onGuardar={(control) => acciones.guardarControlHorario(ev, control)}
+                  />
+                )}
+              </>
+            }>
+            <Boton onClick={() => setHorarioAbierto(horarioAbierto === ev.id ? null : ev.id)}>CONTROL HORARIO</Boton>
             <Boton onClick={() => setEventoAbierto(eventoAbierto === ev.id ? null : ev.id)}>PILOTOS INSCRIPTOS</Boton>
             <Boton onClick={() => acciones.editarEvento(ev)}>EDITAR DATOS Y FECHA</Boton>
             <Boton onClick={() => acciones.tiempos(ev)}>TIEMPOS</Boton>
