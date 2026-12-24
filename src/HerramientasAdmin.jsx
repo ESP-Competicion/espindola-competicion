@@ -37,11 +37,109 @@ export default function HerramientasAdmin({ onClose, datos, acciones, formulario
   const [seccion, setSeccion] = useState('EVENTOS');
   const [eventoAbierto, setEventoAbierto] = useState(null);
   const [horarioAbierto, setHorarioAbierto] = useState(null);
+  const [infoAbierta, setInfoAbierta] = useState(null);
+
+  // Estado para agregar piloto manual en la lista de inscriptos
+  const [nuevoInscripto, setNuevoInscripto] = useState({
+    nombre_piloto: '',
+    categoria_seleccionada: '',
+    auto_seleccionado: '',
+    pais_origen: 'ARGENTINA'
+  });
+
+  // Estado para editar información de carrera
+  const [formInfoCarrera, setFormInfoCarrera] = useState({
+    modalidad: 'RALLY',
+    superficie: 'ASFALTO / TIERRA',
+    cantidad_tramos: '4',
+    autodromo: '',
+    descripcion: ''
+  });
+
   const { eventos, inscripciones, noticias, carreras, calendario, hallFama, miembros } = datos;
+
+  const abrirInfoCarrera = (ev) => {
+    if (infoAbierta === ev.id) {
+      setInfoAbierta(null);
+      return;
+    }
+    setFormInfoCarrera({
+      modalidad: (ev.modalidad || ev.tipo_carrera || 'RALLY').toUpperCase(),
+      superficie: (ev.superficie || 'ASFALTO / TIERRA').toUpperCase(),
+      cantidad_tramos: String(ev.cantidad_tramos || '4'),
+      autodromo: ev.autodromo || '',
+      descripcion: ev.descripcion || ''
+    });
+    setInfoAbierta(ev.id);
+  };
+
+  const handleAgregarPilotoManual = async (e, ev) => {
+    e.preventDefault();
+    const nombre = nuevoInscripto.nombre_piloto.trim().toUpperCase();
+    if (!nombre) return;
+    const cats = lista(ev.categorias);
+    const categoria = (nuevoInscripto.categoria_seleccionada || cats[0] || 'GENERAL').trim().toUpperCase();
+    const autosCat = autosDe(ev.modelos_autos, categoria);
+    const auto = (nuevoInscripto.auto_seleccionado || autosCat[0] || 'LIBRE').trim().toUpperCase();
+
+    if (typeof acciones.agregarInscriptoManual === 'function') {
+      await acciones.agregarInscriptoManual(ev, {
+        nombre_piloto: nombre,
+        categoria_seleccionada: categoria,
+        auto_seleccionado: auto,
+        pais_origen: nuevoInscripto.pais_origen || 'ARGENTINA'
+      });
+    } else {
+      alert('Falta conectar la acción agregarInscriptoManual en App.jsx.');
+    }
+
+    setNuevoInscripto({
+      nombre_piloto: '',
+      categoria_seleccionada: cats[0] || '',
+      auto_seleccionado: '',
+      pais_origen: 'ARGENTINA'
+    });
+  };
+
+  const handleMandarListaAControlHorario = (ev) => {
+    const filas = inscripciones.filter((i) => String(i.evento_id) === String(ev.id));
+    if (!filas.length) {
+      alert('No hay pilotos inscriptos para mandar al control horario.');
+      return;
+    }
+    const controlGenerado = filas.map((ins, idx) => ({
+      piloto: ins.nombre_piloto,
+      categoria: ins.categoria_seleccionada || 'GENERAL',
+      auto: ins.auto_seleccionado || '',
+      hora: ev.horario || '22:00 HS',
+      orden: idx + 1
+    }));
+    acciones.guardarControlHorario(ev, controlGenerado);
+    alert(`Se enviaron ${controlGenerado.length} piloto(s) al Control Horario.`);
+  };
+
+  const handleGuardarInfoCarrera = async (e, ev) => {
+    e.preventDefault();
+    if (typeof acciones.guardarInfoCarrera === 'function') {
+      await acciones.guardarInfoCarrera(ev, {
+        modalidad: formInfoCarrera.modalidad.trim().toUpperCase(),
+        superficie: formInfoCarrera.superficie.trim().toUpperCase(),
+        cantidad_tramos: String(formInfoCarrera.cantidad_tramos || '4').trim(),
+        autodromo: formInfoCarrera.autodromo.trim().toUpperCase(),
+        descripcion: formInfoCarrera.descripcion.trim()
+      });
+      setInfoAbierta(null);
+    } else {
+      alert('Falta conectar la acción guardarInfoCarrera en App.jsx.');
+    }
+  };
 
   const inscriptos = (ev) => {
     const filas = inscripciones.filter((i) => String(i.evento_id) === String(ev.id));
-    if (!filas.length) return <p className="font-wrc text-[11px] text-neutral-400 mt-3">SIN INSCRIPTOS</p>;
+    const cats = lista(ev.categorias);
+    const catActual = nuevoInscripto.categoria_seleccionada || cats[0] || 'GENERAL';
+    const autosDisponibles = autosDe(ev.modelos_autos, catActual);
+
     const selector = (ins, columna, opciones) => (
       <select className={campo} value={ins[columna] || ''}
         onChange={(e) => {
@@ -56,19 +154,156 @@ export default function HerramientasAdmin({ onClose, datos, acciones, formulario
         {[...new Set([ins[columna] || '', ...opciones])].map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
     );
+
     return (
-      <div className="mt-3 border-t border-white/10 pt-2 space-y-2">
-        {filas.map((ins) => (
-          <div key={ins.id} className="flex flex-wrap items-center gap-2">
-            <span className="font-wrc text-xs text-white min-w-[160px]">{ins.nombre_piloto}</span>
-            {selector(ins, 'categoria_seleccionada', lista(ev.categorias))}
-            {selector(ins, 'auto_seleccionado', autosDe(ev.modelos_autos, ins.categoria_seleccionada))}
-            <Boton peligro onClick={() => acciones.quitarInscripto(ins)}>QUITAR</Boton>
+      <div className="mt-3 border-t border-white/10 pt-3 space-y-3">
+        {/* Formulario para agregar piloto manual */}
+        <form
+          onSubmit={(e) => handleAgregarPilotoManual(e, ev)}
+          className="bg-neutral-950/80 border border-[#38bdf8]/30 rounded-xl p-2.5 flex flex-wrap items-center gap-2"
+        >
+          <span className="font-wrc text-[10px] text-[#38bdf8] w-full">
+            + AGREGAR PILOTO MANUAL AL EVENTO
+          </span>
+          <input
+            type="text"
+            placeholder="NOMBRE DEL PILOTO"
+            value={nuevoInscripto.nombre_piloto}
+            onChange={(e) => setNuevoInscripto({ ...nuevoInscripto, nombre_piloto: e.target.value })}
+            className={`${campo} flex-1 min-w-[160px]`}
+            required
+          />
+          {cats.length > 0 ? (
+            <select
+              value={nuevoInscripto.categoria_seleccionada || cats[0]}
+              onChange={(e) => {
+                const nuevaCat = e.target.value;
+                const autos = autosDe(ev.modelos_autos, nuevaCat);
+                setNuevoInscripto({
+                  ...nuevoInscripto,
+                  categoria_seleccionada: nuevaCat,
+                  auto_seleccionado: autos[0] || ''
+                });
+              }}
+              className={campo}
+            >
+              {cats.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          ) : (
+            <input
+              type="text"
+              placeholder="CATEGORÍA"
+              value={nuevoInscripto.categoria_seleccionada}
+              onChange={(e) => setNuevoInscripto({ ...nuevoInscripto, categoria_seleccionada: e.target.value })}
+              className={`${campo} w-32`}
+            />
+          )}
+          {autosDisponibles.length > 0 ? (
+            <select
+              value={nuevoInscripto.auto_seleccionado || autosDisponibles[0]}
+              onChange={(e) => setNuevoInscripto({ ...nuevoInscripto, auto_seleccionado: e.target.value })}
+              className={campo}
+            >
+              {autosDisponibles.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          ) : (
+            <input
+              type="text"
+              placeholder="MODELO DE AUTO"
+              value={nuevoInscripto.auto_seleccionado}
+              onChange={(e) => setNuevoInscripto({ ...nuevoInscripto, auto_seleccionado: e.target.value })}
+              className={`${campo} w-40`}
+            />
+          )}
+          <button
+            type="submit"
+            className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black px-3 py-1.5 rounded-lg cursor-pointer transition"
+          >
+            + AGREGAR
+          </button>
+        </form>
+
+        {/* Lista de inscriptos actual */}
+        {!filas.length ? (
+          <p className="font-wrc text-[11px] text-neutral-400">SIN INSCRIPTOS</p>
+        ) : (
+          <div className="space-y-2">
+            {filas.map((ins) => (
+              <div key={ins.id} className="flex flex-wrap items-center gap-2">
+                <span className="font-wrc text-xs text-white min-w-[160px]">{ins.nombre_piloto}</span>
+                {selector(ins, 'categoria_seleccionada', cats)}
+                {selector(ins, 'auto_seleccionado', autosDe(ev.modelos_autos, ins.categoria_seleccionada))}
+                <Boton peligro onClick={() => acciones.quitarInscripto(ins)}>QUITAR</Boton>
+              </div>
+            ))}
           </div>
-        ))}
+        )}
       </div>
     );
   };
+
+  const panelInfoCarrera = (ev) => (
+    <form
+      onSubmit={(e) => handleGuardarInfoCarrera(e, ev)}
+      className="mt-3 border-t border-white/10 pt-3 space-y-2.5 bg-neutral-950/70 rounded-xl p-3"
+    >
+      <p className="font-wrc text-[11px] text-[#38bdf8]">MODIFICAR INFORMACIÓN DE CARRERA</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <select
+          value={formInfoCarrera.modalidad}
+          onChange={(e) => setFormInfoCarrera({ ...formInfoCarrera, modalidad: e.target.value })}
+          className={campo}
+        >
+          <option value="RALLY">RALLY</option>
+          <option value="CIRCUITO">CIRCUITO</option>
+        </select>
+
+        {formInfoCarrera.modalidad === 'CIRCUITO' ? (
+          <input
+            type="text"
+            placeholder="NOMBRE DEL AUTÓDROMO"
+            value={formInfoCarrera.autodromo}
+            onChange={(e) => setFormInfoCarrera({ ...formInfoCarrera, autodromo: e.target.value })}
+            className={`${campo} sm:col-span-2`}
+          />
+        ) : (
+          <>
+            <select
+              value={formInfoCarrera.superficie}
+              onChange={(e) => setFormInfoCarrera({ ...formInfoCarrera, superficie: e.target.value })}
+              className={campo}
+            >
+              <option value="ASFALTO">ASFALTO</option>
+              <option value="TIERRA">TIERRA</option>
+              <option value="ASFALTO / TIERRA">ASFALTO / TIERRA</option>
+            </select>
+            <input
+              type="number"
+              min="1"
+              placeholder="CANTIDAD DE TRAMOS"
+              value={formInfoCarrera.cantidad_tramos}
+              onChange={(e) => setFormInfoCarrera({ ...formInfoCarrera, cantidad_tramos: e.target.value })}
+              className={campo}
+            />
+          </>
+        )}
+
+        <button
+          type="submit"
+          className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black px-3 py-1.5 rounded-lg cursor-pointer transition"
+        >
+          GUARDAR INFO
+        </button>
+      </div>
+      <textarea
+        rows="2"
+        placeholder="MÁS DATOS / DESCRIPCIÓN DE LA CARRERA"
+        value={formInfoCarrera.descripcion}
+        onChange={(e) => setFormInfoCarrera({ ...formInfoCarrera, descripcion: e.target.value })}
+        className={`${campo} w-full normal-case`}
+      />
+    </form>
+  );
 
   const contenido = {
     'HISTORIA': formularios.historia,
@@ -81,17 +316,29 @@ export default function HerramientasAdmin({ onClose, datos, acciones, formulario
             extra={
               <>
                 {eventoAbierto === ev.id && inscriptos(ev)}
+                {infoAbierta === ev.id && panelInfoCarrera(ev)}
                 {horarioAbierto === ev.id && (
-                  <ControlHorario
-                    inscriptos={inscripciones.filter((i) => String(i.evento_id) === String(ev.id))}
-                    control={datos.resultados[String(ev.id)]?.controlHorario}
-                    onGuardar={(control) => acciones.guardarControlHorario(ev, control)}
-                  />
+                  <div className="mt-3 border-t border-white/10 pt-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-wrc text-[11px] text-[#38bdf8]">
+                        CONTROL HORARIO DEL EVENTO
+                      </span>
+                      <Boton onClick={() => handleMandarListaAControlHorario(ev)}>
+                        📤 MANDAR LISTA DE INSCRIPTOS AL CONTROL HORARIO
+                      </Boton>
+                    </div>
+                    <ControlHorario
+                      inscriptos={inscripciones.filter((i) => String(i.evento_id) === String(ev.id))}
+                      control={datos.resultados[String(ev.id)]?.controlHorario}
+                      onGuardar={(control) => acciones.guardarControlHorario(ev, control)}
+                    />
+                  </div>
                 )}
               </>
             }>
             <Boton onClick={() => setHorarioAbierto(horarioAbierto === ev.id ? null : ev.id)}>CONTROL HORARIO</Boton>
             <Boton onClick={() => setEventoAbierto(eventoAbierto === ev.id ? null : ev.id)}>PILOTOS INSCRIPTOS</Boton>
+            <Boton onClick={() => abrirInfoCarrera(ev)}>INFO CARRERA</Boton>
             <Boton onClick={() => acciones.editarEvento(ev)}>EDITAR DATOS Y FECHA</Boton>
             <Boton onClick={() => acciones.tiempos(ev)}>TIEMPOS</Boton>
             <Boton onClick={() => acciones.finalizarEvento(ev)}>FINALIZAR</Boton>

@@ -3843,6 +3843,35 @@ export default function App() {
     });
   };
 
+const agregarInscriptoManual = async (ev, datosPiloto) => {
+  const { error } = await api.from('inscripciones').insert([{
+    evento_id: ev.id,
+    nombre_piloto: datosPiloto.nombre_piloto,
+    categoria_seleccionada: datosPiloto.categoria_seleccionada,
+    auto_seleccionado: datosPiloto.auto_seleccionado,
+    pais_origen: datosPiloto.pais_origen || 'ARGENTINA',
+    steam_id: ''
+  }]);
+  if (error) {
+    alert('No se pudo agregar el piloto: ' + error.message);
+    return;
+  }
+  await cargarInscripciones();
+};
+
+const guardarInfoCarrera = async (ev, info) => {
+  const { error } = await api.from('eventos').eq('id', ev.id).update(info);
+  if (error) {
+    alert('No se pudo guardar la información: ' + error.message);
+    return;
+  }
+  setEventos((prev) =>
+    prev.map((item) => (String(item.id) === String(ev.id) ? { ...item, ...info } : item))
+  );
+  await cargarEventos();
+  alert('Información de carrera actualizada.');
+};
+
   const cambiarInscripto = async (ins, cambios) => {
     const { error } = await api.from('inscripciones').eq('id', ins.id).update(cambios);
     if (error) {
@@ -6562,6 +6591,8 @@ export default function App() {
             cambiarInscripto,
             guardarControlHorario,
             quitarInscripto,
+            agregarInscriptoManual,
+            guardarInfoCarrera,
             tiempos: handleAbrirTiemposEvento,
             resultado: (ev) => {
               setMostrarHerramientas(false);
