@@ -6834,30 +6834,69 @@ const guardarInfoCarrera = async (ev, info) => {
         )}
 
         {/* 2. CONTROL HORARIO */}
-        {tabInfoModal === 'control' && (
-          <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-4 space-y-2 max-h-80 overflow-y-auto scroll-sutil-panel">
-            <h4 className="font-wrc text-xs text-[#38bdf8] mb-2">CONTROL HORARIO OFICIAL</h4>
-            {Array.isArray(controlHorarioData) && controlHorarioData.length > 0 ? (
-              <div className="space-y-1.5">
-                {controlHorarioData.map((fila, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2 bg-neutral-900/90 border border-white/10 rounded-lg px-3 py-2 text-xs font-wrc"
-                  >
-                    <span className="text-white">{fila.piloto || fila.tramo || fila.titulo || `ORDEN ${idx + 1}`}</span>
-                    <span className="text-[#38bdf8] font-mono">
-                      {fila.hora || fila.horario || fila.salida || '--:--'}
-                    </span>
-                  </div>
-                ))}
+       {tabInfoModal === 'control' && (() => {
+  const rawControl = resultadosEventos[evInfoId]?.controlHorario;
+  const inscriptosEv = inscripciones.filter((i) => String(i.evento_id) === evInfoId);
+  const tramos = [1, 2, 3, 4].filter((n) => rawControl && typeof rawControl === 'object' && !Array.isArray(rawControl) && rawControl[n]);
+
+  const sumarMin = (hora, min) => {
+    if (!/^\d{2}:\d{2}/.test(hora || '')) return '--:--';
+    const [h, m] = hora.split(':').map(Number);
+    const total = (h * 60 + m + min) % 1440;
+    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  };
+
+  if (tramos.length > 0) {
+    return (
+      <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-4 space-y-4 max-h-80 overflow-y-auto scroll-sutil-panel">
+        {tramos.map((n) => {
+          const tramoData = rawControl[n] || {};
+          const ordenIds = Array.isArray(tramoData.orden) ? tramoData.orden.map(String) : [];
+          const ordenados = [...inscriptosEv].sort((a, b) => {
+            const pa = ordenIds.indexOf(String(a.id));
+            const pb = ordenIds.indexOf(String(b.id));
+            return (pa === -1 ? 9999 : pa) - (pb === -1 ? 9999 : pb);
+          });
+          return (
+            <div key={n} className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs font-wrc text-[#38bdf8]">
+                <span>TRAMO {n}</span>
+                <span className="font-mono">LARGADA: {tramoData.hora || '--:--'}</span>
               </div>
-            ) : (
-              <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
-                EL ADMIN TODAVÍA NO CARGÓ EL CONTROL HORARIO DE ESTE EVENTO.
-              </p>
-            )}
+              {ordenados.map((pil, idx) => (
+                <div key={pil.id || idx} className="flex items-center justify-between gap-2 bg-neutral-900/90 border border-white/10 rounded-lg px-3 py-2 text-xs font-wrc">
+                  <span className="text-white truncate">#{idx + 1} • {pil.nombre_piloto}</span>
+                  <span className="text-[#38bdf8] font-mono">{sumarMin(tramoData.hora, idx)}</span>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
+
+  if (Array.isArray(rawControl) && rawControl.length > 0) {
+    return (
+      <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-4 space-y-1.5 max-h-80 overflow-y-auto scroll-sutil-panel">
+        {rawControl.map((fila, idx) => (
+          <div key={idx} className="flex items-center justify-between gap-2 bg-neutral-900/90 border border-white/10 rounded-lg px-3 py-2 text-xs font-wrc">
+            <span className="text-white">{fila.piloto || fila.tramo || fila.titulo || `ORDEN ${idx + 1}`}</span>
+            <span className="text-[#38bdf8] font-mono">{fila.hora || fila.horario || fila.salida || '--:--'}</span>
           </div>
-        )}
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-4">
+      <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
+        EL ADMIN TODAVÍA NO CARGÓ EL CONTROL HORARIO DE ESTE EVENTO.
+      </p>
+    </div>
+  );
+})()}
 
         {/* 3. INFORMACIÓN CARRERA */}
         {tabInfoModal === 'carrera' && (

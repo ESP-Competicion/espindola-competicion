@@ -10,9 +10,14 @@ const sumarMinutos = (hora, min) => {
 export default function ControlHorario({ inscriptos, control = {}, onGuardar }) {
   const [tramo, setTramo] = useState(1);
   const [arrastrado, setArrastrado] = useState(null);
-  const actual = control[tramo] || {};
+
+  const seguro = control && typeof control === 'object' && !Array.isArray(control) ? control : {};
+  const actual = seguro[tramo] || {};
   // si el tramo no tiene orden propio, usa el del tramo 1
-  const orden = actual.orden || control[1]?.orden || [];
+  const orden = Array.isArray(actual.orden)
+    ? actual.orden
+    : (Array.isArray(seguro[1]?.orden) ? seguro[1].orden : []);
+
   const posicion = (i) => {
     const p = orden.indexOf(String(i.id));
     return p === -1 ? orden.length : p;
@@ -21,7 +26,7 @@ export default function ControlHorario({ inscriptos, control = {}, onGuardar }) 
 
   const guardar = (cambios) =>
     onGuardar({
-      ...control,
+      ...seguro,
       [tramo]: { hora: actual.hora || '', orden: lista.map((i) => String(i.id)), ...cambios }
     });
 
