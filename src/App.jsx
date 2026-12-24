@@ -6836,45 +6836,111 @@ const guardarInfoCarrera = async (ev, info) => {
         {/* 2. CONTROL HORARIO */}
        {tabInfoModal === 'control' && (() => {
   const rawControl = resultadosEventos[evInfoId]?.controlHorario;
-  const inscriptosEv = inscripciones.filter((i) => String(i.evento_id) === evInfoId);
-  const tramos = [1, 2, 3, 4].filter((n) => rawControl && typeof rawControl === 'object' && !Array.isArray(rawControl) && rawControl[n]);
+  const controlObj = rawControl && typeof rawControl === 'object' && !Array.isArray(rawControl) ? rawControl : {};
+  const inscriptosEv = inscripciones.filter((i) => String(i.evento_id) === String(evInfoId));
+  const tramos = [1, 2, 3, 4].filter((n) => controlObj[n]?.hora || (Array.isArray(controlObj[n]?.orden) && controlObj[n].orden.length));
 
   const sumarMin = (hora, min) => {
     if (!/^\d{2}:\d{2}/.test(hora || '')) return '--:--';
     const [h, m] = hora.split(':').map(Number);
-    const total = (h * 60 + m + min) % 1440;
+    const total = (((h * 60 + m + min) % 1440) + 1440) % 1440;
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
   };
 
-  if (tramos.length > 0) {
+  const bandera = (pais) => {
+    const p = String(pais || '').toUpperCase();
+    if (p.includes('ARG')) return '🇦🇷';
+    if (p.includes('URU')) return '🇺🇾';
+    if (p.includes('CHI')) return '🇨🇱';
+    if (p.includes('BRA')) return '🇧🇷';
+    if (p.includes('PAR')) return '🇵🇾';
+    if (p.includes('ESP')) return '🇪🇸';
+    return '🏁';
+  };
+
+  if (!tramos.length || !inscriptosEv.length) {
     return (
-      <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-4 space-y-4 max-h-80 overflow-y-auto scroll-sutil-panel">
-        {tramos.map((n) => {
-          const tramoData = rawControl[n] || {};
-          const ordenIds = Array.isArray(tramoData.orden) ? tramoData.orden.map(String) : [];
-          const ordenados = [...inscriptosEv].sort((a, b) => {
-            const pa = ordenIds.indexOf(String(a.id));
-            const pb = ordenIds.indexOf(String(b.id));
-            return (pa === -1 ? 9999 : pa) - (pb === -1 ? 9999 : pb);
-          });
-          return (
-            <div key={n} className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs font-wrc text-[#38bdf8]">
-                <span>TRAMO {n}</span>
-                <span className="font-mono">LARGADA: {tramoData.hora || '--:--'}</span>
-              </div>
-              {ordenados.map((pil, idx) => (
-                <div key={pil.id || idx} className="flex items-center justify-between gap-2 bg-neutral-900/90 border border-white/10 rounded-lg px-3 py-2 text-xs font-wrc">
-                  <span className="text-white truncate">#{idx + 1} • {pil.nombre_piloto}</span>
-                  <span className="text-[#38bdf8] font-mono">{sumarMin(tramoData.hora, idx)}</span>
-                </div>
-              ))}
-            </div>
-          );
-        })}
+      <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-6">
+        <p className="text-xs text-neutral-400 font-wrc text-center">
+          EL ADMIN TODAVÍA NO CARGÓ EL CONTROL HORARIO DE ESTE EVENTO.
+        </p>
       </div>
     );
   }
+
+  const ordenBase = Array.isArray(controlObj[tramos[0]]?.orden)
+    ? controlObj[tramos[0]].orden.map(String)
+    : [];
+
+  const pilotosOrdenados = [...inscriptosEv].sort((a, b) => {
+    const pa = ordenBase.indexOf(String(a.id));
+    const pb = ordenBase.indexOf(String(b.id));
+    return (pa === -1 ? 9999 : pa) - (pb === -1 ? 9999 : pb);
+  });
+
+  return (
+    <div className="overflow-auto max-h-[62vh] rounded-xl border border-white/15 bg-[#070c14]">
+      <table className="w-full border-collapse text-left font-wrc">
+        <thead>
+          <tr className="bg-[#111b2e] border-b border-white/15">
+            <th rowSpan={2} className="sticky left-0 z-20 bg-[#111b2e] px-4 py-3 text-xs text-[#38bdf8] border-r border-white/15 min-w-[260px]">
+              PILOTO / AUTO
+            </th>
+            {tramos.map((n) => (
+              <th key={n} colSpan={2} className="px-3 py-2 text-center text-xs text-white border-r border-white/15 bg-[#162440]">
+                TRAMO {n}
+              </th>
+            ))}
+          </tr>
+          <tr className="bg-neutral-950 border-b border-white/15 text-[10px] font-mono">
+            {tramos.map((n) => (
+              <Fragment key={n}>
+                <th className="px-2.5 py-1.5 text-center bg-amber-400/15 text-amber-300 border-r border-white/10">C.H</th>
+                <th className="px-2.5 py-1.5 text-center bg-emerald-400/15 text-emerald-300 border-r border-white/15">SALIDA</th>
+              </Fragment>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-white/10 text-xs">
+          {pilotosOrdenados.map((pil, idx) => (
+            <tr key={pil.id || idx} className="hover:bg-white/[0.03]">
+              <td className="sticky left-0 z-10 bg-[#0b1220] px-4 py-2.5 border-r border-white/15">
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[#38bdf8] font-mono font-bold w-6">#{idx + 1}</span>
+                  <span className="text-base leading-none">{bandera(pil.pais_origen || pil.nacionalidad)}</span>
+                  <div className="min-w-0">
+                    <p className="text-white truncate">{pil.nombre_piloto}</p>
+                    <p className="text-[10px] text-neutral-400 truncate">
+                      {pil.categoria_seleccionada} • {pil.auto_seleccionado}
+                    </p>
+                  </div>
+                </div>
+              </td>
+              {tramos.map((n) => {
+                const tData = controlObj[n] || {};
+                const ordT = Array.isArray(tData.orden) ? tData.orden.map(String) : ordenBase;
+                const posT = ordT.indexOf(String(pil.id));
+                const slot = posT === -1 ? idx : posT;
+                const offsetCH = Number.isFinite(Number(tData.chOffsetMin)) ? Number(tData.chOffsetMin) : 1;
+                const salida = sumarMin(tData.hora, slot);
+                const ch = salida === '--:--' ? '--:--' : sumarMin(tData.hora, slot - offsetCH);
+                return (
+                  <Fragment key={n}>
+                    <td className="px-2.5 py-2 text-center font-mono text-amber-300 bg-amber-400/[0.04] border-r border-white/10">
+                      {ch}
+                    </td>
+                    <td className="px-2.5 py-2 text-center font-mono font-bold text-[#38bdf8] bg-[#38bdf8]/[0.05] border-r border-white/15">
+                      {salida}
+                    </td>
+                  </Fragment>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   if (Array.isArray(rawControl) && rawControl.length > 0) {
     return (
