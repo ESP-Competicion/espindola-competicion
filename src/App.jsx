@@ -606,6 +606,7 @@ export default function App() {
   });
   const [inscripciones, setInscripciones] = useState([]);
   const [eventoListaModal, setEventoListaModal] = useState(null);
+  const [tabInfoModal, setTabInfoModal] = useState('inscriptos'); // 'inscriptos' | 'control' | 'carrera' | 'categorias'
   const [campeonatosDisponibles, setCampeonatosDisponibles] = useState([]);
   const [subVistaEventos, setSubVistaEventos] = useState('activos');
   const [filtroCampeonatoEvento, setFiltroCampeonatoEvento] = useState('TODOS');
@@ -6726,58 +6727,175 @@ export default function App() {
         </div>
       )}
 
-      {eventoListaModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-          <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl w-full max-w-lg p-6 shadow-2xl relative">
-            <button
-              type="button"
-              onClick={() => setEventoListaModal(null)}
-              className="absolute top-4 right-4 text-neutral-400 hover:text-white cursor-pointer"
-            >
-              ✕
-            </button>
-            <h3 className="font-wrc text-lg text-[#38bdf8] mb-1">
-              MÁS INFORMACIÓN
-            </h3>
-            <p className="font-wrc text-sm text-white mb-3">{eventoListaModal.titulo}</p>
-            <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-3 mb-4 space-y-1 font-wrc text-xs text-neutral-300">
-              <p>FECHA DEL RALLY: {eventoListaModal.fecha} {eventoListaModal.horario}</p>
-              {eventoListaModal.categorias && <p>CATEGORÍAS: {eventoListaModal.categorias}</p>}
-              {eventoListaModal.modelos_autos && <p>AUTOS: {textoAutos(eventoListaModal.modelos_autos)}</p>}
-            </div>
-            <h4 className="font-wrc text-xs text-[#38bdf8] mb-2">
-              LISTA DE INSCRIPTOS ({inscriptosModalEvento.length})
-            </h4>
+      {eventoListaModal && (() => {
+  const evInfo =
+    eventos.find((e) => String(e.id) === String(eventoListaModal.id)) ||
+    eventoListaModal;
+  const evInfoId = String(evInfo.id);
+  const controlHorarioData = resultadosEventos[evInfoId]?.controlHorario || [];
+  const categoriasInfo = parsearOpcionesLista(evInfo.categorias);
 
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
+      <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl w-full max-w-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto scroll-sutil-panel">
+        <button
+          type="button"
+          onClick={() => setEventoListaModal(null)}
+          className="absolute top-4 right-4 text-neutral-400 hover:text-white cursor-pointer"
+        >
+          ✕
+        </button>
+
+        <h3 className="font-wrc text-lg text-[#38bdf8] mb-0.5">MÁS INFORMACIÓN</h3>
+        <p className="font-wrc text-sm text-white mb-4">{evInfo.titulo}</p>
+
+        {/* Botones de navegación */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4">
+          {[
+            { id: 'inscriptos', label: `LISTA DE INSCRIPTOS (${inscriptosModalEvento.length})` },
+            { id: 'control', label: 'CONTROL HORARIO' },
+            { id: 'carrera', label: 'INFORMACIÓN CARRERA' },
+            { id: 'categorias', label: 'CATEGORÍAS DISPONIBLES' }
+          ].map((btn) => (
+            <button
+              key={btn.id}
+              type="button"
+              onClick={() => setTabInfoModal(btn.id)}
+              className={`font-wrc text-[10px] font-black py-2 px-2 rounded-xl border transition cursor-pointer ${
+                tabInfoModal === btn.id
+                  ? 'bg-[#38bdf8] text-slate-950 border-[#38bdf8]'
+                  : 'bg-neutral-950/80 text-neutral-200 border-white/15 hover:border-[#38bdf8]/50'
+              }`}
+            >
+              {btn.label}
+            </button>
+          ))}
+        </div>
+
+        {/* 1. LISTA DE INSCRIPTOS */}
+        {tabInfoModal === 'inscriptos' && (
+          <div className="space-y-2 max-h-80 overflow-y-auto scroll-sutil-panel pr-1">
             {inscriptosModalEvento.length === 0 ? (
               <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
                 AÚN NO HAY PILOTOS ANOTADOS EN ESTE EVENTO.
               </p>
             ) : (
-              <div className="space-y-2 max-h-80 overflow-y-auto scroll-sutil-panel pr-1">
-                {inscriptosModalEvento.map((ins, idx) => (
+              inscriptosModalEvento.map((ins, idx) => (
+                <div
+                  key={ins.id || idx}
+                  className="bg-neutral-950/80 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-wrc text-xs text-white truncate">
+                      #{idx + 1} • {ins.nombre_piloto}
+                    </p>
+                    <p className="text-[10px] font-wrc text-[#38bdf8] truncate">
+                      {ins.categoria_seleccionada} • {ins.auto_seleccionado}
+                    </p>
+                  </div>
+                  <div className="shrink-0">
+                    {renderBanderaRally(ins.pais_origen || 'ARGENTINA')}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {/* 2. CONTROL HORARIO */}
+        {tabInfoModal === 'control' && (
+          <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-4 space-y-2 max-h-80 overflow-y-auto scroll-sutil-panel">
+            <h4 className="font-wrc text-xs text-[#38bdf8] mb-2">CONTROL HORARIO OFICIAL</h4>
+            {Array.isArray(controlHorarioData) && controlHorarioData.length > 0 ? (
+              <div className="space-y-1.5">
+                {controlHorarioData.map((fila, idx) => (
                   <div
-                    key={ins.id || idx}
-                    className="bg-neutral-950/80 border border-white/10 rounded-xl p-3 flex items-center justify-between gap-2"
+                    key={idx}
+                    className="flex items-center justify-between gap-2 bg-neutral-900/90 border border-white/10 rounded-lg px-3 py-2 text-xs font-wrc"
                   >
-                    <div className="min-w-0">
-                      <p className="font-wrc text-xs text-white truncate">
-                        #{idx + 1} • {ins.nombre_piloto}
-                      </p>
-                      <p className="text-[10px] font-wrc text-[#38bdf8] truncate">
-                        {ins.categoria_seleccionada} • {ins.auto_seleccionado}
-                      </p>
-                    </div>
-                    <div className="shrink-0">
-                      {renderBanderaRally(ins.pais_origen || 'ARGENTINA')}
-                    </div>
+                    <span className="text-white">{fila.piloto || fila.tramo || fila.titulo || `ORDEN ${idx + 1}`}</span>
+                    <span className="text-[#38bdf8] font-mono">
+                      {fila.hora || fila.horario || fila.salida || '--:--'}
+                    </span>
                   </div>
                 ))}
               </div>
+            ) : (
+              <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
+                EL ADMIN TODAVÍA NO CARGÓ EL CONTROL HORARIO DE ESTE EVENTO.
+              </p>
             )}
           </div>
-        </div>
-      )}
+        )}
+
+        {/* 3. INFORMACIÓN CARRERA */}
+        {tabInfoModal === 'carrera' && (
+          <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-4 space-y-2.5 font-wrc text-xs text-neutral-200">
+            <div className="flex justify-between border-b border-white/10 pb-1.5">
+              <span className="text-[#38bdf8]">FECHA Y HORA</span>
+              <span>{evInfo.fecha || '-'} {evInfo.horario || ''}</span>
+            </div>
+            <div className="flex justify-between border-b border-white/10 pb-1.5">
+              <span className="text-[#38bdf8]">MODALIDAD</span>
+              <span>{evInfo.modalidad || evInfo.tipo_carrera || 'RALLY'}</span>
+            </div>
+            {(evInfo.autodromo || (evInfo.modalidad || '').toUpperCase().includes('CIRCUITO')) ? (
+              <div className="flex justify-between border-b border-white/10 pb-1.5">
+                <span className="text-[#38bdf8]">AUTÓDROMO</span>
+                <span>{evInfo.autodromo || 'A CONFIRMAR'}</span>
+              </div>
+            ) : (
+              <>
+                <div className="flex justify-between border-b border-white/10 pb-1.5">
+                  <span className="text-[#38bdf8]">SUPERFICIE</span>
+                  <span>{evInfo.superficie || 'ASFALTO / TIERRA'}</span>
+                </div>
+                <div className="flex justify-between border-b border-white/10 pb-1.5">
+                  <span className="text-[#38bdf8]">CANTIDAD DE TRAMOS</span>
+                  <span>{evInfo.cantidad_tramos || '4'}</span>
+                </div>
+              </>
+            )}
+            {evInfo.descripcion && (
+              <div className="pt-1">
+                <span className="block text-[#38bdf8] mb-1">MÁS DATOS</span>
+                <p className="text-neutral-300 font-sans normal-case text-xs leading-relaxed">
+                  {evInfo.descripcion}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 4. CATEGORÍAS DISPONIBLES */}
+        {tabInfoModal === 'categorias' && (
+          <div className="space-y-2 max-h-80 overflow-y-auto scroll-sutil-panel">
+            {categoriasInfo.length === 0 ? (
+              <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
+                NO HAY CATEGORÍAS CARGADAS PARA ESTE EVENTO.
+              </p>
+            ) : (
+              categoriasInfo.map((cat) => {
+                const autosCat = autosDe(evInfo.modelos_autos, cat);
+                return (
+                  <div
+                    key={cat}
+                    className="bg-neutral-950/80 border border-white/10 rounded-xl p-3 space-y-1"
+                  >
+                    <p className="font-wrc text-xs text-[#38bdf8]">{cat}</p>
+                    <p className="font-wrc text-[10px] text-neutral-300">
+                      {autosCat.length > 0 ? autosCat.join(', ') : textoAutos(evInfo.modelos_autos) || 'AUTOS LIBRES'}
+                    </p>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+})()}
 
       {eventoEditandoModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
