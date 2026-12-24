@@ -7,6 +7,7 @@ import LiveTiming from './LiveTiming';
 import Campeonatos from './Campeonatos';
 import SubirImagen from './SubirImagen';
 import { descargarImagenSalonFama } from './exportarSalonFama';
+import useResultadosEnVivo from './useResultadosEnVivo';
 
 const fotosRally = [
   '/FondoTaller.png'
@@ -531,6 +532,15 @@ export default function App() {
   const [modoFuenteResultado, setModoFuenteResultado] = useState('RALLY');
   const [panelAdminResultadoActivo, setPanelAdminResultadoActivo] = useState('sanciones');
   const [estadoGuardadoAdminResultado, setEstadoGuardadoAdminResultado] = useState('');
+  useResultadosEnVivo({
+    api,
+    resultados: resultadosEventos,
+    setResultados: setResultadosEventos,
+    guardarLocal: guardarMapaResultadosEventos,
+    esAdmin,
+    activo: Boolean(eventoTiemposAbierto || eventoResultadoAbierto),
+    onEstado: setEstadoGuardadoAdminResultado
+  });
   const [formSancionAdmin, setFormSancionAdmin] = useState({
     pilotoId: '',
     tramo: 'TRAMO 1',
@@ -7752,7 +7762,7 @@ export default function App() {
           usuario={usuario}
           perfilActual={perfil}
           onClose={() => setMostrarPerfilModal(false)}
-          onGuardadoExitoso={async () => {
+          onGuardado={async () => {
             await verificarAdminYPerfil(usuario);
             await cargarMiembros();
           }}

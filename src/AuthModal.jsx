@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { api } from './api';
 
-const CODIGO_OFICIAL_EQUIPO = '010-VITO';
-
 const PAISES_DISPONIBLES = [
   'ARGENTINA',
   'BRASIL',
@@ -191,9 +189,6 @@ if (notificarLogin) {
           return;
         }
 
-        const esOficial = codigoIngresado !== '' && codigoIngresado === CODIGO_OFICIAL_EQUIPO ? 1 : 0;
-        const equipoFinal = esOficial === 1 ? 'ESPÍNDOLA COMPETICIÓN' : equipoIngresado;
-
         const hash = await hashearPassword(password);
         const idNuevo = crypto.randomUUID();
 
@@ -203,8 +198,8 @@ if (notificarLogin) {
           nombre_piloto: nombreLimpio,
           telefono: telefonoLimpio,
           nacionalidad: paisLimpio,
-          equipo: equipoFinal,
-          es_oficial: esOficial,
+          equipo: equipoIngresado,
+          codigo_oficial: codigoIngresado, // lo valida el Worker
           password_hash: hash
         });
         if (error) throw error;
@@ -223,7 +218,7 @@ if (notificarRegistro) {
 }
 
         alert(
-          esOficial === 1
+          Number(creado?.es_oficial) === 1
             ? '¡Cuenta creada! Código validado: quedaste registrado como PILOTO OFICIAL de Espíndola Competición.'
             : '¡Cuenta creada con éxito! Quedaste registrado como PILOTO INVITADO.'
         );
