@@ -7699,7 +7699,7 @@ const guardarInfoCarrera = async (ev, info) => {
 
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-5">
-            <div className="bg-[#070b12]/95 border border-[#38bdf8]/45 rounded-2xl w-full max-w-6xl p-4 sm:p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto scroll-sutil-panel space-y-4 normal-case">
+            <div className="bg-[#070b12]/95 border border-[#38bdf8]/45 rounded-2xl w-[98vw] max-w-[1720px] p-4 sm:p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto scroll-sutil-panel space-y-4 normal-case">
               <div className="flex items-start justify-between gap-3 border-b border-white/10 pb-3">
                 <div>
                   <span className="font-wrc text-[10px] tracking-[0.16em] text-[#38bdf8]">
