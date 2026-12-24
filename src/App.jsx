@@ -8,6 +8,7 @@ import Campeonatos from './Campeonatos';
 import SubirImagen from './SubirImagen';
 import { descargarImagenSalonFama } from './exportarSalonFama';
 import useResultadosEnVivo from './useResultadosEnVivo';
+import HerramientasAdmin from './HerramientasAdmin';
 
 const fotosRally = [
   '/FondoTaller.png'
@@ -556,6 +557,7 @@ export default function App() {
   const [modoEdicionTiemposAdmin, setModoEdicionTiemposAdmin] = useState(false);
   const [autoEscaneoAssetto, setAutoEscaneoAssetto] = useState(true);
   const [fuenteTiempos, setFuenteTiempos] = useState('assetto'); // 'assetto' | 'script'
+  const [mostrarHerramientas, setMostrarHerramientas] = useState(false);
   const [tramoBaseScript, setTramoBaseScript] = useState(0); // tramo donde cae PE1
   const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
   const [menuCategoriasResultadoAbierto, setMenuCategoriasResultadoAbierto] = useState(false);
@@ -3493,6 +3495,369 @@ export default function App() {
     ? (perfil?.steam_id ?? formInscripcion.steam_id ?? '')
     : '';
 
+  const formEvento = (
+    <form
+                onSubmit={handleCrearEvento}
+                className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 space-y-2.5 shadow-lg"
+              >
+                <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8]">
+                  + PUBLICAR NUEVO EVENTO
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    placeholder="TÍTULO DEL EVENTO"
+                    value={nuevoEvento.titulo}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, titulo: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    required
+                  />
+                  <select
+                    value={nuevoEvento.pais}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, pais: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    {PAISES_RALLY_OPCIONES.map((p) => (
+                      <option key={p.codigo} value={p.nombre}>
+                        {p.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    value={nuevoEvento.fecha}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, fecha: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    required
+                  />
+                  <input
+                    type="text"
+                    placeholder="HORARIO (EJ: 21:00 HS)"
+                    value={nuevoEvento.horario}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, horario: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                  <select
+                    value={nuevoEvento.modo_tiempos || 'assetto'}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, modo_tiempos: e.target.value })}
+                    aria-label="Sistema de tiempos"
+                    className="w-full bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    <option value="assetto">TIEMPOS: ASSETTO HOSTING (TRAMO NORMAL)</option>
+                    <option value="script">TIEMPOS: SISTEMA NUEVO (2 TIEMPOS)</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="CATEGORÍAS (EJ: RC2, R5)"
+                    value={nuevoEvento.categorias}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, categorias: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="AUTOS HABILITADOS"
+                    value={nuevoEvento.modelos_autos}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, modelos_autos: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  />
+                  <select
+                    value={nuevoEvento.campeonato_id}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, campeonato_id: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    <option value="">SIN CAMPEONATO (EVENTO SUELTO)</option>
+                    {campeonatosDisponibles.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  {nuevoEvento.campeonato_id && (
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="N° DE FECHA"
+                      value={nuevoEvento.numero_fecha}
+                      onChange={(e) => setNuevoEvento({ ...nuevoEvento, numero_fecha: e.target.value })}
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    />
+                  )}
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
+                  <div className="flex-1">
+                    <SubirImagen
+                      valorActual={nuevoEvento.imagen_url}
+                      onImagenSubida={(url) => setNuevoEvento({ ...nuevoEvento, imagen_url: url })}
+                      carpeta="eventos"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer shrink-0"
+                  >
+                    CREAR EVENTO
+                  </button>
+                </div>
+              </form>
+  );
+
+  const formCarrera = (
+    <form
+                    onSubmit={handleCrearCarreraOficial}
+                    className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 space-y-2.5"
+                  >
+                    <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8]">
+                      + AGREGAR FECHA AL CALENDARIO OFICIAL
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                      <input
+                        type="text"
+                        placeholder="TÍTULO DEL RALLY / FECHA"
+                        value={nuevaCarreraOficial.titulo}
+                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, titulo: e.target.value })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        required
+                      />
+                      <input
+                        type="text"
+                        placeholder="SUBTÍTULO (EJ: WRC / CAMPEONATO)"
+                        value={nuevaCarreraOficial.subtitulo}
+                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, subtitulo: e.target.value })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
+                      <select
+                        value={nuevaCarreraOficial.pais}
+                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, pais: e.target.value })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      >
+                        {PAISES_RALLY_OPCIONES.map((p) => (
+                          <option key={p.codigo} value={p.nombre}>
+                            {p.nombre}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="date"
+                        value={nuevaCarreraOficial.fecha}
+                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, fecha: e.target.value })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                        required
+                      />
+                      <input
+                        type="text"
+                        placeholder="HORARIO ARG (EJ: 21:00 HS)"
+                        value={nuevaCarreraOficial.horario}
+                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, horario: e.target.value })}
+                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
+                      <input
+                        type="text"
+                        placeholder="DESCRIPCIÓN / TRAMOS"
+                        value={nuevaCarreraOficial.descripcion}
+                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, descripcion: e.target.value })}
+                        className="sm:col-span-2 lg:col-span-3 bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      />
+                    </div>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                      <div className="flex-1">
+                        <SubirImagen
+                          valorActual={nuevaCarreraOficial.imagen_url}
+                          onImagenSubida={(url) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, imagen_url: url })}
+                          carpeta="calendario"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer shrink-0"
+                      >
+                        GUARDAR FECHA
+                      </button>
+                    </div>
+                  </form>
+  );
+
+  const formCalendario = (
+    <form
+                    onSubmit={handleCrearCalendario}
+                    className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-2"
+                  >
+                    <input
+                      type="text"
+                      placeholder="EVENTO / ACTIVIDAD"
+                      value={nuevoCalendario.titulo}
+                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, titulo: e.target.value })}
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      required
+                    />
+                    <input
+                      type="date"
+                      value={nuevoCalendario.fecha}
+                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, fecha: e.target.value })}
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder="DETALLE / NOTA"
+                      value={nuevoCalendario.descripcion}
+                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, descripcion: e.target.value })}
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    />
+                    <button
+                      type="submit"
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
+                    >
+                      AGREGAR AL MES
+                    </button>
+                  </form>
+  );
+
+  const formFama = (
+    <form
+                onSubmit={handleGuardarPilotoFama}
+                className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 space-y-2"
+              >
+                <h3 className="font-wrc text-xs text-[#38bdf8]">
+                  {editandoId !== null ? 'EDITAR PILOTO DEL SALÓN DE LA FAMA' : '+ AGREGAR PILOTO AL SALÓN DE LA FAMA'}
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    type="text"
+                    placeholder="NOMBRE DEL PILOTO"
+                    value={nuevoPilotoFama.nombre}
+                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nombre: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    required
+                  />
+                  <select
+                    value={nuevoPilotoFama.nacionalidad}
+                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nacionalidad: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    {PAISES_RALLY_OPCIONES.map((p) => (
+                      <option key={p.codigo} value={p.nombre}>
+                        {p.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="CANTIDAD DE CAMPEONATOS"
+                    value={nuevoPilotoFama.campeonatos}
+                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, campeonatos: e.target.value })}
+                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    required
+                  />
+                </div>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
+                  <div className="flex-1">
+                    <SubirImagen
+                      valorActual={nuevoPilotoFama.foto}
+                      onImagenSubida={(url) => setNuevoPilotoFama({ ...nuevoPilotoFama, foto: url })}
+                      carpeta="salon_fama"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-1.5 rounded-lg transition cursor-pointer"
+                    >
+                      {editandoId !== null ? 'GUARDAR CAMBIOS' : 'AGREGAR'}
+                    </button>
+                    {editandoId !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditandoId(null);
+                          setNuevoPilotoFama({ nombre: '', nacionalidad: 'ARGENTINA', campeonatos: '', foto: '' });
+                        }}
+                        className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-3 py-1.5 rounded-lg cursor-pointer"
+                      >
+                        CANCELAR
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </form>
+  );
+
+  const formConfig = (
+    <form onSubmit={handleGuardarConfig} className="w-full max-w-2xl space-y-3">
+                  <textarea
+                    rows="6"
+                    value={config.historia_texto || ''}
+                    onChange={(e) => setConfig({ ...config, historia_texto: e.target.value })}
+                    className="w-full bg-neutral-950 border border-white/15 rounded-xl p-3 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    placeholder="Escribí la historia del equipo..."
+                  />
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <input
+                      type="text"
+                      value={config.instagram || ''}
+                      onChange={(e) => setConfig({ ...config, instagram: e.target.value })}
+                      placeholder="URL INSTAGRAM"
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    />
+                    <input
+                      type="text"
+                      value={config.discord || ''}
+                      onChange={(e) => setConfig({ ...config, discord: e.target.value })}
+                      placeholder="URL DISCORD"
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    />
+                    <input
+                      type="text"
+                      value={config.tiktok || ''}
+                      onChange={(e) => setConfig({ ...config, tiktok: e.target.value })}
+                      placeholder="URL TIKTOK"
+                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer"
+                    >
+                      GUARDAR HISTORIA
+                    </button>
+                  </div>
+                </form>
+  );
+
+  const cambiarInscripto = async (ins, cambios) => {
+    const { error } = await api.from('inscripciones').eq('id', ins.id).update(cambios);
+    if (error) {
+      alert('No se pudo guardar: ' + error.message);
+      return;
+    }
+    const evId = String(ins.evento_id);
+    setResultadosEventos((prev) => {
+      if (!prev[evId]) return prev;
+      const clasificacion = (prev[evId].clasificacion || []).map((p) =>
+        p.piloto === String(ins.nombre_piloto).trim().toUpperCase()
+          ? {
+              ...p,
+              categoria: cambios.categoria_seleccionada || p.categoria,
+              auto: cambios.auto_seleccionado || p.auto
+            }
+          : p
+      );
+      const siguiente = { ...prev, [evId]: { ...prev[evId], clasificacion } };
+      guardarMapaResultadosEventos(siguiente);
+      return siguiente;
+    });
+    await cargarInscripciones();
+  };
+
+  const quitarInscripto = async (ins) => {
+    if (!confirm(`¿Quitar la inscripción de ${ins.nombre_piloto}?`)) return;
+    const { error } = await api.from('inscripciones').eq('id', ins.id).delete();
+    if (error) alert('No se pudo quitar: ' + error.message);
+    await cargarInscripciones();
+  };
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
 
@@ -3702,10 +4067,15 @@ export default function App() {
               </button>
               {esAdmin && (
                 <button
-                  onClick={() => { setVistaAdminActiva(!vistaAdminActiva); setMenuUsuarioAbierto(false); }}
-                  className="text-xs font-wrc tracking-wider transition text-[#38bdf8] hover:text-sky-200 cursor-pointer"
+                  type="button"
+                  onClick={() => {
+                    setVistaAdminActiva(true);
+                    setMostrarHerramientas(true);
+                    setMenuUsuarioAbierto(false);
+                  }}
+                  className="text-xs font-wrc tracking-wider transition text-[#38bdf8] hover:text-sky-300 cursor-pointer"
                 >
-                  {vistaAdminActiva ? 'VER COMO PILOTO' : 'CAMBIAR A VISTA ADMIN'}
+                  HERRAMIENTAS ADMIN
                 </button>
               )}
               <button
@@ -5199,110 +5569,7 @@ export default function App() {
             </div>
 
             {esAdminEfectivo && (
-              <form
-                onSubmit={handleCrearEvento}
-                className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 space-y-2.5 shadow-lg"
-              >
-                <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8]">
-                  + PUBLICAR NUEVO EVENTO
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                  <input
-                    type="text"
-                    placeholder="TÍTULO DEL EVENTO"
-                    value={nuevoEvento.titulo}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, titulo: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    required
-                  />
-                  <select
-                    value={nuevoEvento.pais}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, pais: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  >
-                    {PAISES_RALLY_OPCIONES.map((p) => (
-                      <option key={p.codigo} value={p.nombre}>
-                        {p.nombre}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="date"
-                    value={nuevoEvento.fecha}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, fecha: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    required
-                  />
-                  <input
-                    type="text"
-                    placeholder="HORARIO (EJ: 21:00 HS)"
-                    value={nuevoEvento.horario}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, horario: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                  <select
-                    value={nuevoEvento.modo_tiempos || 'assetto'}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, modo_tiempos: e.target.value })}
-                    aria-label="Sistema de tiempos"
-                    className="w-full bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  >
-                    <option value="assetto">TIEMPOS: ASSETTO HOSTING (TRAMO NORMAL)</option>
-                    <option value="script">TIEMPOS: SISTEMA NUEVO (2 TIEMPOS)</option>
-                  </select>
-                  <input
-                    type="text"
-                    placeholder="CATEGORÍAS (EJ: RC2, R5)"
-                    value={nuevoEvento.categorias}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, categorias: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                  <input
-                    type="text"
-                    placeholder="AUTOS HABILITADOS"
-                    value={nuevoEvento.modelos_autos}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, modelos_autos: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  />
-                  <select
-                    value={nuevoEvento.campeonato_id}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, campeonato_id: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  >
-                    <option value="">SIN CAMPEONATO (EVENTO SUELTO)</option>
-                    {campeonatosDisponibles.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.nombre}
-                      </option>
-                    ))}
-                  </select>
-                  {nuevoEvento.campeonato_id && (
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="N° DE FECHA"
-                      value={nuevoEvento.numero_fecha}
-                      onChange={(e) => setNuevoEvento({ ...nuevoEvento, numero_fecha: e.target.value })}
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    />
-                  )}
-                </div>
-
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-1">
-                  <div className="flex-1">
-                    <SubirImagen
-                      valorActual={nuevoEvento.imagen_url}
-                      onImagenSubida={(url) => setNuevoEvento({ ...nuevoEvento, imagen_url: url })}
-                      carpeta="eventos"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer shrink-0"
-                  >
-                    CREAR EVENTO
-                  </button>
-                </div>
-              </form>
+              formEvento
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -5520,78 +5787,7 @@ export default function App() {
             {subVistaCalendario === 'oficial' ? (
               <div className="space-y-4">
                 {esAdminEfectivo && (
-                  <form
-                    onSubmit={handleCrearCarreraOficial}
-                    className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3.5 space-y-2.5"
-                  >
-                    <h3 className="font-wrc text-xs md:text-sm text-[#38bdf8]">
-                      + AGREGAR FECHA AL CALENDARIO OFICIAL
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                      <input
-                        type="text"
-                        placeholder="TÍTULO DEL RALLY / FECHA"
-                        value={nuevaCarreraOficial.titulo}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, titulo: e.target.value })}
-                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                        required
-                      />
-                      <input
-                        type="text"
-                        placeholder="SUBTÍTULO (EJ: WRC / CAMPEONATO)"
-                        value={nuevaCarreraOficial.subtitulo}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, subtitulo: e.target.value })}
-                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                      />
-                      <select
-                        value={nuevaCarreraOficial.pais}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, pais: e.target.value })}
-                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                      >
-                        {PAISES_RALLY_OPCIONES.map((p) => (
-                          <option key={p.codigo} value={p.nombre}>
-                            {p.nombre}
-                          </option>
-                        ))}
-                      </select>
-                      <input
-                        type="date"
-                        value={nuevaCarreraOficial.fecha}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, fecha: e.target.value })}
-                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                        required
-                      />
-                      <input
-                        type="text"
-                        placeholder="HORARIO ARG (EJ: 21:00 HS)"
-                        value={nuevaCarreraOficial.horario}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, horario: e.target.value })}
-                        className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                      />
-                      <input
-                        type="text"
-                        placeholder="DESCRIPCIÓN / TRAMOS"
-                        value={nuevaCarreraOficial.descripcion}
-                        onChange={(e) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, descripcion: e.target.value })}
-                        className="sm:col-span-2 lg:col-span-3 bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                      />
-                    </div>
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-                      <div className="flex-1">
-                        <SubirImagen
-                          valorActual={nuevaCarreraOficial.imagen_url}
-                          onImagenSubida={(url) => setNuevaCarreraOficial({ ...nuevaCarreraOficial, imagen_url: url })}
-                          carpeta="calendario"
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer shrink-0"
-                      >
-                        GUARDAR FECHA
-                      </button>
-                    </div>
-                  </form>
+                  formCarrera
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -5693,39 +5889,7 @@ export default function App() {
             ) : (
               <div className="max-w-3xl mx-auto space-y-3">
                 {esAdminEfectivo && (
-                  <form
-                    onSubmit={handleCrearCalendario}
-                    className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 grid grid-cols-1 sm:grid-cols-4 gap-2"
-                  >
-                    <input
-                      type="text"
-                      placeholder="EVENTO / ACTIVIDAD"
-                      value={nuevoCalendario.titulo}
-                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, titulo: e.target.value })}
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                      required
-                    />
-                    <input
-                      type="date"
-                      value={nuevoCalendario.fecha}
-                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, fecha: e.target.value })}
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                      required
-                    />
-                    <input
-                      type="text"
-                      placeholder="DETALLE / NOTA"
-                      value={nuevoCalendario.descripcion}
-                      onChange={(e) => setNuevoCalendario({ ...nuevoCalendario, descripcion: e.target.value })}
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    />
-                    <button
-                      type="submit"
-                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-3 py-1.5 rounded-lg transition cursor-pointer"
-                    >
-                      AGREGAR AL MES
-                    </button>
-                  </form>
+                  formCalendario
                 )}
 
                 <div className="bg-[#070b12]/80 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 shadow-2xl space-y-2">
@@ -5872,73 +6036,7 @@ export default function App() {
             </div>
 
             {esAdminEfectivo && (
-              <form
-                onSubmit={handleGuardarPilotoFama}
-                className="bg-neutral-900/65 backdrop-blur-md border border-[#38bdf8]/35 rounded-xl p-3 space-y-2"
-              >
-                <h3 className="font-wrc text-xs text-[#38bdf8]">
-                  {editandoId !== null ? 'EDITAR PILOTO DEL SALÓN DE LA FAMA' : '+ AGREGAR PILOTO AL SALÓN DE LA FAMA'}
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  <input
-                    type="text"
-                    placeholder="NOMBRE DEL PILOTO"
-                    value={nuevoPilotoFama.nombre}
-                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nombre: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    required
-                  />
-                  <select
-                    value={nuevoPilotoFama.nacionalidad}
-                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, nacionalidad: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                  >
-                    {PAISES_RALLY_OPCIONES.map((p) => (
-                      <option key={p.codigo} value={p.nombre}>
-                        {p.nombre}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="CANTIDAD DE CAMPEONATOS"
-                    value={nuevoPilotoFama.campeonatos}
-                    onChange={(e) => setNuevoPilotoFama({ ...nuevoPilotoFama, campeonatos: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    required
-                  />
-                </div>
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2">
-                  <div className="flex-1">
-                    <SubirImagen
-                      valorActual={nuevoPilotoFama.foto}
-                      onImagenSubida={(url) => setNuevoPilotoFama({ ...nuevoPilotoFama, foto: url })}
-                      carpeta="salon_fama"
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <button
-                      type="submit"
-                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-4 py-1.5 rounded-lg transition cursor-pointer"
-                    >
-                      {editandoId !== null ? 'GUARDAR CAMBIOS' : 'AGREGAR'}
-                    </button>
-                    {editandoId !== null && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditandoId(null);
-                          setNuevoPilotoFama({ nombre: '', nacionalidad: 'ARGENTINA', campeonatos: '', foto: '' });
-                        }}
-                        className="bg-neutral-800 text-neutral-300 font-wrc text-xs px-3 py-1.5 rounded-lg cursor-pointer"
-                      >
-                        CANCELAR
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </form>
+              formFama
             )}
 
             {hallFama.length > 0 && (
@@ -6185,46 +6283,7 @@ export default function App() {
               )}
 
               {editandoConfig && esAdminEfectivo ? (
-                <form onSubmit={handleGuardarConfig} className="w-full max-w-2xl space-y-3">
-                  <textarea
-                    rows="6"
-                    value={config.historia_texto || ''}
-                    onChange={(e) => setConfig({ ...config, historia_texto: e.target.value })}
-                    className="w-full bg-neutral-950 border border-white/15 rounded-xl p-3 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    placeholder="Escribí la historia del equipo..."
-                  />
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <input
-                      type="text"
-                      value={config.instagram || ''}
-                      onChange={(e) => setConfig({ ...config, instagram: e.target.value })}
-                      placeholder="URL INSTAGRAM"
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    />
-                    <input
-                      type="text"
-                      value={config.discord || ''}
-                      onChange={(e) => setConfig({ ...config, discord: e.target.value })}
-                      placeholder="URL DISCORD"
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    />
-                    <input
-                      type="text"
-                      value={config.tiktok || ''}
-                      onChange={(e) => setConfig({ ...config, tiktok: e.target.value })}
-                      placeholder="URL TIKTOK"
-                      className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
-                    />
-                  </div>
-                  <div className="flex justify-end">
-                    <button
-                      type="submit"
-                      className="bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-xs font-black px-5 py-2 rounded-lg transition cursor-pointer"
-                    >
-                      GUARDAR HISTORIA
-                    </button>
-                  </div>
-                </form>
+                formConfig
               ) : (
                 <p className="text-neutral-200 text-xs sm:text-sm leading-relaxed whitespace-pre-line text-center max-w-3xl normal-case">
                   {config.historia_texto || 'Espíndola Competición nació con la pasión por el rally virtual, la camaradería y la competencia leal en cada tramo.'}
@@ -6457,6 +6516,55 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {mostrarHerramientas && esAdmin && (
+        <HerramientasAdmin
+          onClose={() => {
+            setMostrarHerramientas(false);
+            setVistaAdminActiva(false);
+          }}
+          datos={{ eventos, inscripciones, noticias, carreras: carrerasOficiales, calendario, hallFama, miembros }}
+          formularios={{
+            historia: formConfig,
+            evento: formEvento,
+            carrera: formCarrera,
+            calendario: formCalendario,
+            fama: formFama
+          }}
+          campeonatos={
+            <Campeonatos
+              esAdmin={esAdminEfectivo}
+              usuario={usuario}
+              perfil={perfil}
+              eventos={eventos}
+              inscripciones={inscripciones}
+            />
+          }
+          liveTiming={<LiveTiming />}
+          acciones={{
+            cambiarInscripto,
+            quitarInscripto,
+            tiempos: handleAbrirTiemposEvento,
+            resultado: (ev) => {
+              setMostrarHerramientas(false);
+              handleVerTiemposEvento(ev);
+            },
+            editarEvento: abrirEditarEvento,
+            finalizarEvento: handleFinalizarEvento,
+            archivarEvento: handleToggleArchivarEvento,
+            eliminarEvento: handleEliminarEvento,
+            editarCarrera: abrirEditarCarreraOficial,
+            eliminarCarrera: handleEliminarCarreraOficial,
+            eliminarCalendario: handleEliminarCalendario,
+            nuevaNoticia: abrirNuevaNoticia,
+            editarNoticia: abrirEditarNoticia,
+            eliminarNoticia: handleEliminarNoticia,
+            editarFama: handleEditarPilotoFama,
+            eliminarFama: handleEliminarPilotoFama,
+            editarMiembro: abrirModalMiembroAdmin
+          }}
+        />
+      )}
 
       {eventoModalActivo && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
