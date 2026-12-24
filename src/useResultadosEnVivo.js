@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
-// Comparte los tiempos de cada evento usando la tabla "resultados_sesiones" del Worker.
-const TABLA = 'resultados_sesiones';
-const TIPO = 'LIVE_EVENTO';
+// Comparte los tiempos de cada evento usando la tabla "tiempos_en_vivo" del Worker.
+const TABLA = 'tiempos_en_vivo';
 const INTERVALO_MS = 5000;
 
 // forzadoGuardadoEn cambia en cada escaneo: se ignora para no subir datos repetidos
@@ -27,7 +26,7 @@ export default function useResultadosEnVivo({
     let montado = true;
     const leer = async () => {
       const version = escrituras.current;
-      const { data, error } = await api.from(TABLA).eq('sesion_tipo', TIPO).select();
+      const { data, error } = await api.from(TABLA).select();
       // descartar si falló o si hubo una subida mientras se consultaba
       if (!montado || error || pendientes.current > 0 || version !== escrituras.current) return;
 
@@ -73,18 +72,12 @@ export default function useResultadosEnVivo({
         pendientes.current += 1;
         escrituras.current += 1;
         cola.current = cola.current.then(async () => {
-          const ahora = new Date().toISOString();
           const { error } = await api.from(TABLA).insert(
             {
               id: `live-${evId}`,
               evento_id: evId,
-              sesion_tipo: TIPO,
-              titulo: `TIEMPOS EN VIVO ${evId}`,
-              pista: 'RALLY',
-              circuito: 'RALLY',
-              fecha: ahora,
-              created_at: ahora,
-              datos_json: datos
+              datos_json: datos,
+              updated_at: new Date().toISOString()
             },
             { upsert: true }
           );
