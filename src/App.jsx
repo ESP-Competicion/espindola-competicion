@@ -523,7 +523,7 @@ export default function App() {
   const [filtroCategoriaTiempos, setFiltroCategoriaTiempos] = useState('TODAS');
   const [menuCatTiemposAbierto, setMenuCatTiemposAbierto] = useState(false);
   const [modoEdicionTiemposAdmin, setModoEdicionTiemposAdmin] = useState(false);
-  const [autoEscaneoAssetto, setAutoEscaneoAssetto] = useState(false);
+  const [autoEscaneoAssetto, setAutoEscaneoAssetto] = useState(true);
   const [fuenteTiempos, setFuenteTiempos] = useState('assetto'); // 'assetto' | 'script'
   const [tramoBaseScript, setTramoBaseScript] = useState(0); // tramo donde cae PE1
   const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
@@ -623,6 +623,7 @@ export default function App() {
     horario: '',
     categorias: '',
     modelos_autos: '',
+    modo_tiempos: 'assetto',
     campeonato_id: '',
     numero_fecha: 1,
     imagen_url: ''
@@ -1367,6 +1368,7 @@ export default function App() {
       horario: (nuevoEvento.horario || '21:00 HS').trim().toUpperCase(),
       categorias: (nuevoEvento.categorias || '').trim().toUpperCase(),
       modelos_autos: (nuevoEvento.modelos_autos || '').trim().toUpperCase(),
+      modo_tiempos: nuevoEvento.modo_tiempos || 'assetto',
       campeonato_id: tieneCampeonato ? String(nuevoEvento.campeonato_id) : null,
       numero_fecha: tieneCampeonato ? (parseInt(nuevoEvento.numero_fecha, 10) || 1) : 1,
       imagen_url: imagenElegida,
@@ -2018,11 +2020,15 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!autoEscaneoAssetto || !esAdminEfectivo || !eventoTiemposAbierto) return;
+    if (!autoEscaneoAssetto || !esAdmin || !eventoTiemposAbierto || modoEdicionTiemposAdmin) return;
 
     const evActual =
       eventos.find((e) => String(e.id) === String(eventoTiemposAbierto.id)) ||
       eventoTiemposAbierto;
+
+    if (esEventoFinalizado(evActual)) return;
+    // Assetto escribe en el tramo elegido: no escanear mirando la general
+    if (fuenteTiempos === 'assetto' && tramoActivoTiempos === 'TIEMPO GENERAL') return;
 
     const sincronizar =
       fuenteTiempos === 'script' ? sincronizarTiemposDesdeScript : sincronizarTiemposDesdeAssettoHosting;
@@ -2030,7 +2036,7 @@ export default function App() {
     const intervalo = setInterval(() => sincronizar(evActual, { silencioso: true }), 5000);
 
     return () => clearInterval(intervalo);
-  }, [autoEscaneoAssetto, esAdminEfectivo, eventoTiemposAbierto, tramoActivoTiempos, eventos, inscripciones, miembros, fuenteTiempos, tramoBaseScript]);
+  }, [autoEscaneoAssetto, esAdminEfectivo, eventoTiemposAbierto, tramoActivoTiempos, eventos, inscripciones, miembros, fuenteTiempos, tramoBaseScript, esAdmin, modoEdicionTiemposAdmin]);
 
   const handleResetearResultadoEvento = (ev) => {
     if (!esAdminEfectivo || !ev) return;
@@ -2705,6 +2711,7 @@ export default function App() {
       horario: (ev.horario || '').toUpperCase(),
       categorias: (ev.categorias || '').toUpperCase(),
       modelos_autos: (ev.modelos_autos || '').toUpperCase(),
+      modo_tiempos: ev.modo_tiempos || 'assetto',
       campeonato_id: ev.campeonato_id ? String(ev.campeonato_id) : '',
       numero_fecha: ev.numero_fecha || 1,
       imagen_url: fotoActual === '/FondoTaller.png' ? '' : fotoActual
@@ -2729,6 +2736,7 @@ export default function App() {
         horario: (formEditarEvento.horario || '').trim().toUpperCase(),
         categorias: (formEditarEvento.categorias || '').trim().toUpperCase(),
         modelos_autos: (formEditarEvento.modelos_autos || '').trim().toUpperCase(),
+        modo_tiempos: formEditarEvento.modo_tiempos || 'assetto',
         campeonato_id: formEditarEvento.campeonato_id ? formEditarEvento.campeonato_id : null,
         numero_fecha: formEditarEvento.campeonato_id ? (parseInt(formEditarEvento.numero_fecha, 10) || 1) : null,
         imagen_url: imagenElegida
@@ -3253,6 +3261,10 @@ export default function App() {
     setFiltroCategoriaTiempos('TODAS');
     setMenuCatTiemposAbierto(false);
     setModoEdicionTiemposAdmin(false);
+    const evFresco = eventos.find((e) => String(e.id) === evId) || ev;
+    setFuenteTiempos(evFresco.modo_tiempos === 'script' ? 'script' : 'assetto');
+    setTramoBaseScript(0);
+    setAutoEscaneoAssetto(true);
     setEstadoGuardadoAdminResultado('');
     setFormSancionAdmin((prev) => ({
       ...prev,
@@ -5161,6 +5173,15 @@ export default function App() {
                     onChange={(e) => setNuevoEvento({ ...nuevoEvento, horario: e.target.value })}
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
+                  <select
+                    value={nuevoEvento.modo_tiempos || 'assetto'}
+                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, modo_tiempos: e.target.value })}
+                    aria-label="Sistema de tiempos"
+                    className="w-full bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    <option value="assetto">TIEMPOS: ASSETTO HOSTING (TRAMO NORMAL)</option>
+                    <option value="script">TIEMPOS: SISTEMA NUEVO (2 TIEMPOS)</option>
+                  </select>
                   <input
                     type="text"
                     placeholder="CATEGORÍAS (EJ: RC2, R5)"
@@ -6618,6 +6639,18 @@ export default function App() {
                     onChange={(e) => setFormEditarEvento({ ...formEditarEvento, horario: e.target.value })}
                     className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
+                </div>
+                <div>
+                  <label className="block font-wrc text-[10px] text-[#38bdf8] mb-1">SISTEMA DE TIEMPOS</label>
+                  <select
+                    value={formEditarEvento.modo_tiempos || 'assetto'}
+                    onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modo_tiempos: e.target.value })}
+                    aria-label="Sistema de tiempos"
+                    className="w-full bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  >
+                    <option value="assetto">TIEMPOS: ASSETTO HOSTING (TRAMO NORMAL)</option>
+                    <option value="script">TIEMPOS: SISTEMA NUEVO (2 TIEMPOS)</option>
+                  </select>
                 </div>
                 <div>
                   <label className="block font-wrc text-[10px] text-[#38bdf8] mb-1">CATEGORÍAS</label>
