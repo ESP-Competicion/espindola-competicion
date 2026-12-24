@@ -9,6 +9,7 @@ import SubirImagen from './SubirImagen';
 import { descargarImagenSalonFama } from './exportarSalonFama';
 import useResultadosEnVivo from './useResultadosEnVivo';
 import HerramientasAdmin from './HerramientasAdmin';
+import AutosPorCategoria, { autosDe, textoAutos } from './autos';
 
 const fotosRally = [
   '/FondoTaller.png'
@@ -2926,7 +2927,7 @@ export default function App() {
     }
 
     const categoriasLista = parsearOpcionesLista(ev?.categorias);
-    const autosLista = parsearOpcionesLista(ev?.modelos_autos);
+    const autosLista = autosDe(ev?.modelos_autos, categoriasLista[0]);
 
     const nombrePerfil = (perfilActual?.nombre_piloto || usuario?.email?.split('@')[0] || 'PILOTO').trim().toUpperCase();
     const paisPerfil = obtenerPaisFijoPerfil(perfilActual);
@@ -2950,7 +2951,10 @@ export default function App() {
     if (!eventoModalActivo) return;
 
     const categoriasDisponiblesEvento = parsearOpcionesLista(eventoModalActivo?.categorias);
-    const autosDisponiblesEvento = parsearOpcionesLista(eventoModalActivo?.modelos_autos);
+    const autosDisponiblesEvento = autosDe(
+      eventoModalActivo?.modelos_autos,
+      formInscripcion.categoria_seleccionada || parsearOpcionesLista(eventoModalActivo?.categorias)[0]
+    );
 
     const categoriaElegida = (formInscripcion.categoria_seleccionada || categoriasDisponiblesEvento[0] || '').trim().toUpperCase();
     const autoElegido = (formInscripcion.auto_seleccionado || autosDisponiblesEvento[0] || '').trim().toUpperCase();
@@ -3483,7 +3487,10 @@ export default function App() {
     ? parsearOpcionesLista(eventoModalActivo.categorias)
     : [];
   const autosModalEvento = eventoModalActivo
-    ? parsearOpcionesLista(eventoModalActivo.modelos_autos)
+    ? autosDe(
+        eventoModalActivo.modelos_autos,
+        formInscripcion.categoria_seleccionada || parsearOpcionesLista(eventoModalActivo.categorias)[0]
+      )
     : [];
   const nombreBloqueadoModal = eventoModalActivo
     ? (perfil?.nombre_piloto || formInscripcion.nombre_piloto || usuario?.email?.split('@')[0] || 'PILOTO').trim().toUpperCase()
@@ -3553,12 +3560,10 @@ export default function App() {
                     onChange={(e) => setNuevoEvento({ ...nuevoEvento, categorias: e.target.value })}
                     className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
                   />
-                  <input
-                    type="text"
-                    placeholder="AUTOS HABILITADOS"
+                  <AutosPorCategoria
+                    categorias={nuevoEvento.categorias}
                     value={nuevoEvento.modelos_autos}
-                    onChange={(e) => setNuevoEvento({ ...nuevoEvento, modelos_autos: e.target.value })}
-                    className="bg-neutral-950 border border-white/15 rounded-lg px-3 py-1.5 text-xs text-white outline-none focus:border-[#38bdf8]"
+                    onChange={(v) => setNuevoEvento({ ...nuevoEvento, modelos_autos: v })}
                   />
                   <select
                     value={nuevoEvento.campeonato_id}
@@ -6600,7 +6605,11 @@ export default function App() {
                   <select
                     value={formInscripcion.categoria_seleccionada}
                     onChange={(e) =>
-                      setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })
+                      setFormInscripcion({
+                        ...formInscripcion,
+                        categoria_seleccionada: e.target.value,
+                        auto_seleccionado: autosDe(eventoModalActivo?.modelos_autos, e.target.value)[0] || ''
+                      })
                     }
                     className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                     required
@@ -6618,7 +6627,11 @@ export default function App() {
                   <select
                     value={formInscripcion.categoria_seleccionada || 'GENERAL'}
                     onChange={(e) =>
-                      setFormInscripcion({ ...formInscripcion, categoria_seleccionada: e.target.value })
+                      setFormInscripcion({
+                        ...formInscripcion,
+                        categoria_seleccionada: e.target.value,
+                        auto_seleccionado: autosDe(eventoModalActivo?.modelos_autos, e.target.value)[0] || ''
+                      })
                     }
                     className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
                   >
@@ -6730,7 +6743,7 @@ export default function App() {
             <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-3 mb-4 space-y-1 font-wrc text-xs text-neutral-300">
               <p>FECHA DEL RALLY: {eventoListaModal.fecha} {eventoListaModal.horario}</p>
               {eventoListaModal.categorias && <p>CATEGORÍAS: {eventoListaModal.categorias}</p>}
-              {eventoListaModal.modelos_autos && <p>AUTOS: {eventoListaModal.modelos_autos}</p>}
+              {eventoListaModal.modelos_autos && <p>AUTOS: {textoAutos(eventoListaModal.modelos_autos)}</p>}
             </div>
             <h4 className="font-wrc text-xs text-[#38bdf8] mb-2">
               LISTA DE INSCRIPTOS ({inscriptosModalEvento.length})
@@ -6852,11 +6865,10 @@ export default function App() {
 
               <div>
                 <label className="block font-wrc text-[10px] text-[#38bdf8] mb-1">MODELOS DE AUTOS</label>
-                <input
-                  type="text"
+                <AutosPorCategoria
+                  categorias={formEditarEvento.categorias}
                   value={formEditarEvento.modelos_autos}
-                  onChange={(e) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: e.target.value })}
-                  className="w-full bg-neutral-950 border border-white/15 rounded-xl px-3.5 py-2 text-xs text-white outline-none focus:border-[#38bdf8]"
+                  onChange={(v) => setFormEditarEvento({ ...formEditarEvento, modelos_autos: v })}
                 />
               </div>
 

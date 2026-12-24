@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import ControlHorario from './ControlHorario';
+import { autosDe } from './autos';
 
 const SECCIONES = ['HISTORIA', 'EVENTOS', 'LIVETIMING', 'RESULTADOS', 'CALENDARIO', 'NOTICIAS',
   'SALÓN DE LA FAMA', 'PUNTOS CAMPEONATOS', 'MIEMBROS'];
@@ -43,7 +44,15 @@ export default function HerramientasAdmin({ onClose, datos, acciones, formulario
     if (!filas.length) return <p className="font-wrc text-[11px] text-neutral-400 mt-3">SIN INSCRIPTOS</p>;
     const selector = (ins, columna, opciones) => (
       <select className={campo} value={ins[columna] || ''}
-        onChange={(e) => acciones.cambiarInscripto(ins, { [columna]: e.target.value })}>
+        onChange={(e) => {
+          const cambios = { [columna]: e.target.value };
+          // al cambiar de categoría, pasar a un auto de esa categoría
+          if (columna === 'categoria_seleccionada') {
+            const autos = autosDe(ev.modelos_autos, e.target.value);
+            if (autos.length && !autos.includes(ins.auto_seleccionado)) cambios.auto_seleccionado = autos[0];
+          }
+          acciones.cambiarInscripto(ins, cambios);
+        }}>
         {[...new Set([ins[columna] || '', ...opciones])].map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
     );
@@ -53,7 +62,7 @@ export default function HerramientasAdmin({ onClose, datos, acciones, formulario
           <div key={ins.id} className="flex flex-wrap items-center gap-2">
             <span className="font-wrc text-xs text-white min-w-[160px]">{ins.nombre_piloto}</span>
             {selector(ins, 'categoria_seleccionada', lista(ev.categorias))}
-            {selector(ins, 'auto_seleccionado', lista(ev.modelos_autos))}
+            {selector(ins, 'auto_seleccionado', autosDe(ev.modelos_autos, ins.categoria_seleccionada))}
             <Boton peligro onClick={() => acciones.quitarInscripto(ins)}>QUITAR</Boton>
           </div>
         ))}
