@@ -6768,7 +6768,7 @@ const guardarInfoCarrera = async (ev, info) => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4">
-      <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl w-full max-w-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto scroll-sutil-panel">
+      <div className="bg-neutral-900 border border-[#38bdf8]/40 rounded-2xl w-[98vw] max-w-[1680px] p-4 md:p-6 shadow-2xl relative max-h-[92vh] overflow-y-auto scroll-sutil-panel">
         <button
           type="button"
           onClick={() => setEventoListaModal(null)}
@@ -6847,15 +6847,14 @@ const guardarInfoCarrera = async (ev, info) => {
     return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
   };
 
-  const bandera = (pais) => {
-    const p = String(pais || '').toUpperCase();
-    if (p.includes('ARG')) return '🇦🇷';
-    if (p.includes('URU')) return '🇺🇾';
-    if (p.includes('CHI')) return '🇨🇱';
-    if (p.includes('BRA')) return '🇧🇷';
-    if (p.includes('PAR')) return '🇵🇾';
-    if (p.includes('ESP')) return '🇪🇸';
-    return '🏁';
+  // 1. AQUÍ VA resolverPaisPiloto (justo antes del return)
+  const resolverPaisPiloto = (pil) => {
+    const match = miembros.find(
+      (m) =>
+        String(m.nombre_piloto || '').trim().toUpperCase() ===
+        String(pil.nombre_piloto || '').trim().toUpperCase()
+    );
+    return pil.pais_origen || pil.nacionalidad || match?.nacionalidad || match?.pais_origen || 'ARGENTINA';
   };
 
   if (!tramos.length || !inscriptosEv.length) {
@@ -6879,15 +6878,15 @@ const guardarInfoCarrera = async (ev, info) => {
   });
 
   return (
-    <div className="overflow-auto max-h-[62vh] rounded-xl border border-white/15 bg-[#070c14]">
+    <div className="overflow-auto max-h-[65vh] rounded-xl border border-white/15 bg-[#070c14]">
       <table className="w-full border-collapse text-left font-wrc">
         <thead>
           <tr className="bg-[#111b2e] border-b border-white/15">
-            <th rowSpan={2} className="sticky left-0 z-20 bg-[#111b2e] px-4 py-3 text-xs text-[#38bdf8] border-r border-white/15 min-w-[260px]">
+            <th rowSpan={2} className="sticky left-0 z-20 bg-[#111b2e] px-3 py-2.5 text-xs text-[#38bdf8] border-r border-white/15 w-[235px] min-w-[210px]">
               PILOTO / AUTO
             </th>
             {tramos.map((n) => (
-              <th key={n} colSpan={2} className="px-3 py-2 text-center text-xs text-white border-r border-white/15 bg-[#162440]">
+              <th key={n} colSpan={2} className="px-2 py-2 text-center text-xs text-white border-r border-white/15 bg-[#162440]">
                 TRAMO {n}
               </th>
             ))}
@@ -6895,8 +6894,8 @@ const guardarInfoCarrera = async (ev, info) => {
           <tr className="bg-neutral-950 border-b border-white/15 text-[10px] font-mono">
             {tramos.map((n) => (
               <Fragment key={n}>
-                <th className="px-2.5 py-1.5 text-center bg-amber-400/15 text-amber-300 border-r border-white/10">C.H</th>
-                <th className="px-2.5 py-1.5 text-center bg-emerald-400/15 text-emerald-300 border-r border-white/15">SALIDA</th>
+                <th className="px-1.5 py-1.5 text-center bg-amber-400/15 text-amber-300 border-r border-white/10 w-[62px]">C.H</th>
+                <th className="px-1.5 py-1.5 text-center bg-emerald-400/15 text-emerald-300 border-r border-white/15 w-[66px]">SALIDA</th>
               </Fragment>
             ))}
           </tr>
@@ -6904,10 +6903,11 @@ const guardarInfoCarrera = async (ev, info) => {
         <tbody className="divide-y divide-white/10 text-xs">
           {pilotosOrdenados.map((pil, idx) => (
             <tr key={pil.id || idx} className="hover:bg-white/[0.03]">
-              <td className="sticky left-0 z-10 bg-[#0b1220] px-4 py-2.5 border-r border-white/15">
-                <div className="flex items-center gap-2.5">
+              <td className="sticky left-0 z-10 bg-[#0b1220] px-3 py-2 border-r border-white/15">
+                <div className="flex items-center gap-2">
                   <span className="text-[#38bdf8] font-mono font-bold w-6">#{idx + 1}</span>
-                  <span className="text-base leading-none">{bandera(pil.pais_origen || pil.nacionalidad)}</span>
+                  {/* 2. AQUÍ VA LA BANDERA DEL PILOTO */}
+                  {renderBanderaRally(resolverPaisPiloto(pil))}
                   <div className="min-w-0">
                     <p className="text-white truncate">{pil.nombre_piloto}</p>
                     <p className="text-[10px] text-neutral-400 truncate">
@@ -6926,10 +6926,10 @@ const guardarInfoCarrera = async (ev, info) => {
                 const ch = salida === '--:--' ? '--:--' : sumarMin(tData.hora, slot - offsetCH);
                 return (
                   <Fragment key={n}>
-                    <td className="px-2.5 py-2 text-center font-mono text-amber-300 bg-amber-400/[0.04] border-r border-white/10">
+                    <td className="px-1.5 py-2 text-center font-mono text-amber-300 bg-amber-400/[0.04] border-r border-white/10">
                       {ch}
                     </td>
-                    <td className="px-2.5 py-2 text-center font-mono font-bold text-[#38bdf8] bg-[#38bdf8]/[0.05] border-r border-white/15">
+                    <td className="px-1.5 py-2 text-center font-mono font-bold text-[#38bdf8] bg-[#38bdf8]/[0.05] border-r border-white/15">
                       {salida}
                     </td>
                   </Fragment>
