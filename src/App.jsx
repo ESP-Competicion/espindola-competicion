@@ -523,6 +523,8 @@ export default function App() {
   const [menuCatTiemposAbierto, setMenuCatTiemposAbierto] = useState(false);
   const [modoEdicionTiemposAdmin, setModoEdicionTiemposAdmin] = useState(false);
   const [autoEscaneoAssetto, setAutoEscaneoAssetto] = useState(false);
+  const [fuenteTiempos, setFuenteTiempos] = useState('assetto'); // 'assetto' | 'script'
+  const [tramoBaseScript, setTramoBaseScript] = useState(0); // tramo donde cae PE1
   const [seccionIzquierdaResultado, setSeccionIzquierdaResultado] = useState('pilotos');
   const [menuCategoriasResultadoAbierto, setMenuCategoriasResultadoAbierto] = useState(false);
   const [filtroCategoriaResultado, setFiltroCategoriaResultado] = useState('GENERAL');
@@ -1597,16 +1599,17 @@ export default function App() {
   const handleEditarTramoPiloto = (eventoId, pilotoId, tramoIdx, nuevoTiempoStr) => {
     if (!esAdminEfectivo) return;
     const nuevoSeg = parsearTiempoSegundos(nuevoTiempoStr);
-    if (nuevoSeg === null) return;
+    const borrar = !String(nuevoTiempoStr).trim();
+    if (!borrar && nuevoSeg === null) return;
 
     actualizarResultadoDeEvento(eventoId, (actual) => {
       const nuevaClasificacion = (actual.clasificacion || []).map((p) => {
         if (String(p.id) !== String(pilotoId)) return p;
-        const tramosActuales = Array.isArray(p.tramosSeg) ? [...p.tramosSeg] : [60, 60, 60, 60];
+        const tramosActuales = Array.isArray(p.tramosSeg) ? [...p.tramosSeg] : [];
         while (tramosActuales.length <= tramoIdx) {
-          tramosActuales.push(60);
+          tramosActuales.push(null);
         }
-        tramosActuales[tramoIdx] = nuevoSeg;
+        tramosActuales[tramoIdx] = borrar ? null : nuevoSeg;
         const nuevaSumaBase = tramosActuales.reduce(
           (acc, val) => (typeof val === 'number' && !Number.isNaN(val) ? acc + val : acc),
           0
@@ -1629,7 +1632,11 @@ export default function App() {
   const handleAgregarPilotoResultado = (e, eventoId) => {
     e.preventDefault();
     if (!esAdminEfectivo || !formAgregarPilotoResultado.piloto.trim()) return;
-    const tiempoSeg = parsearTiempoSegundos(formAgregarPilotoResultado.tiempo) ?? 245;
+    const tiempoSeg = parsearTiempoSegundos(formAgregarPilotoResultado.tiempo);
+    if (tiempoSeg === null) {
+      setEstadoGuardadoAdminResultado('FORMATO INVÁLIDO: USÁ MM:SS.mmm');
+      return;
+    }
 
     actualizarResultadoDeEvento(eventoId, (actual) => {
       const nuevoPiloto = {
@@ -1642,7 +1649,7 @@ export default function App() {
         tiempoBaseSeg: tiempoSeg,
         penalizacionSeg: 0,
         motivoSancion: '',
-        tramosSeg: [tiempoSeg / 4, tiempoSeg / 4, tiempoSeg / 4, tiempoSeg / 4],
+        tramosSeg: [tiempoSeg],
         puntosAsignados: 10
       };
       return {
@@ -1901,8 +1908,84 @@ export default function App() {
     }
   };
 
+  const sincronizarTiemposDesdeScript = async (ev, { silencioso = false } = {}) => {
+    if (!ev) return;
+    const evId = String(ev.id);
+    const url =
+      'https://script.google.com/macros/s/AKfycbxASsDLnkR_pc0f0pJWAqQhtCssKcZlEFq26z40mc8Mpt8CjP2MPcpgXFofD9O1pv8/exec';
+    if (!silencioso) setEstadoGuardadoAdminResultado('CONSULTANDO SCRIPT DE TIEMPOS...');
+
+    let filas;
+    try {
+      const res = await fetch(`${url}?action=json&t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      filas = Array.isArray(data) ? data : data.rows || [];
+    } catch (err) {
+      setEstadoGuardadoAdminResultado(`SIN SEÑAL DEL SCRIPT (${err.message})`);
+      return;
+    }
+
+    const normalizar = (v) => String(v || '').replace(/\+/g, ' ').replace(/\s+/g, ' ').trim().toUpperCase();
+    const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
+    const esDelPiloto = (fila, nombre, steam) =>
+      (steam && String(fila.rallyid || '').trim() === steam) ||
+      normalizar(fila.driver || fila.piloto) === normalizar(nombre);
+    const tiemposDe = (nombre, steam) => {
+      const tiempos = {};
+      filas
+        .filter((f) => esDelPiloto(f, nombre, steam))
+        .forEach((f) => {
+          ['pe1', 'pe2', 'pe3', 'pe4'].forEach((pe, n) => {
+            const seg = parsearTiempoSegundos(String(f[pe] ?? '').trim());
+            if (seg !== null && !Number.isNaN(seg) && seg > 0) tiempos[tramoBaseScript + n] = seg;
+          });
+        });
+      return tiempos;
+    };
+    const steamDe = (nombre) =>
+      String(insEv.find((i) => normalizar(i.nombre_piloto) === normalizar(nombre))?.steam_id || '').trim();
+
+    const conTiempo = insEv.filter((i) =>
+      Object.keys(tiemposDe(i.nombre_piloto, String(i.steam_id || '').trim())).length
+    ).length;
+
+    setResultadosEventos((prev) => {
+      const baseDato = prev[evId] || crearDatosResultadoInicialEvento(ev, insEv, miembros);
+      const actuales = baseDato.clasificacion || [];
+      const nombres = new Set(actuales.map((p) => normalizar(p.piloto)));
+      const nuevos = crearDatosResultadoInicialEvento(ev, insEv, miembros).clasificacion.filter(
+        (p) => !nombres.has(normalizar(p.piloto))
+      );
+      const clasificacion = [...actuales, ...nuevos].map((p) => {
+        const tiempos = tiemposDe(p.piloto, steamDe(p.piloto));
+        if (!Object.keys(tiempos).length) return p;
+        const tramosSeg = Array.isArray(p.tramosSeg) ? [...p.tramosSeg] : [];
+        Object.entries(tiempos).forEach(([idx, seg]) => {
+          while (tramosSeg.length <= Number(idx)) tramosSeg.push(null);
+          tramosSeg[Number(idx)] = seg;
+        });
+        return { ...p, tramosSeg, tiempoBaseSeg: tramosSeg.reduce((a, v) => a + (v || 0), 0) };
+      });
+      const siguiente = {
+        ...prev,
+        [evId]: { ...baseDato, clasificacion, forzadoGuardadoEn: new Date().toISOString() }
+      };
+      guardarMapaResultadosEventos(siguiente);
+      return siguiente;
+    });
+
+    setEstadoGuardadoAdminResultado(
+      `SCRIPT: ${conTiempo} DE ${insEv.length} INSCRIPTOS CON TIEMPO (${new Date().toLocaleTimeString('es-AR')})`
+    );
+  };
+
   const handleForzarGuardadoSesionResultado = async (ev, datosResultado) => {
     if (!esAdminEfectivo || !ev) return;
+    if (fuenteTiempos === 'script') {
+      await sincronizarTiemposDesdeScript(ev);
+      return;
+    }
     const evId = String(ev.id);
     const insEv = inscripciones.filter((i) => String(i.evento_id) === evId);
     const resActual =
@@ -1931,14 +2014,13 @@ export default function App() {
       eventos.find((e) => String(e.id) === String(eventoTiemposAbierto.id)) ||
       eventoTiemposAbierto;
 
-    sincronizarTiemposDesdeAssettoHosting(evActual, { silencioso: true });
-
-    const intervalo = setInterval(() => {
-      sincronizarTiemposDesdeAssettoHosting(evActual, { silencioso: true });
-    }, 5000);
+    const sincronizar =
+      fuenteTiempos === 'script' ? sincronizarTiemposDesdeScript : sincronizarTiemposDesdeAssettoHosting;
+    sincronizar(evActual, { silencioso: true });
+    const intervalo = setInterval(() => sincronizar(evActual, { silencioso: true }), 5000);
 
     return () => clearInterval(intervalo);
-  }, [autoEscaneoAssetto, esAdminEfectivo, eventoTiemposAbierto, tramoActivoTiempos, eventos, inscripciones, miembros]);
+  }, [autoEscaneoAssetto, esAdminEfectivo, eventoTiemposAbierto, tramoActivoTiempos, eventos, inscripciones, miembros, fuenteTiempos, tramoBaseScript]);
 
   const handleResetearResultadoEvento = (ev) => {
     if (!esAdminEfectivo || !ev) return;
@@ -5127,13 +5209,16 @@ export default function App() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
               {eventosFiltrados.map((ev) => {
-                const cantidadInscriptos = inscripciones.filter(
-                  (ins) => String(ins.evento_id) === String(ev.id)
-                ).length;
                 const nombreCamp = obtenerNombreCampeonato(ev.campeonato_id);
                 const estaArchivado = Number(ev.archivado) === 1;
-                const finalizado =
-                  Number(ev.finalizado) === 1 || Boolean(resultadosEventos[String(ev.id)]);
+                const finalizado = esEventoFinalizado(ev);
+                const miSteam = String(perfil?.steam_id || '').trim();
+                const estaInscripto = Boolean(usuario) && inscripciones.some(
+                  (ins) =>
+                    String(ins.evento_id) === String(ev.id) &&
+                    ((miSteam && String(ins.steam_id || '').trim() === miSteam) ||
+                      String(ins.nombre_piloto || '').trim().toUpperCase() === nombrePilotoActualNormalizado)
+                );
 
                 return (
                   <div
@@ -5149,7 +5234,11 @@ export default function App() {
                         />
                         <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
                         <div className="absolute top-2 left-2 flex flex-wrap gap-1.5">
-                          {renderBanderaRally(extraerPaisEvento(ev))}
+                          {estaInscripto && (
+                            <span className="bg-[#38bdf8] text-slate-950 font-wrc text-[9px] font-black px-2 py-0.5 rounded">
+                              ✓ INSCRIPTO
+                            </span>
+                          )}
                           {nombreCamp && (
                             <span className="bg-black/80 text-[#38bdf8] border border-[#38bdf8]/35 font-wrc text-[9px] px-2 py-0.5 rounded">
                               {nombreCamp}{ev.numero_fecha ? ` • F${ev.numero_fecha}` : ''}
@@ -5161,32 +5250,23 @@ export default function App() {
                             </span>
                           )}
                         </div>
-                        <div className="absolute bottom-2 left-3 right-3">
-                          <h3 className="font-wrc text-base text-white truncate">{ev.titulo}</h3>
-                          <p className="text-[10px] font-wrc text-sky-300">
-                            {ev.fecha} {ev.horario ? `• ${ev.horario}` : ''}
-                          </p>
-                        </div>
                       </div>
 
-                      <div className="p-3 space-y-1.5">
-                        {ev.categorias && (
-                          <p className="text-[11px] font-wrc text-neutral-300 truncate">
-                            {ev.categorias}{ev.modelos_autos ? ` • ${ev.modelos_autos}` : ''}
-                          </p>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setEventoListaModal(ev)}
-                          className="text-[10px] font-wrc text-[#38bdf8] hover:underline cursor-pointer"
-                        >
-                          VER PILOTOS ANOTADOS ({cantidadInscriptos})
-                        </button>
+                      <div className="p-3">
+                        <h3 className="font-wrc text-base text-white truncate">{ev.titulo}</h3>
                       </div>
                     </div>
 
                     <div className="p-3 pt-0 flex flex-wrap items-center gap-1.5">
-                      {!estaArchivado && !finalizado && (
+                      {estaInscripto ? (
+                        <button
+                          type="button"
+                          onClick={() => handleAbrirTiemposEvento(ev)}
+                          className="flex-1 bg-[#38bdf8] hover:bg-[#7dd3fc] text-slate-950 font-wrc text-[11px] font-black py-1.5 rounded-lg transition cursor-pointer"
+                        >
+                          TIEMPOS
+                        </button>
+                      ) : !estaArchivado && !finalizado && (
                         <button
                           type="button"
                           onClick={() => abrirModalEvento(ev)}
@@ -5198,11 +5278,21 @@ export default function App() {
 
                       <button
                         type="button"
-                        onClick={() => handleAbrirTiemposEvento(ev)}
+                        onClick={() => setEventoListaModal(ev)}
                         className="bg-sky-950/80 hover:bg-sky-900 text-sky-200 border border-sky-400/40 font-wrc text-[10px] font-black px-2.5 py-1.5 rounded-lg transition cursor-pointer"
                       >
-                        TIEMPOS
+                        MÁS INFORMACIÓN
                       </button>
+
+                      {esAdmin && !estaInscripto && (
+                        <button
+                          type="button"
+                          onClick={() => handleAbrirTiemposEvento(ev)}
+                          className="bg-amber-950/60 text-amber-200 border border-amber-500/40 font-wrc text-[10px] px-2 py-1.5 rounded-lg cursor-pointer"
+                        >
+                          TIEMPOS (ADMIN)
+                        </button>
+                      )}
 
                       {finalizado && (
                         <button
@@ -6416,9 +6506,17 @@ export default function App() {
               ✕
             </button>
             <h3 className="font-wrc text-lg text-[#38bdf8] mb-1">
-              PILOTOS INSCRIPTOS ({inscriptosModalEvento.length})
+              MÁS INFORMACIÓN
             </h3>
-            <p className="font-wrc text-xs text-white mb-4">{eventoListaModal.titulo}</p>
+            <p className="font-wrc text-sm text-white mb-3">{eventoListaModal.titulo}</p>
+            <div className="bg-neutral-950/80 border border-white/10 rounded-xl p-3 mb-4 space-y-1 font-wrc text-xs text-neutral-300">
+              <p>FECHA DEL RALLY: {eventoListaModal.fecha} {eventoListaModal.horario}</p>
+              {eventoListaModal.categorias && <p>CATEGORÍAS: {eventoListaModal.categorias}</p>}
+              {eventoListaModal.modelos_autos && <p>AUTOS: {eventoListaModal.modelos_autos}</p>}
+            </div>
+            <h4 className="font-wrc text-xs text-[#38bdf8] mb-2">
+              LISTA DE INSCRIPTOS ({inscriptosModalEvento.length})
+            </h4>
 
             {inscriptosModalEvento.length === 0 ? (
               <p className="text-xs text-neutral-400 font-wrc py-6 text-center">
@@ -7082,10 +7180,11 @@ export default function App() {
               tramosArr,
               pen,
               totalSeg,
+              completados: validos.length,
               valorOrden: totalSeg !== null ? totalSeg : Infinity
             };
           })
-          .sort((a, b) => a.valorOrden - b.valorOrden);
+          .sort((a, b) => b.completados - a.completados || a.valorOrden - b.valorOrden);
 
         const mejorGeneralSeg = filasGeneral.find((f) => f.totalSeg !== null)?.totalSeg ?? null;
 
@@ -7143,6 +7242,34 @@ export default function App() {
 
               {esAdminEfectivo && (
                 <div className="rounded-2xl border border-white/15 bg-[#0a0f18] p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 border-b border-white/10 pb-3">
+                    <span className="font-wrc text-[11px] text-neutral-300">TOMA DE TIEMPOS:</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={fuenteTiempos === 'script'}
+                      aria-label="Usar sistema de 2 tiempos"
+                      onClick={() => setFuenteTiempos((f) => (f === 'script' ? 'assetto' : 'script'))}
+                      className={`relative w-11 h-6 rounded-full cursor-pointer transition ${fuenteTiempos === 'script' ? 'bg-[#38bdf8]' : 'bg-neutral-700'}`}
+                    >
+                      <span className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${fuenteTiempos === 'script' ? 'translate-x-5' : ''}`} />
+                    </button>
+                    <span className="font-wrc text-xs text-white">
+                      {fuenteTiempos === 'script' ? 'TRAMO DE 2 TIEMPOS (SCRIPT GOOGLE)' : 'TRAMO NORMAL (ASSETTO HOSTING)'}
+                    </span>
+                    {fuenteTiempos === 'script' && (
+                      <select
+                        value={tramoBaseScript}
+                        onChange={(e) => setTramoBaseScript(Number(e.target.value))}
+                        className="bg-neutral-900 border border-white/15 rounded-lg px-2 py-1 font-wrc text-[11px] text-white"
+                      >
+                        {[0, 1, 2, 3].map((n) => (
+                          <option key={n} value={n}>PE1 EN TRAMO {n + 1}, PE2 EN TRAMO {n + 2}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <button
@@ -7286,6 +7413,14 @@ export default function App() {
                                 return (
                                   <tr key={pil.id} className="hover:bg-white/[0.03]">
                                     <td className="py-1.5 px-2 font-wrc text-xs text-white whitespace-nowrap">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleEliminarPilotoResultado(evT.id, pil)}
+                                        aria-label={`Eliminar a ${pil.piloto}`}
+                                        className="mr-2 text-red-400 hover:text-red-300 cursor-pointer"
+                                      >
+                                        ✕
+                                      </button>
                                       {pil.piloto}
                                     </td>
                                     <td className="py-1.5 px-2 font-wrc text-[10px] text-neutral-400 whitespace-nowrap">
@@ -7305,7 +7440,10 @@ export default function App() {
                                             placeholder="--:--.---"
                                             onBlur={(e) => {
                                               const raw = e.target.value.trim();
-                                              if (!raw) return;
+                                              if (!raw) {
+                                                if (valActual) handleEditarTramoPiloto(evT.id, pil.id, tIdx, '');
+                                                return;
+                                              }
                                               const seg = parsearTiempoSegundos(raw);
                                               if (seg === null) {
                                                 setEstadoGuardadoAdminResultado(
