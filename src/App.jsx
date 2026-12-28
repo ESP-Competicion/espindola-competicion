@@ -3,7 +3,7 @@ import { api, db } from './api';
 import PerfilModal from './PerfilModal';
 import AuthModal from './AuthModal';
 import CambiarPasswordModal from './CambiarPasswordModal';
-import LiveTiming from './LiveTiming';
+import LiveTiming from './LiveTimingVistas';
 import Campeonatos from './Campeonatos';
 import SubirImagen from './SubirImagen';
 import { descargarImagenSalonFama } from './exportarSalonFama';
@@ -8065,6 +8065,7 @@ const guardarInfoCarrera = async (ev, info) => {
                             <th className="py-1.5 px-2">POS</th>
                             <th className="py-1.5 px-2">PILOTO / AUTO</th>
                             <th className="py-1.5 px-2 text-right">TIEMPO</th>
+                            <th className="py-1.5 px-2 text-right">PENALIZACIÓN</th>
                             <th className="py-1.5 px-2 text-right">DIF 1º</th>
                             <th className="py-1.5 px-2 text-right">DIF ANT</th>
                           </tr>
@@ -8072,7 +8073,7 @@ const guardarInfoCarrera = async (ev, info) => {
                         <tbody className="divide-y divide-white/[0.06]">
                           {filasTramo.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="py-6 text-center font-wrc text-xs text-neutral-400">
+                              <td colSpan={6} className="py-6 text-center font-wrc text-xs text-neutral-400">
                                 SIN PILOTOS REGISTRADOS
                               </td>
                             </tr>
@@ -8141,6 +8142,12 @@ const guardarInfoCarrera = async (ev, info) => {
                                       <span className="text-neutral-500">--:--.---</span>
                                     )}
                                   </td>
+                                  <td className="py-2 px-2 text-right font-mono text-red-400">
+{(() => {
+ const seg = (fila.dnfTramos?.[idxTramoActual] ? PENALIZACION_DNF_SEG : 0) + (idxTramoActual === 0 ? fila.pen : 0);
+ return seg ? `+${seg}s` : '-';
+ })()}
+</td>
                                   <td className="py-2 px-2 text-right font-mono text-[#38bdf8]">
                                     {tiempoMostrar !== null ? dif1 : '-'}
                                   </td>
@@ -8174,6 +8181,7 @@ const guardarInfoCarrera = async (ev, info) => {
                             <th className="py-1.5 px-2">POS</th>
                             <th className="py-1.5 px-2">PILOTO / AUTO</th>
                             <th className="py-1.5 px-2 text-right">TOTAL</th>
+                            <th className="py-1.5 px-2 text-right">PENALIZACIÓN</th>
                             <th className="py-1.5 px-2 text-right">DIF 1º</th>
                             <th className="py-1.5 px-2 text-right">DIF ANT</th>
                           </tr>
@@ -8181,7 +8189,7 @@ const guardarInfoCarrera = async (ev, info) => {
                         <tbody className="divide-y divide-white/[0.06]">
                           {filasGeneral.length === 0 ? (
                             <tr>
-                              <td colSpan={5} className="py-6 text-center font-wrc text-xs text-neutral-400">
+                              <td colSpan={6} className="py-6 text-center font-wrc text-xs text-neutral-400">
                                 SIN PILOTOS REGISTRADOS
                               </td>
                             </tr>
@@ -8226,6 +8234,14 @@ const guardarInfoCarrera = async (ev, info) => {
                                       <span className="text-neutral-500">--:--.---</span>
                                     )}
                                   </td>
+                                  <td className="py-2 px-2 text-right font-mono text-red-400">
+{(() => {
+ const limite = esGeneral ? fila.tramosArr.length : idxTramoActual + 1;
+ const dnf = Object.keys(fila.dnfTramos || {}).filter((i) => Number(i) < limite).length;
+ const seg = dnf * PENALIZACION_DNF_SEG + fila.pen;
+ return seg ? `+${seg}s` : '-';
+ })()}
+</td>
                                   <td className="py-2 px-2 text-right font-mono text-[#38bdf8]">
                                     {totalMostrar !== null ? dif1 : '-'}
                                   </td>
