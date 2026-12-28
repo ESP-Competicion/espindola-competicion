@@ -8,6 +8,7 @@ import Campeonatos from './Campeonatos';
 import SubirImagen from './SubirImagen';
 import { descargarImagenSalonFama } from './exportarSalonFama';
 import useResultadosEnVivo from './useResultadosEnVivo';
+import useCierreSesion from './useCierreSesion';
 import HerramientasAdmin from './HerramientasAdmin';
 import AutosPorCategoria, { autosDe, textoAutos } from './autos';
 
@@ -1366,6 +1367,13 @@ export default function App() {
       setPestanaActiva('inicio');
     }
   };
+
+  useCierreSesion({
+    api,
+    usuario,
+    pausarInactividad: Boolean(autoEscaneoAssetto && eventoTiemposAbierto),
+    onCerrar: handleLogout
+  });
 
   const handleGuardarConfig = async (e) => {
     e.preventDefault();
