@@ -556,7 +556,7 @@ export default function App() {
   const [filtroCategoriaTiempos, setFiltroCategoriaTiempos] = useState('TODAS');
   const [menuCatTiemposAbierto, setMenuCatTiemposAbierto] = useState(false);
   const [modoEdicionTiemposAdmin, setModoEdicionTiemposAdmin] = useState(false);
-  const [autoEscaneoAssetto, setAutoEscaneoAssetto] = useState(true);
+  const [autoEscaneoAssetto, setAutoEscaneoAssetto] = useState(false);
   const [fuenteTiempos, setFuenteTiempos] = useState('assetto'); // 'assetto' | 'script'
   const [mostrarHerramientas, setMostrarHerramientas] = useState(false);
   const [tramoBaseScript, setTramoBaseScript] = useState(0); // tramo donde cae PE1
@@ -3338,7 +3338,7 @@ export default function App() {
     const evFresco = eventos.find((e) => String(e.id) === evId) || ev;
     setFuenteTiempos(evFresco.modo_tiempos === 'script' ? 'script' : 'assetto');
     setTramoBaseScript(0);
-    setAutoEscaneoAssetto(true);
+    setAutoEscaneoAssetto(evFresco.modo_tiempos === 'script');
     setEstadoGuardadoAdminResultado('');
     setFormSancionAdmin((prev) => ({
       ...prev,
@@ -7745,7 +7745,11 @@ const guardarInfoCarrera = async (ev, info) => {
                       role="switch"
                       aria-checked={fuenteTiempos === 'script'}
                       aria-label="Usar sistema de 2 tiempos"
-                      onClick={() => setFuenteTiempos((f) => (f === 'script' ? 'assetto' : 'script'))}
+                      onClick={() => {
+                        const nueva = fuenteTiempos === 'script' ? 'assetto' : 'script';
+                        setFuenteTiempos(nueva);
+                        setAutoEscaneoAssetto(nueva === 'script');
+                      }}
                       className={`relative w-11 h-6 rounded-full cursor-pointer transition ${fuenteTiempos === 'script' ? 'bg-[#38bdf8]' : 'bg-neutral-700'}`}
                     >
                       <span className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${fuenteTiempos === 'script' ? 'translate-x-5' : ''}`} />
