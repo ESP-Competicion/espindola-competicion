@@ -10,7 +10,6 @@ import { descargarImagenSalonFama } from './exportarSalonFama';
 import useResultadosEnVivo from './useResultadosEnVivo';
 import useCierreSesion from './useCierreSesion';
 import HerramientasAdmin from './HerramientasAdmin';
-import MiCalendario from './MiCalendario';
 import AutosPorCategoria, { autosDe, textoAutos } from './autos';
 
 const fotosRally = [
@@ -27,7 +26,6 @@ const PESTANAS_PROTEGIDAS = new Set([
   'livetiming',
   'resultados',
   'calendario',
-  'micalendario',
   'campeonato'
 ]);
 
@@ -36,7 +34,6 @@ const NOMBRES_PESTANAS = {
   livetiming: 'LIVETIMING',
   resultados: 'RESULTADOS',
   calendario: 'CALENDARIO',
-  micalendario: 'MI CALENDARIO',
   campeonato: 'PUNTOS CAMPEONATOS'
 };
 
@@ -4055,13 +4052,6 @@ const guardarInfoCarrera = async (ev, info) => {
               >
                 MIEMBROS
               </button>
-              <button
-                type="button"
-                onClick={() => irAPestana('micalendario')}
-                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'micalendario' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
-              >
-                MI CALENDARIO
-              </button>
             </div>
           )}
         </div>
@@ -6020,10 +6010,6 @@ const guardarInfoCarrera = async (ev, info) => {
               </div>
             )}
           </div>
-        )}
-
-        {pestanaActiva === 'micalendario' && usuario && (
-          <MiCalendario key={usuario.id} usuario={usuario} />
         )}
 
         {pestanaActiva === 'fama' && (
