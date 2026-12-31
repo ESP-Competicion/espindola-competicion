@@ -4022,13 +4022,6 @@ const guardarInfoCarrera = async (ev, info) => {
                 {item.label}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => window.open(`${window.location.pathname}?calendario2027`, '_blank')}
-              className="text-[11px] md:text-xs font-wrc tracking-wider text-white hover:text-white/75 cursor-pointer"
-            >
-              CALENDARIO 2027
-            </button>
 
             <button
               onClick={() => {
@@ -4069,6 +4062,13 @@ const guardarInfoCarrera = async (ev, info) => {
                 className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'miembros' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
               >
                 MIEMBROS
+              </button>
+              <button
+                type="button"
+                onClick={() => window.open(`${window.location.pathname}?calendario2027`, '_blank')}
+                className="text-xs font-wrc tracking-wider transition cursor-pointer text-white hover:text-sky-300"
+              >
+                MI CALENDARIO
               </button>
             </div>
           )}
