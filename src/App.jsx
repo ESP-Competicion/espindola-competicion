@@ -3913,6 +3913,16 @@ const guardarInfoCarrera = async (ev, info) => {
     await cargarInscripciones();
   };
 
+  if (new URLSearchParams(window.location.search).has('calendario2027')) {
+    return usuario ? (
+      <MiCalendario usuario={usuario} />
+    ) : (
+      <p className="min-h-screen bg-black text-white font-wrc p-8 text-center">
+        <a href={window.location.pathname}>INICIÁ SESIÓN EN LA WEB Y VOLVÉ A ABRIR EL CALENDARIO</a>
+      </p>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
 
@@ -4012,6 +4022,13 @@ const guardarInfoCarrera = async (ev, info) => {
                 {item.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => window.open(`${window.location.pathname}?calendario2027`, '_blank')}
+              className="text-[11px] md:text-xs font-wrc tracking-wider text-white hover:text-white/75 cursor-pointer"
+            >
+              CALENDARIO 2027
+            </button>
 
             <button
               onClick={() => {
@@ -5836,23 +5853,10 @@ const guardarInfoCarrera = async (ev, info) => {
                 >
                   VISTA MENSUAL
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setSubVistaCalendario('propio')}
-                  className={`px-3.5 py-1.5 rounded-full font-wrc text-xs transition cursor-pointer ${
-                    subVistaCalendario === 'propio'
-                      ? 'bg-[#38bdf8] text-slate-950 font-black'
-                      : 'bg-neutral-900/70 text-white border border-white/20'
-                  }`}
-                >
-                  MI CALENDARIO
-                </button>
               </div>
             </div>
 
-            {subVistaCalendario === 'propio' ? (
-              <MiCalendario usuario={usuario} />
-            ) : subVistaCalendario === 'oficial' ? (
+            {subVistaCalendario === 'oficial' ? (
               <div className="space-y-4">
                 {esAdminEfectivo && (
                   formCarrera
