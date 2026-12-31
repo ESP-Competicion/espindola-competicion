@@ -10,6 +10,7 @@ import { descargarImagenSalonFama } from './exportarSalonFama';
 import useResultadosEnVivo from './useResultadosEnVivo';
 import useCierreSesion from './useCierreSesion';
 import HerramientasAdmin from './HerramientasAdmin';
+import MiCalendario from './MiCalendario';
 import AutosPorCategoria, { autosDe, textoAutos } from './autos';
 
 const fotosRally = [
@@ -5835,10 +5836,23 @@ const guardarInfoCarrera = async (ev, info) => {
                 >
                   VISTA MENSUAL
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSubVistaCalendario('propio')}
+                  className={`px-3.5 py-1.5 rounded-full font-wrc text-xs transition cursor-pointer ${
+                    subVistaCalendario === 'propio'
+                      ? 'bg-[#38bdf8] text-slate-950 font-black'
+                      : 'bg-neutral-900/70 text-white border border-white/20'
+                  }`}
+                >
+                  MI CALENDARIO
+                </button>
               </div>
             </div>
 
-            {subVistaCalendario === 'oficial' ? (
+            {subVistaCalendario === 'propio' ? (
+              <MiCalendario usuario={usuario} />
+            ) : subVistaCalendario === 'oficial' ? (
               <div className="space-y-4">
                 {esAdminEfectivo && (
                   formCarrera
