@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
 import { api } from './api';
-import logoSimrally from './assets/Logo_Simrally.png';
 
 const TABLA = 'mi_calendario';
 const PAISES = ['AR','ES','PT','FR','IT','MC','GB','FI','SE','EE','PL','GR','SA','KE','JP','NZ','CL','PY','UY','BR','PE','MX'];
@@ -192,7 +191,7 @@ export default function MiCalendario({ usuario }) {
             </div>
             <div className="mc-card flex flex-col gap-2">
               <select className={CAMPO} aria-label="Elegir" value={destino} onChange={(e) => setDestino(e.target.value)}>
-                {['MI LOGO', 'FONDO', ...campeonatos].map((n) => <option key={n}>{n}</option>)}
+                {['MI LOGO', 'FONDO', 'SIMRALLY', ...campeonatos].map((n) => <option key={n}>{n}</option>)}
               </select>
               <input type="file" accept="image/*" aria-label="Subir imagen" onChange={(e) => subirImagen(e.target.files[0])} />
               {campeonatos.includes(destino) && (
@@ -208,7 +207,7 @@ export default function MiCalendario({ usuario }) {
 
         {lista.some(esSimrally) && (
           <details className="mc-card">
-            <summary className="cursor-pointer list-none"><img src={logoSimrally} alt="SIMRALLY" className="mx-auto w-64 max-w-full my-2" /></summary>
+            <summary className="cursor-pointer list-none">{imagenes.SIMRALLY ? <img src={imagenes.SIMRALLY} alt="SIMRALLY" className="mx-auto max-h-20 max-w-full my-2" /> : <span className="block text-center font-wrc text-2xl">SIMRALLY</span>}</summary>
             {lista.filter(esSimrally).map(tarjeta)}
           </details>
         )}
