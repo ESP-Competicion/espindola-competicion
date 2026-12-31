@@ -2,42 +2,27 @@ import { useState, useEffect, useCallback } from 'react';
 import { api } from './api';
 
 const TABLA = 'mi_calendario';
-const PAISES = ['AR','ES','PT','FR','IT','MC','GB','FI','SE','EE','PL','GR','SA','KE','JP','NZ','CL','PY','UY','BR','PE','MX'];
-const SIMRALLY = {
-  Dakar: ['01-09 Prólogo','01-11 1ª etapa','01-12 2ª etapa','01-13 3ª etapa','01-14 4ª etapa','01-15 5ª etapa Marathon','01-18 6ª etapa','01-19 7ª etapa','01-20 8ª etapa','01-21 9ª etapa','01-22 10ª etapa'],
-  RallySprint: ['02-27 1º RallySprint','04-10 2º RallySprint','04-24 3º RallySprint','05-29 4º RallySprint','06-12 5º RallySprint','07-31 1º RallySprint','09-18 2º RallySprint','10-02 3º RallySprint','10-16 4º RallySprint','11-27 5º RallySprint']
-};
-const VACIO = { campeonato: '', comunidad: '', categoria: '', pais: '', lineas: '' };
-const CAMPO = 'mc-campo';
-const BOTON = 'mc-boton';
-const ESTILO = `
-.mc{min-height:100vh;color:#fff;position:relative;isolation:isolate;background:#01070d}
-.mc:before{content:"";position:fixed;inset:0;z-index:-2;background:radial-gradient(90% 55% at 100% 0,rgba(4,130,200,.6),transparent 70%),radial-gradient(90% 55% at 0 100%,rgba(4,110,180,.55),transparent 70%),linear-gradient(rgba(1,7,13,.86),rgba(1,7,13,.92)),var(--foto,none) center/cover,#01070d}
-.mc:after{content:"";position:fixed;inset:-50%;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(120,200,255,.1) 1px,transparent 1px),linear-gradient(90deg,rgba(120,200,255,.1) 1px,transparent 1px);background-size:48px 48px;transform:rotate(-20deg)}
-.mc-main{max-width:640px;margin:auto;padding:16px}
-.mc-head{display:grid;grid-template-columns:80px 1fr 80px;align-items:center;gap:8px;margin-bottom:12px}
-.mc-head h1{text-align:center;font-size:clamp(1.3rem,6vw,2.1rem)}
-.mc-card{background:rgba(3,22,40,.95);backdrop-filter:blur(8px);border:1px solid rgba(4,174,254,.45);border-radius:12px;padding:12px;margin-bottom:12px}
-.mc-stats{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;font-size:.75rem}
-.mc-stats b{display:block;font-size:2.6rem;color:#04aefe}
-.mc-campo{background:#03121f;color:#fff;border:1px solid #04aefe;border-radius:8px;padding:8px;font-size:.8rem;max-width:100%}
-.mc-boton{background:#04aefe;color:#fff;border-radius:8px;padding:9px;cursor:pointer}
-.mc-boton:disabled{opacity:.5}
-.mc-fila{display:flex;align-items:center;gap:8px;border-top:1px solid rgba(4,174,254,.3);padding:8px 0;margin-top:8px;font-size:1rem}
-.mc summary{font-size:1.15rem}
-`;
+const PAISES = { AR: 'Argentina', AU: 'Australia', AT: 'Austria', BE: 'Bélgica', BR: 'Brasil', CL: 'Chile', HR: 'Croacia', EE: 'Estonia', FI: 'Finlandia', FR: 'Francia', DE: 'Alemania', GR: 'Grecia', IE: 'Irlanda', IT: 'Italia', JP: 'Japón', KE: 'Kenia', MX: 'México', MC: 'Mónaco', NZ: 'Nueva Zelanda', PY: 'Paraguay', PE: 'Perú', PL: 'Polonia', PT: 'Portugal', GB: 'Reino Unido', SA: 'Arabia Saudita', SE: 'Suecia', TR: 'Turquía', ES: 'España', US: 'Estados Unidos', UY: 'Uruguay' };
+const VACIO = { campeonato: '', comunidad: '', categoria: '', pais: '', lineas: '', logo: null };
+const PANEL = 'bg-neutral-950/75 backdrop-blur-md border border-white/15 rounded-2xl shadow-2xl';
+const CAMPO = 'w-full bg-black/70 border border-white/20 rounded-lg px-3 py-2 text-xs text-white';
+const BOTON = 'px-4 py-2 rounded-full font-wrc text-xs bg-[#38bdf8] text-slate-950 cursor-pointer disabled:opacity-50';
 
-// Logos y fondo: se guardan solo en este navegador
-function achicar(archivo, max) {
-  return createImageBitmap(archivo).then((b) => {
-    const k = Math.min(1, max / Math.max(b.width, b.height));
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round(b.width * k));
-    c.height = Math.max(1, Math.round(b.height * k));
-    c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
-    return c.toDataURL('image/webp', 0.8);
-  });
-}
+const Bandera = ({ pais }) => pais
+  ? <img src={`https://flagcdn.com/w40/${pais.toLowerCase()}.png`} alt={PAISES[pais] || pais} title={PAISES[pais]} className="inline-block h-3.5 w-auto rounded-sm" />
+  : null;
+
+const SelectorPais = ({ valor, onCambio }) => (
+  <div className="flex items-center gap-2">
+    <select className={CAMPO} aria-label="País" value={valor} onChange={(e) => onCambio(e.target.value)}>
+      <option value="">País del campeonato</option>
+      {Object.entries(PAISES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+    </select>
+    <Bandera pais={valor} />
+  </div>
+);
+
+const fechaTexto = (f) => String(f).slice(0, 10).split('-').reverse().join('/');
 
 // "15/03 Nombre" o "15/03/2027 Nombre"
 function leerLinea(linea) {
@@ -47,6 +32,17 @@ function leerLinea(linea) {
   const f = new Date(Date.UTC(+anio, mes - 1, +d));
   if (f.getUTCMonth() !== mes - 1) return null;
   return { fecha: f.toISOString().slice(0, 10), carrera };
+}
+
+function achicar(archivo) {
+  return createImageBitmap(archivo).then((b) => {
+    const k = Math.min(1, 240 / Math.max(b.width, b.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(b.width * k));
+    c.height = Math.max(1, Math.round(b.height * k));
+    c.getContext('2d').drawImage(b, 0, 0, c.width, c.height);
+    return c.toDataURL('image/webp', 0.85);
+  });
 }
 
 export default function MiCalendario({ usuario }) {
@@ -59,16 +55,16 @@ export default function MiCalendario({ usuario }) {
   const [imagenes, setImagenes] = useState(() => {
     try { return JSON.parse(localStorage.getItem(claveImg)) || {}; } catch { return {}; }
   });
-  const [destino, setDestino] = useState('MI LOGO');
-  const [categoria, setCategoria] = useState('');
 
-  async function subirImagen(archivo) {
+  function guardarImagen(clave, dato) {
+    const nuevas = { ...imagenes, [clave]: dato };
+    try { localStorage.setItem(claveImg, JSON.stringify(nuevas)); setImagenes(nuevas); }
+    catch { setAviso('NO SE PUDO GUARDAR LA IMAGEN'); }
+  }
+
+  async function elegirImagen(archivo, usar) {
     if (!archivo) return;
-    try {
-      const nuevas = { ...imagenes, [destino]: await achicar(archivo, destino === 'FONDO' ? 1100 : 320) };
-      localStorage.setItem(claveImg, JSON.stringify(nuevas));
-      setImagenes(nuevas);
-    } catch { setAviso('NO SE PUDO GUARDAR LA IMAGEN'); }
+    try { usar(await achicar(archivo)); } catch { setAviso('ESA IMAGEN NO SE PUDO LEER'); }
   }
 
   const cargar = useCallback(async () => {
@@ -93,126 +89,130 @@ export default function MiCalendario({ usuario }) {
     return !fallo;
   }
 
-  const insertar = (fila) => () => api.from(TABLA).insert({ perfil_id: usuario.id, corrida: false, ...fila });
-  const cambiar = (id, datos) => guardar([() => api.from(TABLA).eq('id', id).update(datos)]);
+  const actualizar = (id, datos) => () => api.from(TABLA).eq('id', id).update(datos);
+  const borrar = (id) => () => api.from(TABLA).eq('id', id).delete();
+  const claveLogo = (f) => (f.comunidad || f.campeonato || 'SUELTAS').toUpperCase();
 
-  async function agregar() {
-    const { lineas, ...datos } = form;
+  async function crear() {
+    const { lineas, logo, ...datos } = form;
     const textos = lineas.split('\n').map((l) => l.trim()).filter(Boolean);
     const leidas = textos.map(leerLinea);
-    if (!textos.length || leidas.includes(null)) return setAviso('USÁ UNA CARRERA POR LÍNEA: DÍA/MES NOMBRE');
-    if (await guardar(leidas.map((l) => insertar({ ...datos, ...l })))) setForm(VACIO);
+    if (!textos.length || leidas.includes(null)) return setAviso('CARGÁ UNA CARRERA POR LÍNEA: DÍA/MES NOMBRE');
+    const ok = await guardar(leidas.map((l) => () => api.from(TABLA).insert({ ...datos, ...l, perfil_id: usuario.id, corrida: false })));
+    if (!ok) return;
+    if (logo) guardarImagen(claveLogo(datos), logo);
+    setForm(VACIO);
   }
 
-  const sumarSimrally = (nombre) => guardar(SIMRALLY[nombre].map((x) => insertar({
-    campeonato: nombre, comunidad: 'SIMRALLY', categoria: '', pais: '',
-    fecha: `2027-${x.slice(0, 5)}`, carrera: x.slice(6)
-  })));
+  const ahora = new Date();
+  const hoy = Date.UTC(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+  const corridas = filas.filter((f) => f.corrida).length;
+  const proximo = filas.find((f) => !f.corrida && Date.parse(String(f.fecha).slice(0, 10)) >= hoy);
+  const dias = proximo ? Math.round((Date.parse(String(proximo.fecha).slice(0, 10)) - hoy) / 86400000) : 0;
 
   const grupos = {};
-  filas.forEach((f) => {
-    const clave = [f.comunidad, f.campeonato || 'Fechas sueltas'].filter(Boolean).join(' · ');
-    (grupos[clave] ||= []).push(f);
-  });
-  const del2027 = filas.filter((f) => String(f.fecha).startsWith('2027'));
-  const corridas = del2027.filter((f) => f.corrida).length;
-
-  const campeonatos = [...new Set(filas.map((f) => f.campeonato).filter(Boolean))];
-
-  const tarjeta = ([nombre, lista]) => (
-    <details key={nombre} className="mc-card">
-      <summary className="font-wrc cursor-pointer">
-        {imagenes[lista[0].campeonato] && <img src={imagenes[lista[0].campeonato]} alt="" className="inline h-7 mr-2" />}
-        {nombre.toUpperCase()} ({lista.filter((f) => f.corrida).length}/{lista.length}) {lista[0].categoria}
-      </summary>
-      {lista.map((f) => (
-        <div key={f.id} className="mc-fila">
-          <input type="checkbox" className="w-5 h-5 accent-[#04aefe]" aria-label={`Corrida: ${f.carrera}`} checked={Boolean(f.corrida)} disabled={ocupado} onChange={(e) => cambiar(f.id, { corrida: e.target.checked })} />
-          <div className="flex-1 min-w-0">
-            <p className="truncate">{f.carrera}</p>
-            <p className="text-xs">
-              {String(f.fecha).slice(0, 10).split('-').reverse().join('/')}
-              {f.pais && <img src={`https://flagcdn.com/24x18/${f.pais.toLowerCase()}.png`} alt={f.pais} className="inline ml-2 h-3" />}
-            </p>
-          </div>
-          {Boolean(f.corrida) && (
-            <input type="number" min="1" placeholder="Puesto" aria-label={`Puesto en ${f.carrera}`} className="mc-campo w-20" defaultValue={f.puesto || ''}
-              onBlur={(e) => { const puesto = parseInt(e.target.value, 10) || null; if (puesto !== (f.puesto || null)) cambiar(f.id, { puesto }); }} />
-          )}
-          {opciones && (
-            <>
-              <select className="mc-campo w-20" aria-label={`País de ${f.carrera}`} value={f.pais || ''} onChange={(e) => cambiar(f.id, { pais: e.target.value })}>
-                <option value="">País</option>
-                {PAISES.map((p) => <option key={p}>{p}</option>)}
-              </select>
-              <button type="button" aria-label={`Borrar ${f.carrera}`} disabled={ocupado} onClick={() => guardar([() => api.from(TABLA).eq('id', f.id).delete()])}>✕</button>
-            </>
-          )}
-        </div>
-      ))}
-    </details>
-  );
-
-  const lista = Object.entries(grupos);
-  const esSimrally = ([, l]) => l[0].comunidad === 'SIMRALLY';
+  filas.forEach((f) => (grupos[`${f.comunidad || ''}|${f.campeonato || ''}`] ||= []).push(f));
 
   return (
-    <div className="mc" style={{ '--foto': imagenes.FONDO ? `url(${imagenes.FONDO})` : 'none' }}>
-      <style>{ESTILO}</style>
-      <div className="mc-main">
-        <header className="mc-head">
-          <div>{imagenes['MI LOGO'] && <img src={imagenes['MI LOGO']} alt="Mi logo" className="max-h-14" />}</div>
-          <h1 className="font-wrc">CALENDARIO 2027</h1>
-          <button type="button" aria-label="Opciones" onClick={() => setOpciones(!opciones)} className="text-xl justify-self-end cursor-pointer">⚙️</button>
-        </header>
-
-        <div className="mc-card mc-stats font-wrc">
-          <div><b>{corridas}</b>CORRIDAS</div>
-          <div><b>{del2027.length - corridas}</b>PENDIENTES</div>
-          <div><b>{del2027.length}</b>ANOTADAS</div>
-        </div>
-        {aviso && <p role="status" className="mc-card font-wrc text-xs">{aviso}</p>}
-
-        {opciones && (
-          <>
-            <div className="mc-card flex flex-col gap-2">
-              {[['campeonato', 'Campeonato (vacío = fecha suelta)'], ['comunidad', 'Comunidad'], ['categoria', 'Categoría']].map(([k, texto]) => (
-                <input key={k} className={CAMPO} placeholder={texto} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
-              ))}
-              <select className={CAMPO} value={form.pais} onChange={(e) => setForm({ ...form, pais: e.target.value })}>
-                <option value="">Sin país</option>
-                {PAISES.map((p) => <option key={p}>{p}</option>)}
-              </select>
-              <textarea className={CAMPO} rows={4} placeholder={'15/03 Fecha 1\n29/03 Fecha 2'} value={form.lineas} onChange={(e) => setForm({ ...form, lineas: e.target.value })} />
-              <button type="button" className={BOTON} disabled={ocupado} onClick={agregar}>AGREGAR</button>
-              {Object.keys(SIMRALLY).filter((n) => !filas.some((f) => f.comunidad === 'SIMRALLY' && f.campeonato === n)).map((n) => (
-                <button key={n} type="button" className={BOTON} disabled={ocupado} onClick={() => sumarSimrally(n)}>SUMAR {n.toUpperCase()} (SIMRALLY)</button>
-              ))}
-            </div>
-            <div className="mc-card flex flex-col gap-2">
-              <select className={CAMPO} aria-label="Elegir" value={destino} onChange={(e) => setDestino(e.target.value)}>
-                {['MI LOGO', 'FONDO', 'SIMRALLY', ...campeonatos].map((n) => <option key={n}>{n}</option>)}
-              </select>
-              <input type="file" accept="image/*" aria-label="Subir imagen" onChange={(e) => subirImagen(e.target.files[0])} />
-              {campeonatos.includes(destino) && (
-                <>
-                  <input className={CAMPO} placeholder="Categoría" value={categoria} onChange={(e) => setCategoria(e.target.value)} />
-                  <button type="button" className={BOTON} disabled={ocupado}
-                    onClick={() => guardar(filas.filter((f) => f.campeonato === destino).map((f) => () => api.from(TABLA).eq('id', f.id).update({ categoria })))}>GUARDAR CATEGORÍA</button>
-                </>
-              )}
-            </div>
-          </>
-        )}
-
-        {lista.some(esSimrally) && (
-          <details className="mc-card">
-            <summary className="cursor-pointer list-none">{imagenes.SIMRALLY ? <img src={imagenes.SIMRALLY} alt="SIMRALLY" className="mx-auto max-h-20 max-w-full my-2" /> : <span className="block text-center font-wrc text-2xl">SIMRALLY</span>}</summary>
-            {lista.filter(esSimrally).map(tarjeta)}
-          </details>
-        )}
-        {lista.filter((g) => !esSimrally(g)).map(tarjeta)}
+    <div className="w-full max-w-6xl mx-auto space-y-3 text-white font-wrc">
+      <div className={`${PANEL} grid grid-cols-[5rem_1fr_5rem] items-center px-4 py-3`}>
+        <div>{imagenes['MI LOGO'] && <img src={imagenes['MI LOGO']} alt="Mi logo" className="max-h-14 max-w-20 object-contain" />}</div>
+        <h2 className="text-center text-xl md:text-3xl text-[#38bdf8]">CALENDARIO 2027</h2>
+        <button type="button" aria-label="Opciones" onClick={() => setOpciones(!opciones)} className="justify-self-end text-2xl cursor-pointer">⚙️</button>
       </div>
+
+      <div className={`${PANEL} grid grid-cols-3 text-center py-3 text-[11px]`}>
+        {[['TOTALES', filas.length], ['CORRIDAS', corridas], ['PENDIENTES', filas.length - corridas]].map(([t, n]) => (
+          <div key={t}><p className="text-3xl text-[#38bdf8]">{n}</p>{t}</div>
+        ))}
+      </div>
+
+      {proximo && (
+        <div className={`${PANEL} flex flex-wrap items-center justify-between gap-2 px-4 py-3`}>
+          <span className="bg-[#38bdf8] text-slate-950 rounded px-2 py-1 text-[11px]">PRÓXIMO EVENTO</span>
+          <span className="text-sm flex-1">{proximo.carrera} <Bandera pais={proximo.pais} /> · {fechaTexto(proximo.fecha)}</span>
+          <span className="text-[#38bdf8] text-sm">{dias === 0 ? '¡ES HOY!' : dias === 1 ? 'FALTA 1 DÍA' : `FALTAN ${dias} DÍAS`}</span>
+        </div>
+      )}
+
+      {aviso && <p role="status" className={`${PANEL} px-4 py-2 text-xs text-amber-300`}>{aviso}</p>}
+
+      {opciones && (
+        <div className={`${PANEL} p-4 grid md:grid-cols-2 gap-3`}>
+          <div className="space-y-2">
+            <p className="text-sm">NUEVO CAMPEONATO O FECHA SUELTA</p>
+            {[['campeonato', 'Campeonato (vacío = fecha suelta)'], ['comunidad', 'Comunidad'], ['categoria', 'Categoría o auto']].map(([k, t]) => (
+              <input key={k} className={CAMPO} placeholder={t} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+            ))}
+            <SelectorPais valor={form.pais} onCambio={(pais) => setForm({ ...form, pais })} />
+            <label className="block text-[11px]">LOGO DE LA COMUNIDAD
+              <input type="file" accept="image/*" className={CAMPO} onChange={(e) => elegirImagen(e.target.files[0], (logo) => setForm((f) => ({ ...f, logo })))} />
+            </label>
+            {form.logo && <img src={form.logo} alt="Logo elegido" className="max-h-12" />}
+          </div>
+          <div className="space-y-2 flex flex-col">
+            <p className="text-sm">CARRERAS (UNA POR LÍNEA)</p>
+            <textarea className={`${CAMPO} flex-1`} rows={6} placeholder={'15/03 Nombre de la carrera\n29/03 Nombre de la carrera'} value={form.lineas} onChange={(e) => setForm({ ...form, lineas: e.target.value })} />
+            <button type="button" className={BOTON} disabled={ocupado} onClick={crear}>CREAR</button>
+            <label className="block text-[11px]">MI LOGO PERSONAL
+              <input type="file" accept="image/*" className={CAMPO} onChange={(e) => elegirImagen(e.target.files[0], (d) => guardarImagen('MI LOGO', d))} />
+            </label>
+          </div>
+        </div>
+      )}
+
+      {!filas.length && !aviso && <p className={`${PANEL} py-8 text-center text-xs text-neutral-300`}>TODAVÍA NO TENÉS CARRERAS. TOCÁ LA ⚙️ PARA CREAR TU CALENDARIO.</p>}
+
+      {Object.entries(grupos).map(([clave, lista]) => {
+        const f0 = lista[0];
+        const logo = imagenes[claveLogo(f0)];
+        return (
+          <details key={clave} className={`${PANEL} overflow-hidden`}>
+            <summary className="flex items-center gap-3 px-4 py-3 cursor-pointer bg-sky-950/40">
+              {logo && <img src={logo} alt={f0.comunidad || ''} className="h-9 max-w-24 object-contain" />}
+              <Bandera pais={f0.pais} />
+              <span className="flex-1 text-sm">{(f0.campeonato || 'Fechas sueltas').toUpperCase()}
+                <span className="block text-[11px] text-neutral-400">{[f0.comunidad, f0.categoria].filter(Boolean).join(' · ')}</span>
+              </span>
+              <span className="text-[#38bdf8] text-sm">{lista.filter((f) => f.corrida).length}/{lista.length}</span>
+            </summary>
+
+            {opciones && (
+              <form key={`${f0.pais}-${f0.categoria}`} className="p-3 grid md:grid-cols-4 gap-2 border-t border-white/10"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const datos = { pais: e.target.pais.value, categoria: e.target.categoria.value };
+                  guardar(lista.map((f) => actualizar(f.id, datos)));
+                }}>
+                <select name="pais" className={CAMPO} defaultValue={f0.pais || ''}>
+                  <option value="">Sin país</option>
+                  {Object.entries(PAISES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+                </select>
+                <input name="categoria" className={CAMPO} placeholder="Categoría o auto" defaultValue={f0.categoria || ''} />
+                <input type="file" accept="image/*" aria-label="Logo de la comunidad" className={CAMPO} onChange={(e) => elegirImagen(e.target.files[0], (d) => guardarImagen(claveLogo(f0), d))} />
+                <div className="flex gap-2">
+                  <button type="submit" className={BOTON} disabled={ocupado}>GUARDAR</button>
+                  <button type="button" className="text-xs text-red-400 cursor-pointer" disabled={ocupado}
+                    onClick={() => { if (window.confirm(`¿Borrar las ${lista.length} carreras de este campeonato?`)) guardar(lista.map((f) => borrar(f.id))); }}>BORRAR TODO</button>
+                </div>
+              </form>
+            )}
+
+            {lista.map((f) => (
+              <div key={f.id} className="flex items-center gap-3 border-t border-white/10 px-4 py-2 text-xs">
+                <input type="checkbox" className="w-5 h-5 accent-[#38bdf8]" aria-label={`Corrida: ${f.carrera}`} checked={Boolean(f.corrida)} disabled={ocupado} onChange={(e) => guardar([actualizar(f.id, { corrida: e.target.checked })])} />
+                <span className="w-20 text-neutral-400">{fechaTexto(f.fecha)}</span>
+                <span className="flex-1 min-w-0 truncate">{f.carrera}</span>
+                {Boolean(f.corrida) && (
+                  <input type="number" min="1" placeholder="Puesto" aria-label={`Puesto en ${f.carrera}`} className={`${CAMPO} !w-20`} defaultValue={f.puesto || ''}
+                    onBlur={(e) => { const puesto = parseInt(e.target.value, 10) || null; if (puesto !== (f.puesto || null)) guardar([actualizar(f.id, { puesto })]); }} />
+                )}
+                {opciones && <button type="button" aria-label={`Borrar ${f.carrera}`} className="cursor-pointer" disabled={ocupado} onClick={() => guardar([borrar(f.id)])}>✕</button>}
+              </div>
+            ))}
+          </details>
+        );
+      })}
     </div>
   );
 }

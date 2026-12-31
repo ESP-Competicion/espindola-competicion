@@ -27,6 +27,7 @@ const PESTANAS_PROTEGIDAS = new Set([
   'livetiming',
   'resultados',
   'calendario',
+  'micalendario',
   'campeonato'
 ]);
 
@@ -35,6 +36,7 @@ const NOMBRES_PESTANAS = {
   livetiming: 'LIVETIMING',
   resultados: 'RESULTADOS',
   calendario: 'CALENDARIO',
+  micalendario: 'MI CALENDARIO',
   campeonato: 'PUNTOS CAMPEONATOS'
 };
 
@@ -3913,16 +3915,6 @@ const guardarInfoCarrera = async (ev, info) => {
     await cargarInscripciones();
   };
 
-  if (new URLSearchParams(window.location.search).has('calendario2027')) {
-    return usuario ? (
-      <MiCalendario usuario={usuario} />
-    ) : (
-      <p className="min-h-screen bg-black text-white font-wrc p-8 text-center">
-        <a href={window.location.pathname}>INICIÁ SESIÓN EN LA WEB Y VOLVÉ A ABRIR EL CALENDARIO</a>
-      </p>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#050505] text-white font-sans relative overflow-x-hidden selection:bg-sky-400 selection:text-slate-950 flex flex-col justify-between uppercase text-xs md:text-sm">
 
@@ -4065,8 +4057,8 @@ const guardarInfoCarrera = async (ev, info) => {
               </button>
               <button
                 type="button"
-                onClick={() => window.open(`${window.location.pathname}?calendario2027`, '_blank')}
-                className="text-xs font-wrc tracking-wider transition cursor-pointer text-white hover:text-sky-300"
+                onClick={() => irAPestana('micalendario')}
+                className={`text-xs font-wrc tracking-wider transition cursor-pointer ${pestanaActiva === 'micalendario' ? 'text-[#38bdf8]' : 'text-white hover:text-sky-300'}`}
               >
                 MI CALENDARIO
               </button>
@@ -6028,6 +6020,10 @@ const guardarInfoCarrera = async (ev, info) => {
               </div>
             )}
           </div>
+        )}
+
+        {pestanaActiva === 'micalendario' && usuario && (
+          <MiCalendario key={usuario.id} usuario={usuario} />
         )}
 
         {pestanaActiva === 'fama' && (
